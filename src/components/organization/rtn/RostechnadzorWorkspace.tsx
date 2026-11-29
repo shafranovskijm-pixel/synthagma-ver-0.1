@@ -13,6 +13,7 @@ import { RtnUpdatesFeed } from "./RtnUpdatesFeed";
 import { RtnPersonalPreferences } from "./RtnPersonalPreferences";
 import { RtnNewsSourceCheck } from "./RtnNewsSourceCheck";
 import { RtnBankFreshness } from "./RtnBankFreshness";
+import { RtnAnswersPanel, useRtnAnswersFlow } from "./RtnAnswersPanel";
 
 type Panel = "assign" | "results";
 type LocalCheckResult = RtnCheckResult & { workspaceSnapshot?: RtnWorkspace };
@@ -74,7 +75,7 @@ function keyLabel(bank: RtnBank): string {
   if (canAssignRtnBank(bank)) return "Проверенные учебные ответы";
   if (bank.key_status === "reviewed") return "Ключи проверены · редакция готовится к выпуску";
   if (bank.key_status === "released") return "Редакция временно не доступна для назначения";
-  return "Ответы проходят предметную проверку";
+  return "Учебная редакция ещё не готова";
 }
 
 function confirmedQuestionCount(value: unknown): number | null {
@@ -93,6 +94,11 @@ function applicationDate(value: string | null | undefined): string | null {
   const date = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
   return rtnDate(value, false, "UTC");
+}
+
+function officialQuestionEdition(value: string | null | undefined): string {
+  const date = applicationDate(value);
+  return date ? `Официальные вопросы утверждены: ${date}` : "Дата редакции официальных вопросов не подтверждена";
 }
 
 function applicationDateLabel(value: string | null | undefined): string {
@@ -203,6 +209,7 @@ function RtnWorkspaceContent({ organizationId, actorId, onUsageChanged, navigati
     },
   });
 
+  const answers = useRtnAnswersFlow({ actorId, organizationId, bankId: view === "training" ? detail?.id ?? null : null, allowed: query.data?.access.allowed === true && !!detail && query.data.banks.some(bank => bank.id === detail.id) });
   const banks = query.data?.banks || [];
   const domains = useMemo(() => [...new Set(banks.map(bank => bank.domain).filter(Boolean))], [banks]);
   const visibleBanks = banks.filter(bank => (!domain || bank.domain === domain) &&
@@ -221,6 +228,10 @@ function RtnWorkspaceContent({ organizationId, actorId, onUsageChanged, navigati
   const openBank = (bank: RtnBank) => {
     setDetail(bank);
     onNavigate?.({ view: "training", bankId: bank.id });
+  };
+  const openAnswers = (bank: RtnBank) => {
+    openBank(bank);
+    if (query.data?.access.can_manage && !answers.request.isPending) answers.request.mutate(bank.id);
   };
   const closeBank = () => {
     setDetail(null);
@@ -278,11 +289,11 @@ function RtnWorkspaceContent({ organizationId, actorId, onUsageChanged, navigati
       const ready = canAssignRtnBank(bank);
       const questionCount = bankQuestionCount(bank);
       return <article key={bank.id} className={`${boxClass} flex flex-col gap-4`}>
-        <div className="flex items-start gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{/энерг|электр/i.test(`${bank.domain} ${bank.title}`) ? <Zap className="h-6 w-6" /> : <Factory className="h-6 w-6" />}</div><div className="min-w-0 space-y-2"><h3 className="break-words font-semibold">{bank.code ? `${bank.code}. ` : ""}{rtnBankDisplayTitle(bank)}</h3><p className="text-xs text-muted-foreground">{questionCount === null ? "Количество вопросов не подтверждено" : `${questionCount} вопросов`}</p><span className={`inline-flex items-start gap-1.5 rounded-md px-2 py-1 text-xs ${ready ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>{ready ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <Clock3 className="h-3.5 w-3.5 shrink-0" />}{keyLabel(bank)}</span></div></div>
+        <div className="flex items-start gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{/энерг|электр/i.test(`${bank.domain} ${bank.title}`) ? <Zap className="h-6 w-6" /> : <Factory className="h-6 w-6" />}</div><div className="min-w-0 space-y-2"><h3 className="break-words font-semibold">{bank.code ? `${bank.code}. ` : ""}{rtnBankDisplayTitle(bank)}</h3><p className="text-xs text-muted-foreground">{officialQuestionEdition(bank.approved_on)}</p><p className="text-xs text-muted-foreground">{questionCount === null ? "Количество вопросов не подтверждено" : `${questionCount} вопросов`}</p><span className={`inline-flex items-start gap-1.5 rounded-md px-2 py-1 text-xs ${ready ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>{ready ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <Clock3 className="h-3.5 w-3.5 shrink-0" />}{keyLabel(bank)}</span></div></div>
         <RtnBankFreshness bank={bank} checkResult={checkResults[bank.source_id]} verificationFailed={checkFailures[bank.source_id]} officialUrl={officialSource(bank.source_url)} />
         {bank.normative_cutoff_at && bank.approval_policy !== "source-tracked-v2" && <p className="text-xs text-muted-foreground">Контроль актуальности редакции: до {rtnDate(bank.normative_cutoff_at, true, 'Europe/Moscow')} МСК.</p>}
         {ready && hasPendingSourceRevision(bank) && <p className={workspace.settings.notify_updates ? "text-xs font-medium text-amber-800 dark:text-amber-300" : "text-xs text-muted-foreground"}>Источник обновился. Новая редакция проходит проверку; обучение продолжается по выпущенной редакции.</p>}
-        <div className="mt-auto flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => openBank(bank)} className="gap-2"><BookOpen className="h-4 w-4" />Посмотреть состав</Button>{ready && <Button size="sm" disabled={!workspace.access.can_assign} onClick={() => openAssign(bank)}>Назначить обучение</Button>}</div>
+        <div className="mt-auto flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => openBank(bank)} className="gap-2"><BookOpen className="h-4 w-4" />Посмотреть состав</Button><Button size="sm" variant="outline" className="h-auto min-h-10 whitespace-normal" disabled={!workspace.access.can_manage || answers.request.isPending} onClick={() => openAnswers(bank)}>Получить ответы</Button>{ready && <Button size="sm" disabled={!workspace.access.can_assign} onClick={() => openAssign(bank)}>Назначить обучение</Button>}</div>
       </article>;
     })}</div> : <div className={`${boxClass} text-sm text-muted-foreground`}>{banks.length ? "По вашему запросу программы не найдены." : "Подтверждённые источники ещё не загружены. Здесь появятся программы после проверки редакций."}</div>}
         <p className="text-sm text-muted-foreground">Для новых попыток используется выпущенная редакция с проверенными учебными ответами. Старые попытки и результаты сохраняют свою редакцию. Подготовка не заменяет официальную аттестацию.</p>
@@ -318,7 +329,7 @@ function RtnWorkspaceContent({ organizationId, actorId, onUsageChanged, navigati
         {view === "sources" && <RtnPersonalPreferences organizationId={organizationId} actorId={actorId} />}
       </TabsContent>
     </Tabs>
-    <Dialog open={!!detail} onOpenChange={open => { if (!open) closeBank(); }}><DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="break-words pr-4">{detail?.code} {detail ? rtnBankDisplayTitle(detail) : ""}</DialogTitle><DialogDescription>Источник вопросов, готовность учебной редакции и история выпусков.</DialogDescription></DialogHeader>{detail && <div className="space-y-4 text-sm"><p>{keyLabel(detail)}</p><dl className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><dt className="text-muted-foreground">Вопросов в программе</dt><dd>{bankQuestionCount(detail) ?? "Не подтверждено"}</dd></div><div><dt className="text-muted-foreground">Источник утверждён</dt><dd>{rtnDate(detail.approved_on)}</dd></div></dl><RtnBankFreshness bank={detail} checkResult={checkResults[detail.source_id]} verificationFailed={checkFailures[detail.source_id]} officialUrl={officialSource(detail.source_url)} details />{workspace.settings.show_archived_releases && <ReleaseHistory bankId={detail.id} releases={workspace.archived_releases || []} />}<p className="text-muted-foreground">Официальная публикация вопросов не подтверждает правильные ответы. К обучению допускается только выпущенная редакция с проверенными ключами.</p><Button disabled={!workspace.access.can_assign || !canAssignRtnBank(detail)} onClick={() => { openAssign(detail); closeBank(); }}>Назначить обучение</Button></div>}</DialogContent></Dialog>
+    <Dialog open={!!detail} onOpenChange={open => { if (!open) closeBank(); }}><DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="break-words pr-4">{detail?.code} {detail ? rtnBankDisplayTitle(detail) : ""}</DialogTitle><DialogDescription>Источник вопросов, готовность учебной редакции и история выпусков.</DialogDescription></DialogHeader>{detail && <div className="space-y-4 text-sm"><p>{keyLabel(detail)}</p><dl className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><dt className="text-muted-foreground">Вопросов в программе</dt><dd>{bankQuestionCount(detail) ?? "Не подтверждено"}</dd></div><div><dt className="text-muted-foreground">Официальные вопросы утверждены</dt><dd>{applicationDate(detail.approved_on) || "Не подтверждено"}</dd></div></dl><RtnBankFreshness bank={detail} checkResult={checkResults[detail.source_id]} verificationFailed={checkFailures[detail.source_id]} officialUrl={officialSource(detail.source_url)} details />{workspace.settings.show_archived_releases && <ReleaseHistory bankId={detail.id} releases={workspace.archived_releases || []} />}<RtnAnswersPanel flow={answers} bank={detail} banks={banks} canRequest={workspace.access.can_manage} onOpenNotifications={() => navigateView({ view: "sources" })} /><p className="text-muted-foreground">Официальная публикация вопросов не подтверждает правильные ответы. К обучению допускается только выпущенная редакция с проверенными ключами.</p><Button disabled={!workspace.access.can_assign || !canAssignRtnBank(detail)} onClick={() => { openAssign(detail); closeBank(); }}>Включить курс</Button>{!canAssignRtnBank(detail) && <p className="text-xs text-muted-foreground">Для включения получите проверенные ответы. После подготовки и предметной проверки курс станет доступен для назначения ученикам.</p>}</div>}</DialogContent></Dialog>
   </section>;
 }
 
