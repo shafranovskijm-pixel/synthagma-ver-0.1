@@ -9,6 +9,7 @@ import { supportMcpEventsBuildPlugin } from "./scripts/support-mcp-events-build.
 import { excludeAndroidDownloads } from "./scripts/rustore/exclude-android-downloads.mjs";
 import { privateCleanupWorkerSource, runtimeRequestMatcher } from "./src/lib/pwa/privateCachePolicy";
 import { createShellPrecache } from "./scripts/pwa/shellPrecache";
+import { rtnEnergyCompiledAssets } from "./scripts/rtn/energy-compiled-assets";
 
 const pwaCacheVersion = "sintagma-1.0.82";
 
@@ -27,6 +28,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig & {
     port: 8080,
   },
   plugins: [
+    rtnEnergyCompiledAssets(__dirname, process.env.CAPACITOR_BUILD === "true"),
     excludeAndroidDownloads(process.env.CAPACITOR_BUILD === "true"),
     react(),
     mcpPlugin(),
