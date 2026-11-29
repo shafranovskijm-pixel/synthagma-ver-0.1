@@ -37,7 +37,7 @@ describe("reviewed display and separate training context at the attempt boundary
     const raw = response({ training_context: "Проведение экспертизы промышленной безопасности" });
     transport.rpc.mockResolvedValue(raw);
     const loaded = await getRtnAttempt("attempt-old");
-    expect(loaded.questions[0]).toMatchObject({ text: original, training_context: raw.data.questions[0].training_context });
+    expect(loaded.questions[0]).toMatchObject({ text: original, training_context: "Проведение экспертизы промышленной безопасности" });
     expect(loaded.questions[0]).not.toHaveProperty("reviewed_display_text");
     expect(loaded).toEqual(raw.data);
   });
