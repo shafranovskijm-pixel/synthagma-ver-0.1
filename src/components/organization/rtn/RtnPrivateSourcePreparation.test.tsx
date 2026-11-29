@@ -7,6 +7,38 @@ import { publicStatus, requestId, revisionId, stageId, techOrg, workspace } from
 beforeEach(() => vi.clearAllMocks());
 const open = () => fireEvent.click(screen.getByText('Вопросы энергонадзора из сохранённого оригинала'));
 describe('private-original preparation inside existing admin editor', () => {
+  it('keeps an unsupported captured original pending without retrying preparation or claiming an HTTP failure', async () => {
+    const pending = { ...publicStatus(), error: 'RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED' };
+    mocks.prepare.mockResolvedValueOnce(publicStatus()).mockResolvedValueOnce(pending);
+    render(<RtnPrivateSourcePreparation workspace={workspace()} organizationId={techOrg} onChanged={vi.fn()} />); open();
+    fireEvent.click(screen.getByRole('button', { name: 'Подготовить вопросы из сохранённого файла' }));
+    await screen.findByText('Оригинал сохранён; для него ещё не подготовлен проверенный разбор. Текущие учебные редакции не изменены.');
+    expect(screen.getByRole('button', { name: 'Подготовить вопросы из сохранённого файла' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Обновить состояние' })).toBeEnabled();
+    expect(screen.getByText(/Оригинал сохранён: 2026-11-29 14:05:00 UTC/)).toBeVisible();
+    expect(screen.getByText('Состояние официального сайта и даты выпуска перечня этой операцией не меняются.')).toBeVisible();
+    expect(screen.queryByText('Оригинал готов к разбору.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument(); expect(mocks.prepare).toHaveBeenCalledTimes(2);
+  });
+  it('reassesses a pending original on explicit refresh and then permits a reviewed plan', async () => {
+    const pending = { ...publicStatus(), error: 'RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED' };
+    mocks.prepare.mockResolvedValueOnce(pending).mockResolvedValueOnce(publicStatus()).mockResolvedValueOnce(publicStatus()).mockResolvedValueOnce(publicStatus('committed'));
+    render(<RtnPrivateSourcePreparation workspace={workspace()} organizationId={techOrg} onChanged={vi.fn().mockResolvedValue(undefined)} />); open();
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить состояние' })); await screen.findByText(/для него ещё не подготовлен проверенный разбор/);
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить состояние' })); await screen.findByText('Оригинал готов к разбору.');
+    fireEvent.click(screen.getByRole('button', { name: 'Подготовить вопросы из сохранённого файла' })); await screen.findByText('Разбор завершён: 7 банков, 3196 вопросов.');
+    expect(mocks.prepare.mock.calls.map(c => c[0].action)).toEqual(['status', 'status', 'status', 'prepare']);
+  });
+  it('does not carry a pending-plan decision to a different selected source revision', async () => {
+    const w = workspace(), nextId = '55555555-5555-4555-8555-555555555555';
+    w.source_revisions.push({ ...w.source_revisions[0], id: nextId, sha256: 'a'.repeat(64), captured_at: '2026-11-28T14:05:00Z' });
+    mocks.prepare.mockResolvedValueOnce({ ...publicStatus(), error: 'RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED' });
+    render(<RtnPrivateSourcePreparation workspace={w} organizationId={techOrg} onChanged={vi.fn()} />); open();
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить состояние' })); await screen.findByText(/для него ещё не подготовлен проверенный разбор/);
+    fireEvent.change(screen.getByLabelText('Сохранённый оригинал'), { target: { value: nextId } });
+    expect(screen.queryByText(/для него ещё не подготовлен проверенный разбор/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Подготовить вопросы из сохранённого файла' })).toBeEnabled(); expect(mocks.prepare).toHaveBeenCalledTimes(1);
+  });
   it('does no automatic requests or grants and explains a missing original', () => {
     const w = workspace(); w.source_revisions = []; render(<RtnPrivateSourcePreparation workspace={w} organizationId={techOrg} onChanged={vi.fn()} />); open();
     expect(screen.getByText('Сначала сохраните официальный XLSX через загрузку оригинала.')).toBeVisible(); expect(mocks.prepare).not.toHaveBeenCalled(); expect(mocks.grant).not.toHaveBeenCalled();
