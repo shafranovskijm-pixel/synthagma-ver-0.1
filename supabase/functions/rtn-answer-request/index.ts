@@ -1,0 +1,10 @@
+import {createClient}from 'npm:@supabase/supabase-js@2.90.1';
+import {authenticateCronRequest}from '../_shared/cron-auth.ts';
+import {createAnswerHandler}from '../_shared/rtn-answers/handler.ts';
+import {createAnswerModel}from '../_shared/rtn-answers/ai.ts';
+import type {GroundingBundle}from '../_shared/rtn-answers/types.ts';
+import b11 from '../_shared/rtn-answers/data/b11-grounding.json'with{type:'json'};
+const url=Deno.env.get('SUPABASE_URL');const anon=Deno.env.get('SUPABASE_ANON_KEY');const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const service=url&&key?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null;
+const handler=url&&anon&&service?createAnswerHandler({service,user:authorization=>createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}}),authenticateCron:authenticateCronRequest,bundle:b11 as unknown as GroundingBundle,model:createAnswerModel(Deno.env.get('LOVABLE_API_KEY')),allowedOrigins:new Set(['https://xn--80aaiswd0ak.xn--p1ai','https://синтагма.рф'])}):()=>new Response(JSON.stringify({error:'RTN_ANSWERS_SERVICE_UNAVAILABLE'}),{status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+Deno.serve(handler);

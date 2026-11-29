@@ -1,0 +1,91 @@
+name: Selected-course Rostekhnadzor answers
+on:
+  pull_request:
+    paths:
+      - src/api/rtn-answers*
+      - src/types/rtn-answers.ts
+      - src/components/organization/rtn/**
+      - supabase/functions/_shared/rtn-answers/**
+      - supabase/functions/rtn-answer-request/**
+      - tests/rtn-answers/**
+      - supabase/migrations/20261130120000_rtn_on_demand_answers.sql
+      - supabase/tests/rtn-answers-on-demand/**
+      - scripts/test-rtn-on-demand-answers.mjs
+      - .github/workflows/rtn-on-demand-answers.yml
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+      - name: Bounded worker authority, cache and blind verification
+        run: node --experimental-strip-types --test tests/rtn-answers/worker.test.ts
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.1.4'
+      - name: Genuine-user and opaque-cron endpoint runtime types
+        run: deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-answer-request/index.ts
+  frontend-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Selected-page API authority and strict response contracts
+        run: node node_modules/vitest/vitest.mjs run src/api/rtn-answers.test.ts --maxWorkers=1
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres@sha256:66aafa11cf15800a3c94763f7e11d1e7b2e37e5e84bc4ce027cb6e1e4bfaf4df
+        env:
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: rtn_answers_on_demand_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d rtn_answers_on_demand_ci"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: synthetic_ci_only
+      PGDATABASE: rtn_answers_on_demand_ci
+      RTN_ANSWERS_SYNTHETIC_ONLY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+      - name: One fresh isolated PG17 permission, source-version and resume case
+        run: node scripts/test-rtn-on-demand-answers.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rtn-on-demand-answers-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/rtn-on-demand-answers/
+          if-no-files-found: error
+          retention-days: 14

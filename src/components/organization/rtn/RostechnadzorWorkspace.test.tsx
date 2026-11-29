@@ -7,6 +7,7 @@ import type { RtnBank, RtnWorkspace } from "@/types/rostechnadzor";
 
 const api = vi.hoisted(() => ({ getRtnWorkspace: vi.fn(), checkRtnSource: vi.fn(), assignRtnTraining: vi.fn(), saveRtnSettings: vi.fn() }));
 vi.mock("@/api/rostechnadzor", () => api);
+vi.mock("@/api/rtn-answers", () => ({ getRtnAnswersRequest: (_org: string, bankId: string) => Promise.resolve({ status: "not_requested", request_id: null, bank_id: bankId, source_revision_id: null, bank_revision_id: null, source_sha256: null, source_generation: null, total_questions: null, prepared_questions: 0, held_questions: 0, processed_questions: 0, reused: false, release_id: null, training_bank_id: null, coverage: { prepared: 0, total: null, kind: "none" }, error_code: null }), requestRtnAnswers: vi.fn(), processRtnAnswersRequest: vi.fn(), getRtnAnswersPage: vi.fn() }));
 const updatesApi = vi.hoisted(() => ({ getRtnUpdates: vi.fn(), getRtnUpdate: vi.fn() }));
 vi.mock("@/api/rtn-updates", () => updatesApi);
 const personalApi = vi.hoisted(() => ({ getMyRtnSubscription: vi.fn(), saveMyRtnSubscription: vi.fn(), notifyRtnPersonalRefresh: vi.fn() }));
@@ -552,7 +553,7 @@ describe("RTN workspace navigation and sections", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Вопросов в программе").nextElementSibling).toHaveTextContent("Не подтверждено");
     expect(within(dialog).getByText("Применяется с").nextElementSibling).toHaveTextContent("Не подтверждена");
-    expect(within(dialog).getByRole("button", { name: "Назначить обучение" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Включить курс" })).toBeDisabled();
     expect(api.assignRtnTraining).not.toHaveBeenCalled();
   });
 

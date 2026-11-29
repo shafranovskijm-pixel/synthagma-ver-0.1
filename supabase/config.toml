@@ -339,3 +339,7 @@ verify_jwt = false
 # Genuine getUser authenticated-role check and service-side admin/privacy guard are enforced by this handler.
 [functions.rtn-normalize-private]
 verify_jwt = false
+
+# This endpoint verifies the genuine user or existing opaque cron credential.
+[functions.rtn-answer-request]
+verify_jwt = false
