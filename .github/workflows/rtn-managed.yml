@@ -21,6 +21,7 @@ on:
       - src/api/rostechnadzor*
       - src/api/rtn-editorial*
       - src/api/rtn-source-upload*
+      - src/api/rtn-private-normalization*
       - src/api/rtn-updates*
       - src/api/rtn-news-check*
       - src/types/rtn-news-check.ts
@@ -43,6 +44,8 @@ on:
       - supabase/functions/_shared/rtn/**
       - supabase/functions/rtn-source-check/**
       - supabase/functions/rtn-source-upload/**
+      - supabase/functions/rtn-normalize-private/**
+      - tests/energy-private/**
       - supabase/functions/rtn-source-cron/**
       - supabase/functions/rtn-news-check/**
       - supabase/functions/rtn-news-cron/**
@@ -68,7 +71,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - name: Workspace learner editorial and official-source regressions
-        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rostechnadzor.reviewed-display.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
+        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rostechnadzor.reviewed-display.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rtn-private-normalization.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
       - run: npm run build
   edge:
     runs-on: ubuntu-24.04
@@ -84,6 +87,7 @@ jobs:
         run: |
           deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-source-check/index.ts
           deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-source-upload/index.ts
+          deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-normalize-private/index.ts
           deno check --config supabase/functions/rtn-source-cron/deno.json --no-lock supabase/functions/rtn-source-cron/index.ts
           deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/_shared/rtn/news-http-client.ts
           deno check --config supabase/functions/rtn-news-check/deno.json --no-lock supabase/functions/rtn-news-check/index.ts
