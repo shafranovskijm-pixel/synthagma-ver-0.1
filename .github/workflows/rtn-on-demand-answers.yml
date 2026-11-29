@@ -8,6 +8,7 @@ on:
       - supabase/functions/_shared/rtn-answers/**
       - supabase/functions/rtn-answer-request/**
       - tests/rtn-answers/**
+      - data/rtn-answers/**
       - supabase/migrations/20261130120000_rtn_on_demand_answers.sql
       - supabase/tests/rtn-answers-on-demand/**
       - scripts/test-rtn-on-demand-answers.mjs
@@ -26,7 +27,7 @@ jobs:
         with:
           node-version: '22.21.1'
       - name: Bounded worker authority, cache and blind verification
-        run: node --experimental-strip-types --test tests/rtn-answers/worker.test.ts
+        run: node --experimental-strip-types --test tests/rtn-answers/worker.test.ts tests/rtn-answers/grounding.test.ts
   edge:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
