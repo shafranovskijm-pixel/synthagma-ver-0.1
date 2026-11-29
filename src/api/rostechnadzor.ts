@@ -44,6 +44,16 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// Match the SQL annotation contract: Unicode scalar count, ECMAScript trim
+// whitespace, and the same forbidden controls/bidi/invisible separators.
+const annotationControls = /[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u;
+function validQuestionAnnotation(question: Record<string, unknown>, field: string, maximum: number): boolean {
+  if (!Object.prototype.hasOwnProperty.call(question, field)) return true;
+  const value = question[field];
+  return typeof value === "string" && value.trim().length > 0
+    && Array.from(value).length <= maximum && !annotationControls.test(value);
+}
+
 function invalidResponse(): never {
   throw new RtnApiError("invalid_response", "Сервер вернул неполные данные. Обновите раздел, чтобы проверить доступ и состояние программ.");
 }
@@ -177,6 +187,9 @@ function attempt(data: unknown): RtnAttempt {
   if (!record(data) || typeof data.attempt_id !== "string" || typeof data.release_id !== "string"
     || !["active", "submitted"].includes(String(data.status)) || !Array.isArray(data.questions) || !data.questions.length
     || !data.questions.every(question => record(question) && typeof question.id === "string" && typeof question.text === "string"
+      && validQuestionAnnotation(question, "reviewed_display_text", 30000)
+      && validQuestionAnnotation(question, "training_context", 1000)
+      && !Object.prototype.hasOwnProperty.call(question, "display_review") && !Object.prototype.hasOwnProperty.call(question, "context_review")
       && !Object.prototype.hasOwnProperty.call(question, "correct_option_ids") && Array.isArray(question.options) && question.options.length > 0
       && question.options.every(option => record(option) && typeof option.id === "string" && typeof option.text === "string" && !Object.prototype.hasOwnProperty.call(option, "is_correct")))) invalidResponse();
   if (data.status === "submitted") submission(data);
