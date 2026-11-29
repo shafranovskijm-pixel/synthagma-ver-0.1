@@ -1,0 +1,52 @@
+{
+  "schema": "rtn-pinned-industrial-pdf-extraction-v1",
+  "extraction_revision": "rtn-industrial-b11-pdf-v1",
+  "source_rule": "b1-1",
+  "source_parser": "industrial-pdf",
+  "bank_code": "B.1.1",
+  "bank_title": "Б.1.1 — эксплуатация химически опасных производственных объектов: опубликованные вопросы",
+  "domain": "industrial-safety",
+  "original_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+  "original_bytes": 639167,
+  "source_page_url": "https://www.gosnadzor.ru/service/list/Safety%20certification/voprosy-testirovaniya-s-1-sentyabrya-2024-g-/trebovaniya-promyshlennoy-bezopasnosti-v-khimicheskoy-neftekhimicheskoy-i-neftegazopererabatyvayushch/index.php",
+  "document_url": "https://www.gosnadzor.ru/service/list/Safety%20certification/voprosy-testirovaniya-s-1-sentyabrya-2024-g-/trebovaniya-promyshlennoy-bezopasnosti-v-khimicheskoy-neftekhimicheskoy-i-neftegazopererabatyvayushch/%D0%91.1.1%20%D0%AD%D0%BA%D1%81%D0%BF%D0%BB%D1%83%D0%B0%D1%82%D0%B0%D1%86%D0%B8%D1%8F%20%D1%85%D0%B8%D0%BC%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%20%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D1%8B%D1%85%20%D0%BF%D1%80%D0%BE%D0%B8%D0%B7%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B5%D0%BD%D0%BD%D1%8B%D1%85%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D0%BE%D0%B2.pdf",
+  "catalogue_label": "Вопросы тестирования с1сентября2024г.",
+  "approved_on": "2024-08-01",
+  "acquired_on": "2026-11-29",
+  "acquisition_is_not_new_edition": true,
+  "physical_page_count": 17,
+  "question_count": 176,
+  "official_option_count": 0,
+  "official_answer_keys_supplied": false,
+  "public_questions_data_sha256": "3027c489e3cb4f99aeedfc4ec38c3436e4e59162891828fe5aa59100adb47ec9",
+  "public_questions_data_bytes": 159843,
+  "public_questions_compact_sha256": "7ef060c8e993752206d7b1539fe2c2900dcd9c9c0d561b6e9e8584b1e965c22b",
+  "public_questions_compact_bytes": 139903,
+  "normalized_banks_compact_bytes": 140138,
+  "normalized_banks_JSONB_bytes": 144906,
+  "source_instruction_numeric_count2": [
+    11,
+    54,
+    61,
+    112,
+    145,
+    162
+  ],
+  "all_correct_unknown_numeric_count": [
+    35,
+    124
+  ],
+  "other_numeric_expected_count_null": true,
+  "display_source_normalization_exceptions": [
+    {
+      "question_id": "b11-source-3958886072a2-q035",
+      "kind": "uninterpretable_scan_mark_omitted",
+      "physical_page": 4,
+      "no_printed_glyph_exactness_claim": true
+    }
+  ],
+  "source_visual_transcription_sha256": "56f2cf13bf0ce9c23905be357412f69ed94cacea662f3fb2051dd1bf16b064fe",
+  "source_assembly_acceptance_sha256": "567d88107bb15bd39622845091877ad8a3328080fb509a15d9412b36e066ebfb",
+  "source_options_not_authored_options": true,
+  "no_grading_or_legal_currentness_admission": true
+}

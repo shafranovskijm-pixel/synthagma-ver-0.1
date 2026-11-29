@@ -1,5 +1,6 @@
 import { executeCheck, rpcValue, type CheckClaim, type Normalizer, type WorkerClient } from './check-worker.ts';
 import { INITIAL_RTN_SOURCES } from './source-catalog.ts';
+import { B11_SOURCE_DESCRIPTOR } from './b11-source-descriptor.ts';
 import type { WithOfficialFetch } from './official-http-client.ts';
 
 type UserClient = Pick<WorkerClient, 'rpc'> & { auth: { getUser(): PromiseLike<{ data: { user: unknown }; error: unknown }> } };
@@ -45,10 +46,15 @@ export function createRtnHandler(deps: Dependencies) {
       let body: Record<string, unknown>;
       try { body = await readBody(request); } catch { return json({ error: 'RTN_INVALID_REQUEST' }, 400); }
       if (body.operation !== undefined) {
-        if (!['bootstrap', 'normalize'].includes(String(body.operation))) return json({ error: 'RTN_INVALID_REQUEST' }, 400);
+        if (!['bootstrap', 'normalize', 'register-b11'].includes(String(body.operation))) return json({ error: 'RTN_INVALID_REQUEST' }, 400);
         // The real user's admin/privacy check precedes every narrow service mutation.
         const admin = await user.rpc('get_rtn_editorial_workspace');
         if (admin.error) return json({ error: 'RTN_ADMIN_REQUIRED' }, 403);
+        if (body.operation === 'register-b11') {
+          if (Object.keys(body).length !== 1) return json({ error: 'RTN_INVALID_REQUEST' }, 400);
+          // Explicit registration only: no publisher fetch, queue, grants or caller descriptor.
+          return json(await rpcValue(service, 'register_rtn_source', { p_source: B11_SOURCE_DESCRIPTOR }));
+        }
         if (body.operation === 'bootstrap') {
           const sources = [];
           for (const source of INITIAL_RTN_SOURCES) sources.push(await rpcValue(service, 'register_rtn_source', { p_source: source }));

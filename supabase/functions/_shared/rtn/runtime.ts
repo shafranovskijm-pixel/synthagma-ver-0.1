@@ -3,17 +3,12 @@ import * as XLSX from 'npm:xlsx@0.18.5';
 import { validateInflatedXlsx } from './official-source.ts';
 import { normalizeEnergy, type EnergyWorkbook } from './energy-bank.ts';
 import { type Normalizer, type WorkerClient } from './check-worker.ts';
-import a1Questions from './data/a1-69349ffd5013.json' with { type: 'json' };
+import { pinnedIndustrialPdfBanks } from './pinned-industrial-pdf-bank.ts';
 import { createWithOfficialFetch } from './official-http-client.ts';
 
 const normalize: Normalizer = async (bytes, hash, source) => {
   if (source.parser === 'industrial-pdf') {
-    // OCR is pinned to the immutable public original; this is not a graded key.
-    // New scanned originals await visual extraction and substantive review.
-    if (hash === '69349ffd501308449e68a7f46caf416808faec2795ae72f8f424f7eea9d49bcc') {
-      return [{ code: 'A.1', title: 'Основы промышленной безопасности', domain: 'industrial-safety', questions: a1Questions }];
-    }
-    return [];
+    return pinnedIndustrialPdfBanks(hash, source);
   }
   await validateInflatedXlsx(bytes);
   const workbook = XLSX.read(bytes, { type: 'array', cellNF: true, cellText: true, cellDates: false, bookVBA: false, WTF: true });

@@ -46,6 +46,21 @@ export async function rtnEditorialWorker(body: Record<string, unknown>) {
   if (error || !data || data.error) throw new Error('Сервер не выполнил обработку источника. Обновите данные, чтобы проверить результат.');
   return data;
 }
+export interface RtnB11RegistrationReceipt {
+  source_id: string;
+  bank_ids: { id: string; code: 'B.1.1' }[];
+}
+export async function registerRtnB11Source(): Promise<RtnB11RegistrationReceipt> {
+  const data = await rtnEditorialWorker({ operation: 'register-b11' });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!data || typeof data.source_id !== 'string' || !uuid.test(data.source_id)
+    || !Array.isArray(data.bank_ids) || data.bank_ids.length !== 1
+    || !data.bank_ids[0] || data.bank_ids[0].code !== 'B.1.1'
+    || typeof data.bank_ids[0].id !== 'string' || !uuid.test(data.bank_ids[0].id)) {
+    throw new Error('Не удалось подтвердить подключение Б.1.1. Обновите данные перед повторным действием.');
+  }
+  return { source_id: data.source_id, bank_ids: [{ id: data.bank_ids[0].id, code: 'B.1.1' }] };
+}
 export async function reviewRtnModule(bankId: string, bankRevisionId: string, payload: Record<string, unknown>, policy?: RtnReviewPolicyV2) {
   if (!Array.isArray(payload.questions) || !payload.questions.length || typeof payload.review_note !== 'string' || !payload.module || typeof payload.module !== 'object') throw new Error('Нужен пакет модуля с вопросами, материалами и заключением проверки.');
   if (policy && (policy.version !== 'source-tracked-v2' || policy.legal_assessment !== 'applicable_norms_and_end_dates_reviewed'
