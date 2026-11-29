@@ -17,6 +17,8 @@ on:
       - supabase/tests/rtn-news-ingestion/**
       - supabase/tests/rtn-source-failure-backoff/**
       - scripts/test-rtn*.py
+      - scripts/rtn/**
+      - vite.config.ts
       - .github/workflows/rtn-managed.yml
       - src/api/rostechnadzor*
       - src/api/rtn-editorial*

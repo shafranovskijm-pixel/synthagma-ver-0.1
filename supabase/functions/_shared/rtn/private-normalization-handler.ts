@@ -1,11 +1,13 @@
 import { assertDocumentMagic, sha256 } from './official-source.ts';
-import { buildPrivateNormalizationPlan, PRIVATE_NORMALIZATION_PARSER, PRIVATE_NORMALIZATION_VERSION, PRIVATE_STAGE_BYTES } from './private-normalization-plan.ts';
+import { PRIVATE_NORMALIZATION_PARSER, PRIVATE_NORMALIZATION_VERSION, PRIVATE_STAGE_BYTES } from './private-normalization-plan.ts';
+import type { CompiledChunk, CompiledPlan } from './private-normalization-compiled.ts';
 
 export type PrivateNormalizationWork = {
   service: { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string } | null }>;
     storage: { from(bucket: string): { download(path: string): { asStream(): PromiseLike<{ data: ReadableStream<Uint8Array> | null; error: unknown }> } } } };
   user(authorization: string): { auth: { getUser(): PromiseLike<{ data: { user: { id: string; role?: string } | null }; error: unknown }> } };
-  normalize(bytes: Uint8Array, sourceSha256: string): Promise<unknown>;
+  plan(sourceSha256: string, bankIds: Map<string, string>): CompiledPlan;
+  readChunk(chunk: CompiledChunk): Promise<string>;
 };
 type Dependencies = { createWork(deadlineAt: number, signal: AbortSignal): PrivateNormalizationWork; now?: () => number };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,10 +179,11 @@ export function createPrivateNormalizationHandler(deps: Dependencies) {
         || state.error_code && !newAfterTerminal || previousTerminal && !newAfterTerminal) return json(publicNormalizationStatus(state), 409);
       if (body.action === 'resume' && !state.stage) return fail(409, 'RTN_PRIVATE_NORMALIZATION_STAGE_NOT_FOUND');
       if (state.stage && !previousTerminal && body.requestId && body.requestId !== state.stage.request_id) return json(publicNormalizationStatus(state), 409);
-      const bytes = await privateBytes(work, d, signal);
-      const raw = await within(work.normalize(bytes, d.sha256 as string), signal);
       const ids = new Map((d.registered_banks as Record<string, unknown>[]).map(b => [b.code as string, b.bank_id as string]));
-      const plan = await within(buildPrivateNormalizationPlan(raw, d.sha256 as string, ids), signal);
+      // Validate the current private original before using its reviewed compiled
+      // extraction. The public assets cannot substitute for this source binding.
+      await privateBytes(work, d, signal);
+      const plan = work.plan(d.sha256 as string, ids);
       state = await rpc('begin_rtn_private_normalization', { p_request_id: body.action === 'prepare' ? body.requestId : state.stage?.request_id, p_source_revision_id: body.sourceRevisionId,
         p_expected_generation: body.expectedSourceGeneration, p_expected_sha256: body.expectedOriginalSha256, p_manifest: plan.manifest }, true);
       if (!state.stage || state.error_code || !['building', 'ready', 'committed'].includes(String(state.stage.status))) return json(publicNormalizationStatus(state), 409);
@@ -189,15 +192,20 @@ export function createPrivateNormalizationHandler(deps: Dependencies) {
         const accepted = (state.stage!.accepted_chunks as Record<string, unknown>[]).find(c => c.bank_code === chunk.bankCode && c.ordinal === chunk.ordinal);
         if (accepted) { if (accepted.sha256 !== chunk.sha256 || accepted.raw_bytes !== chunk.rawBytes) return fail(409, 'RTN_PRIVATE_NORMALIZATION_CHUNK_CONFLICT'); continue; }
         if (now() >= deadline - 8_000) return json({ ...publicNormalizationStatus(state), continue_required: true }, 202);
+        const text = await within(work.readChunk(chunk), signal);
         state = await rpc('stage_rtn_private_normalization_chunk', { p_stage_id: state.stage!.stage_id, p_parser_revision: PRIVATE_NORMALIZATION_PARSER,
-          p_manifest_sha256: state.stage!.manifest_sha256, p_bank_code: chunk.bankCode, p_chunk_ordinal: chunk.ordinal, p_chunk_json: chunk.text, p_chunk_sha256: chunk.sha256 }, true);
+          p_manifest_sha256: state.stage!.manifest_sha256, p_bank_code: chunk.bankCode, p_chunk_ordinal: chunk.ordinal, p_chunk_json: text, p_chunk_sha256: chunk.sha256 }, true);
         if (!state.stage || state.error_code || !['building', 'ready'].includes(String(state.stage.status))) return json(publicNormalizationStatus(state), 409);
+        // A hard per-invocation CPU/memory bound: one <=1MB source chunk, then
+        // continue the SAME actor-bound stage. Finalization is a separate call.
+        return json({ ...publicNormalizationStatus(state), continue_required: true }, 202);
       }
       if (now() >= deadline - 8_000) return json({ ...publicNormalizationStatus(state), continue_required: true }, 202);
       state = await rpc('finalize_rtn_private_normalization', { p_stage_id: state.stage!.stage_id, p_parser_revision: PRIVATE_NORMALIZATION_PARSER, p_manifest_sha256: state.stage!.manifest_sha256 }, true);
       return json(publicNormalizationStatus(state), state.stage?.status === 'committed' && !state.error_code ? 200 : 409);
     } catch (error) {
       if (error instanceof PrivateError) return json({ ...(last ? publicNormalizationStatus(last) : {}), error: error.code }, error.status);
+      if (error instanceof Error && error.message === 'RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED') return json({ ...(last ? publicNormalizationStatus(last) : {}), error: error.message }, 409);
       return json({ error: 'RTN_PRIVATE_NORMALIZATION_UNAVAILABLE' }, 503);
     } finally { clearTimeout(timer); controller.abort(); }
   };

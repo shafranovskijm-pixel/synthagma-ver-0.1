@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createPrivateNormalizationHandler } from './private-normalization-handler';
-import { PRIVATE_NORMALIZATION_PARSER, PRIVATE_NORMALIZATION_VERSION } from './private-normalization-plan';
+import { buildPrivateNormalizationPlan, PRIVATE_NORMALIZATION_PARSER, PRIVATE_NORMALIZATION_VERSION } from './private-normalization-plan';
 import { sha256 } from './official-source';
 
 const actor = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', sid = '11111111-1111-4111-8111-111111111111', revision = '22222222-2222-4222-8222-222222222222';
@@ -58,11 +58,21 @@ async function fixture() {
   const userRpc = vi.fn(async () => ({ data: { sources: [{ id: sid, parser: 'energy-xlsx', trusted_anchor_rule: 'energy-xlsx', page_url: 'https://www.gosnadzor.ru/energy/', document_url: 'https://www.gosnadzor.ru/file.xlsx' }] }, error: deny ? { code: '42501' } : null }));
   const getUser = vi.fn(async () => ({ data: { user: { id: changeActor ? sid : actor, role: 'authenticated' as string | undefined } }, error: null }));
   const download = vi.fn((path: string) => { expect(path).toBe(descriptor.original_path); return { asStream: async () => ({ error: null, data: new ReadableStream({ start(c) { c.enqueue(wrongBytes ? new Uint8Array([0]) : bytes); c.close(); } }) }) }; });
-  const normalize = vi.fn(async () => banks);
-  const work = { service: { rpc: serviceRpc, storage: { from: (bucket: string) => { expect(bucket).toBe('rtn-sources'); return { download }; } } }, user: () => ({ auth: { getUser }, rpc: userRpc }), normalize };
+  const prepared = await buildPrivateNormalizationPlan(banks, hash, new Map(descriptor.registered_banks.map((b: any) => [b.code, b.bank_id])));
+  const normalize = vi.fn(() => ({ manifest: prepared.manifest, chunks: prepared.chunks.map((c,i) => ({ ...c, asset: `${i}.json` })) }));
+  const readChunk = vi.fn(async (chunk: {bankCode:string;ordinal:number}) => prepared.chunks.find(c => c.bankCode === chunk.bankCode && c.ordinal === chunk.ordinal)!.text);
+  const work = { service: { rpc: serviceRpc, storage: { from: (bucket: string) => { expect(bucket).toBe('rtn-sources'); return { download }; } } }, user: () => ({ auth: { getUser }, rpc: userRpc }), plan: normalize, readChunk };
   const handler = createPrivateNormalizationHandler({ createWork: () => work as never, now: () => clock });
   const call = (body: any = { action: 'prepare', sourceRevisionId: revision, requestId, expectedSourceGeneration: 1, expectedOriginalSha256: hash }, authorization = 'Bearer real-session') => handler(new Request('https://api.example.test/rtn-normalize-private', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) }, body: JSON.stringify(body) }));
-  return { call, handler, hash, banks, descriptor, serviceRpc, userRpc, getUser, normalize, download, getStage: () => stage,
+  async function finish(body?: any) {
+    let response = await call(body);
+    for (let i=0; response.status === 202 && i<8; i++) {
+      const current = await response.json();
+      response = await call({action:'resume',sourceRevisionId:revision,requestId:current.stage.request_id,stageId:current.stage.stage_id,expectedSourceGeneration:1,expectedOriginalSha256:hash});
+    }
+    return response;
+  }
+  return { call, finish, handler, hash, banks, descriptor, serviceRpc, userRpc, getUser, normalize, readChunk, download, getStage: () => stage,
     change: (v: { deny?: boolean; actor?: boolean; bytes?: boolean; yieldAfter?: number }) => { if (v.deny !== undefined) deny = v.deny; if (v.actor !== undefined) changeActor = v.actor; if (v.bytes !== undefined) wrongBytes = v.bytes; if (v.yieldAfter !== undefined) yieldAfter = v.yieldAfter; } };
 }
 describe('genuine-admin private normalization boundary', () => {
@@ -80,7 +90,7 @@ describe('genuine-admin private normalization boundary', () => {
     expect(r.status).toBe(400); expect(f.serviceRpc).not.toHaveBeenCalled();
   });
   it('stages all seven banks, finalizes once and exposes only safe status/receipt fields', async () => {
-    const f = await fixture(); const r = await f.call(); expect(r.status).toBe(200); const data = await r.json();
+    const f = await fixture(); const r = await f.finish(); expect(r.status).toBe(200); const data = await r.json();
     expect(data.stage.status).toBe('committed'); expect(data.stage.final_receipt.bank_revisions).toHaveLength(7);
     expect(f.serviceRpc.mock.calls.filter(([n]) => n === 'stage_rtn_private_normalization_chunk')).toHaveLength(7);
     expect(f.serviceRpc.mock.calls.filter(([n]) => n === 'finalize_rtn_private_normalization')).toHaveLength(1);
@@ -92,22 +102,22 @@ describe('genuine-admin private normalization boundary', () => {
   it('yields bounded progress and resumes only the missing chunks under the same request', async () => {
     const f = await fixture(); f.change({ yieldAfter: 1 }); const first = await f.call(); expect(first.status).toBe(202);
     expect((await first.json()).stage.counts.received_chunks).toBe(1);
-    f.change({ yieldAfter: 0 }); const second = await f.call({ action: 'resume', sourceRevisionId: revision, requestId, stageId, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
+    f.change({ yieldAfter: 0 }); const second = await f.finish({ action: 'resume', sourceRevisionId: revision, requestId, stageId, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
     expect(second.status).toBe(200); expect((await second.json()).stage.status).toBe('committed');
     const staged = f.serviceRpc.mock.calls.filter(([n]) => n === 'stage_rtn_private_normalization_chunk'); expect(staged).toHaveLength(7);
     expect(new Set(staged.map(([, a]) => a.p_bank_code)).size).toBe(7);
   });
   it('replays a committed receipt without downloading or parsing again', async () => {
-    const f = await fixture(); await f.call(); f.download.mockClear(); f.normalize.mockClear(); f.serviceRpc.mockClear();
+    const f = await fixture(); await f.finish(); f.download.mockClear(); f.normalize.mockClear(); f.serviceRpc.mockClear();
     const r = await f.call(); expect(r.status).toBe(200); expect((await r.json()).stage.status).toBe('committed');
     expect(f.download).not.toHaveBeenCalled(); expect(f.normalize).not.toHaveBeenCalled(); expect(f.serviceRpc).toHaveBeenCalledTimes(1);
   });
   it('rejects a changed parser even before returning a committed result', async () => {
-    const f = await fixture(); await f.call(); f.getStage().parser_revision = 'other-parser'; f.getStage().final_receipt.parser_revision = 'other-parser';
+    const f = await fixture(); await f.finish(); f.getStage().parser_revision = 'other-parser'; f.getStage().final_receipt.parser_revision = 'other-parser';
     expect((await f.call()).status).toBe(409);
   });
   it('projects a readonly old-parser committed receipt as historical without changing its stored fields', async () => {
-    const f = await fixture(); await f.call(); const old = f.getStage(); old.parser_revision = 'energy-xlsx-v0:old-parser'; old.final_receipt.parser_revision = old.parser_revision; const oldRow = structuredClone(old); f.download.mockClear();
+    const f = await fixture(); await f.finish(); const old = f.getStage(); old.parser_revision = 'energy-xlsx-v0:old-parser'; old.final_receipt.parser_revision = old.parser_revision; const oldRow = structuredClone(old); f.download.mockClear();
     const r = await f.call({ action: 'status', sourceRevisionId: revision }); const data = await r.json();
     expect(r.status).toBe(200); expect(data.stage.still_current).toBe(false); expect(data.stage.final_receipt).toEqual(oldRow.final_receipt); expect(old).toEqual(oldRow); expect(old.still_current).toBe(true); expect(f.download).not.toHaveBeenCalled();
   });
@@ -122,7 +132,7 @@ describe('genuine-admin private normalization boundary', () => {
   it('uses the locked status admin guard before private bytes and every mutation', async () => {
     const f = await fixture(); f.change({ deny: true });
     expect((await f.call()).status).toBe(403); expect(f.download).not.toHaveBeenCalled(); expect(f.userRpc).not.toHaveBeenCalled();
-    f.change({ deny: false }); f.normalize.mockImplementationOnce(async () => { f.change({ deny: true }); return f.banks; });
+    f.change({ deny: false }); const plan = f.normalize(); f.normalize.mockImplementationOnce(() => { f.change({ deny: true }); return plan; });
     expect((await f.call()).status).toBe(403); expect(f.getStage()).toBeNull(); expect(f.serviceRpc.mock.calls.some(([n]) => n === 'stage_rtn_private_normalization_chunk')).toBe(false);
   });
   it('rejects an A.1 parser descriptor without downloading or selecting its normalizer', async () => {
@@ -131,12 +141,12 @@ describe('genuine-admin private normalization boundary', () => {
   });
   it('starts a new explicit request after an expired own stage, without reviving that request', async () => {
     const f = await fixture(); f.change({ yieldAfter: 1 }); await f.call(); const old = f.getStage(); old.status = 'aborted'; old.error_code = 'rtn_private_normalization_expired'; f.change({ yieldAfter: 0 });
-    const r = await f.call({ action: 'prepare', sourceRevisionId: revision, requestId: sid, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
+    const r = await f.finish({ action: 'prepare', sourceRevisionId: revision, requestId: sid, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
     expect(r.status).toBe(200); expect((await r.json()).stage.request_id).toBe(sid); expect(old.request_id).toBe(requestId); expect(old.status).toBe('aborted');
   });
   it('allows only a new explicit prepare after an old-parser terminal stage', async () => {
     const f = await fixture(); f.change({ yieldAfter: 1 }); await f.call(); const old = f.getStage(); old.status = 'aborted'; old.error_code = 'rtn_private_normalization_expired'; old.parser_revision = 'energy-xlsx-v0:old-parser'; const oldRow = structuredClone(old); f.change({ yieldAfter: 0 });
-    const r = await f.call({ action: 'prepare', sourceRevisionId: revision, requestId: sid, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
+    const r = await f.finish({ action: 'prepare', sourceRevisionId: revision, requestId: sid, expectedSourceGeneration: 1, expectedOriginalSha256: f.hash });
     expect(r.status).toBe(200); const data = await r.json(); expect(data.stage.request_id).toBe(sid); expect(data.stage.parser_revision).toBe(PRIVATE_NORMALIZATION_PARSER); expect(old).toEqual(oldRow);
     expect(f.serviceRpc.mock.calls.filter(([n]) => n === 'begin_rtn_private_normalization').at(-1)![1].p_manifest.parser_revision).toBe(PRIVATE_NORMALIZATION_PARSER);
   });
@@ -157,5 +167,21 @@ describe('genuine-admin private normalization boundary', () => {
   it('fails closed on capability drift without private-object access', async () => {
     const f = await fixture(); f.serviceRpc.mockResolvedValueOnce({ data: { capability: { ...cap, max_stage_bytes: 67108864 }, descriptor: f.descriptor, stage: null, replayed: false, error_code: null }, error: null });
     expect((await f.call()).status).toBe(503); expect(f.download).not.toHaveBeenCalled();
+  });
+  it('hard-stops after one actual chunk per invocation and finalizes separately without refetching accepted chunks', async () => {
+    const f = await fixture();
+    for (let i=1;i<=7;i++) {
+      const response = i===1 ? await f.call() : await f.call({action:'resume',sourceRevisionId:revision,requestId,stageId,expectedSourceGeneration:1,expectedOriginalSha256:f.hash});
+      expect(response.status).toBe(202); expect((await response.json()).stage.counts.received_chunks).toBe(i);
+      expect(f.readChunk).toHaveBeenCalledTimes(i);
+      expect(f.serviceRpc.mock.calls.filter(([name]) => name==='finalize_rtn_private_normalization')).toHaveLength(0);
+    }
+    const final = await f.call({action:'resume',sourceRevisionId:revision,requestId,stageId,expectedSourceGeneration:1,expectedOriginalSha256:f.hash});
+    expect(final.status).toBe(200); expect((await final.json()).stage.status).toBe('committed'); expect(f.readChunk).toHaveBeenCalledTimes(7);
+  });
+  it('fails closed for an uncompiled future original after source binding, without stage or asset work', async () => {
+    const f = await fixture(); f.normalize.mockImplementationOnce(() => {throw new Error('RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED');});
+    const response=await f.call(); expect(response.status).toBe(409); expect((await response.json()).error).toBe('RTN_PRIVATE_NORMALIZATION_SOURCE_PLAN_REQUIRED');
+    expect(f.getStage()).toBeNull(); expect(f.readChunk).not.toHaveBeenCalled(); expect(f.download).toHaveBeenCalledTimes(1);
   });
 });
