@@ -1,0 +1,3353 @@
+[
+  {
+    "id": "b11-source-3958886072a2-q001",
+    "number": 1,
+    "text": "Какое число копий технологических регламентов должно иметься на химически опасном производственном объекте? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q002",
+    "number": 2,
+    "text": "Что из перечисленного необходимо выполнить организации, эксплуатирующей химически опасный производственный объект, в целях приведения его в соответствие требованиям Правил безопасности химически опасных производственных объектов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q003",
+    "number": 3,
+    "text": "Каким показателем из перечисленных характеризуется уровень взрывоопасности технологических блоков, входящих в технологическую систему? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q004",
+    "number": 4,
+    "text": "В какой документации указывают регламентированные значения параметров по ведению технологического процесса? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q005",
+    "number": 5,
+    "text": "Какие данные нужно указывать в описании процессов разделения химических продуктов (горючих или их смесей с негорючими) в разделе технологического регламента «Описание технологического процесса и схемы»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q006",
+    "number": 6,
+    "text": "Что из перечисленного не обеспечивает прямого влияния на химическую безопасность проведения отдельного технологического процесса? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      1
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q007",
+    "number": 7,
+    "text": "В течение какого количества времени в химико-технологической системе средства обеспечения энергоустойчивости должны обеспечивать способность функционирования средств противоаварийной защиты? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q008",
+    "number": 8,
+    "text": "Какая должна быть температура воды для охлаждения компрессора на входе и на выходе из рубашек цилиндров, если заводом-изготовителем не предусмотрены ее предельные значения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q009",
+    "number": 9,
+    "text": "В каком случае из перечисленных аппарат (сосуд) должен быть выведен из работы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q010",
+    "number": 10,
+    "text": "Какое минимальное количество времени должен находиться под пробным давлением сосуд (аппарат), трубопровод до постепенного снижения давления до расчетного, при котором проводится осмотр наружной поверхности сосуда (аппарата, трубопровода) с проверкой плотности его швов и разъемных соединений мыльным раствором или другим способом? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q011",
+    "number": 11,
+    "text": "Кто ставит подпись под грифом «согласовано» в технологическом регламенте? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q012",
+    "number": 12,
+    "text": "В каком случае из перечисленных допускается использование ртутных термометров и ртутных устройств для измерения температуры в контрольных точках аммиачной холодильной системы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q013",
+    "number": 13,
+    "text": "Какая степень защиты должна быть у электроприборов и средств автоматического и дистанционного управления, располагающихся в помещениях с аммиачным оборудованием? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q014",
+    "number": 14,
+    "text": "Какой допускается максимальный срок действия разовых (опытных) технологических регламентов, в соответствии с которыми проводится наработка опытной продукции в течение нескольких лет? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q015",
+    "number": 15,
+    "text": "Какие варианты расчета материального баланса должны быть выполнены в разделе технологического регламента «Материальный баланс»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q016",
+    "number": 16,
+    "text": "Какое время срабатывания должно быть у автоматических быстродействующих запорных и (или) отсекающих устройств на объектах I и II классов опасности? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      2
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q017",
+    "number": 17,
+    "text": "Как определяется время срабатывания запорных и (или) отсекающих устройств для каждого технологического блока? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q018",
+    "number": 18,
+    "text": "Какое время срабатывания автоматических быстродействующих запорных и (или) отсекающих устройств должно быть на объектах III класса опасности? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q019",
+    "number": 19,
+    "text": "В каком документе организации, эксплуатирующей химически опасные производственные объекты I, II и III классов опасности, предусматриваются действия работников по предупреждению аварий, их локализации и максимальному снижению тяжести последствий? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q020",
+    "number": 20,
+    "text": "Какие виды технологических регламентов предусматриваются в зависимости от целей осуществляемых работ и степени освоенности производств? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q021",
+    "number": 21,
+    "text": "Каким образом выполняется описание технологической схемы в разделе технологического регламента «Описание технологического процесса и схемы»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q022",
+    "number": 22,
+    "text": "На основе каких данных из перечисленных для действующих производств составляется материальный баланс? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q023",
+    "number": 23,
+    "text": "Какие действия из перечисленных необходимо выполнить с оборудованием, выведенным из действующей технологической системы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q024",
+    "number": 24,
+    "text": "Какой показатель является критерием установления в проектной документации категории взрывоопасности технологических блоков? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q025",
+    "number": 25,
+    "text": "В каком случае поверхности аппаратов, находящихся в помещении, должны быть теплоизолированы несгораемыми материалами в процессе производства фосфора и его соединений? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q026",
+    "number": 26,
+    "text": "В течение какого количества времени и при каком давлении следует проводить вакуумирование холодильной установки после пневматических испытаний перед пуском в эксплуатацию? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q027",
+    "number": 27,
+    "text": "Какой процент первичного заполнения жидким аммиаком внутреннего объема должен быть у воздухоохладителей с верхней подачей аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      3
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q028",
+    "number": 28,
+    "text": "Для какого оборудования процент первичного заполнения жидким аммиаком не превышает 30 %? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q029",
+    "number": 29,
+    "text": "С какой периодичностью необходимо проверять на присутствие аммиака промежуточный хладоноситель в системах охлаждения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q030",
+    "number": 30,
+    "text": "Кем утверждаются годовые и месячные графики (с учетом фактической наработки оборудования) ремонта холодильного оборудования? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q031",
+    "number": 31,
+    "text": "На каких участках аммиачных трубопроводов из перечисленных должны наноситься три опознавательных кольца? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q032",
+    "number": 32,
+    "text": "В соответствии с какими из перечисленных документами ведутся технологические процессы на химически опасных производственных объектах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q033",
+    "number": 33,
+    "text": "Кем определяется срок действия временного технологического регламента при отсутствии установленных планами норм освоения производства? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q034",
+    "number": 34,
+    "text": "В каком случае из перечисленных допускается предусматривать отдельные отделители жидкости, соединенные трубопроводами с циркуляционными (защитными) ресиверами, не совмещающими функции отделителя жидкости, для отделения жидкой фазы из перемещаемой парожидкостной смеси в системах холодоснабжения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q035",
+    "number": 35,
+    "text": "В каких местах допускается размещать насосы оборотного водоснабжения в случае, если это обосновано в проектной документации? Укажите все правильные ответы.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Укажите все правильные ответы.",
+      "kind": "all_correct",
+      "explicit_count": null
+    },
+    "source_text_normalization": {
+      "kind": "uninterpretable_scan_mark_omitted",
+      "physical_page": 4,
+      "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+      "note": "В отображаемом тексте между вопросительным знаком и инструкцией опущена отдельная неразборчивая отметка скана. Это явно принятое решение при расшифровке; точный печатный знак не установлен. Исходный PDF и отметка сохранены."
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q036",
+    "number": 36,
+    "text": "Каким образом должны быть обозначены средства автоматики, используемые по плану мероприятий по локализации и ликвидации последствий аварий? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q037",
+    "number": 37,
+    "text": "Как осуществляется возврат технологического объекта в рабочее состояние после срабатывания системы противоаварийной защиты? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q038",
+    "number": 38,
+    "text": "При проведении каких мероприятий обеспечивается надежность обеспечения средств управления и систем противоаварийной защиты сжатым воздухом? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      4
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q039",
+    "number": 39,
+    "text": "Как осуществляется управление подачей инертных сред на установку с технологическими блоками I, II и III категорий взрывоопасности там, где при отклонении от регламентированных значений параметров возможно образование взрывоопасных смесей? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q040",
+    "number": 40,
+    "text": "Чем из перечисленного оснащаются производства, имеющие в своем составе технологические блоки III категории взрывоопасности, для предупреждения выбросов горючих продуктов в окружающую среду или максимального ограничения их количества? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q041",
+    "number": 41,
+    "text": "Кем из перечисленных лиц утверждаются все виды технологических регламентов, кроме разовых (опытных) регламентов для опытных установок, а также опытных работ, проводимых на действующих производствах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q042",
+    "number": 42,
+    "text": "Кем из перечисленных разрабатываются все виды технологических регламентов, кроме разовых (опытных) регламентов для опытных установок, а также опытных работ, проводимых на действующих производствах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q043",
+    "number": 43,
+    "text": "Чем осуществляется продувка резервуаров для хранения жидкого аммиака перед включением в работу, а также перед проведением ремонта? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q044",
+    "number": 44,
+    "text": "Чем должен продуваться изотермический резервуар перед наливом в него жидкого аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q045",
+    "number": 45,
+    "text": "Кем определяется выбор достаточных и необходимых условий организации реакционных процессов, протекающих с возможным образованием промежуточных перекисных соединений, побочных взрывоопасных продуктов осмоления и уплотнения (полимеризации, поликонденсации) и других нестабильных веществ с вероятным их отложением в аппаратуре и трубопроводах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q046",
+    "number": 46,
+    "text": "Каким образом должно быть организовано управление задвижками на трубопроводах, по которым на сливо-наливные эстакады поступают сжиженные горючие газы, легковоспламеняющиеся жидкости и горючие жидкости? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q047",
+    "number": 47,
+    "text": "В соответствии с какими сведениями должен осуществляться выбор технологического оборудования для обеспечения технологических процессов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q048",
+    "number": 48,
+    "text": "Какими блокировками из перечисленных должны быть оснащены насосы, применяемые для нагнетания сжиженных горючих газов, легковоспламеняющихся жидкостей и горючих жидкостей? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      5,
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q049",
+    "number": 49,
+    "text": "Посредством чего из перечисленного обеспечивается отработка персоналом практических навыков безопасного выполнения работ, предупреждения аварий и ликвидации их последствий на технологических объектах с блоками I и II категорий взрывоопасности? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q050",
+    "number": 50,
+    "text": "Кем и на какой срок может продлеваться наряд-допуск на проведение газоопасных работ? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q051",
+    "number": 51,
+    "text": "Какие противоаварийные устройства из перечисленных необходимо применять в технологических системах для предупреждения аварий и предотвращения их развития? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q052",
+    "number": 52,
+    "text": "В каком месте допускается размещать оборудование, работающее на аммиаке? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q053",
+    "number": 53,
+    "text": "С какой периодичностью должны проверяться на давление срабатывания предохранительные устройства компрессорных агрегатов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q054",
+    "number": 54,
+    "text": "Какие из перечисленных требований к поддонам (приямкам) для сбора жидкого аммиака в случае разгерметизации сосуда указаны верно? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q055",
+    "number": 55,
+    "text": "В каких случаях применение гибких резиновых или пластмассовых шлангов не допускается? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q056",
+    "number": 56,
+    "text": "В каком случае из перечисленных допускается объединение выбросов химически опасных веществ, содержащих вещества, способные при смешивании образовывать более опасные по воздействиям химические соединения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q057",
+    "number": 57,
+    "text": "В каких местах должны быть установлены манометры (мановакуумметры) с целью обеспечения безопасности ведения технологических процессов в системах холодоснабжения на холодильном оборудовании и машинах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q058",
+    "number": 58,
+    "text": "В какой цвет окрашиваются участки аммиачных трубопроводов, на которые наносятся опознавательные кольца? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q059",
+    "number": 59,
+    "text": "В каких местах из перечисленных не допустимо размещать фланцевые соединения трубопроводов с пожаровзрывоопасными, токсичными и едкими веществами? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      6
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q060",
+    "number": 60,
+    "text": "Какие требования из перечисленных к системам канализации технологических объектов при сбросе химически загрязненных стоков в магистральную сеть канализации указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q061",
+    "number": 61,
+    "text": "На каких химически опасных производственных объектах (ХОПО) технические решения по обеспечению надежности контроля параметров, имеющих критические значения, обосновываются разработчиком документации на ХОПО? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q062",
+    "number": 62,
+    "text": "Какое расстояние в свету должно быть от аппаратов (сосудов), расположенных снаружи машинного (аппаратного) отделения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q063",
+    "number": 63,
+    "text": "По указанию кого из перечисленных лиц должны выполняться снятие предохранительных клапанов на проверку, их установка и пломбирование? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q064",
+    "number": 64,
+    "text": "Кем устанавливаются сроки проведения ревизии трубопроводов, запорной арматуры и предохранительных клапанов для неорганических жидких кислот и (или) щелочей в зависимости от скорости коррозионно-эрозионного износа? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q065",
+    "number": 65,
+    "text": "Какие технологические регламенты из перечисленных разрабатываются при выпуске товарной продукции на опытных и опытно-промышленных установках (цехах), а также для опытных и опытно-промышленных работ, проводимых на действующих производствах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q066",
+    "number": 66,
+    "text": "Каким образом выполняются работы, не включенные в утвержденный перечень газоопасных работ, в случае возникновения такой необходимости? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q067",
+    "number": 67,
+    "text": "В течение какого времени должны храниться экземпляры наряда-допуска на проведение газоопасных работ? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q068",
+    "number": 68,
+    "text": "На какие виды работ распространяются Правила безопасного ведения газоопасных, огневых и ремонтных работ? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q069",
+    "number": 69,
+    "text": "В каком случае для постоянного обслуживания оборудования (арматуры) должна быть устроена металлическая площадка с ограждением и лестницей? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      7
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q070",
+    "number": 70,
+    "text": "Куда допускается сбрасывать неорганические жидкие кислоты и (или) щелочи от предохранительных клапанов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q071",
+    "number": 71,
+    "text": "Какой максимальный срок действия устанавливается для постоянного технологического регламента? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q072",
+    "number": 72,
+    "text": "Каким документом обосновывается достаточность мер по максимальному снижению уровня взрывоопасности технологических блоков, предотвращению взрывов и загораний внутри технологического оборудования, производственных помещений и наружных установок объектов, связанных с производством растительных масел? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q073",
+    "number": 73,
+    "text": "Как определяется минимально допустимое расстояние от складов кислот и щелочей до взрывоопасных объектов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q074",
+    "number": 74,
+    "text": "Охранная зона какой шириной предусматривается для межзаводского трубопровода кислот или щелочей, прокладываемого вне территории предприятия? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q075",
+    "number": 75,
+    "text": "Куда должны направляться сбрасываемые химически опасные вещества? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q076",
+    "number": 76,
+    "text": "В течение какого срока действительна «Накопительная ведомость»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q077",
+    "number": 77,
+    "text": "Какие требования из перечисленных к выполнению управляющих функций систем противоаварийной защиты указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q078",
+    "number": 78,
+    "text": "Кем устанавливается назначенный срок службы для технологического оборудования, машин и трубопроводной арматуры? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q079",
+    "number": 79,
+    "text": "Какие требования из перечисленных к первичному пуску компрессоров в работу после длительной остановки, ремонта, профилактики, а также после остановки компрессора при срабатывании приборов предаварийной защиты указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q080",
+    "number": 80,
+    "text": "Кем устанавливается назначенный срок службы для технологических трубопроводов химически опасных производственных объектов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q081",
+    "number": 81,
+    "text": "Что нужно предусматривать в химико-технологических системах для проведения периодических работ по очистке технологического оборудования? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      8
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q082",
+    "number": 82,
+    "text": "Какие из перечисленных требований при использовании технологического оборудования и трубопроводов, в которых обращаются коррозионно-активные вещества, указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q083",
+    "number": 83,
+    "text": "Какие из перечисленных условий должны выполняться для допуска к эксплуатации компрессорных установок? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q084",
+    "number": 84,
+    "text": "Что из перечисленного в химико-технологических системах относится к разряду противоаварийных устройств, используемых для предупреждения аварий и их развития? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q085",
+    "number": 85,
+    "text": "В каком случае не допускается использовать линейные ресиверы (неунифицированные) в системах холодоснабжения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q086",
+    "number": 86,
+    "text": "Электроснабжение химически опасных производственных объектов по какой категории надежности должно осуществляться? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q087",
+    "number": 87,
+    "text": "На какие из перечисленных наземные склады жидкого аммиака не распространяются Правила безопасности химически опасных производственных объектов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q088",
+    "number": 88,
+    "text": "Какой документацией определяется способ хранения, количество и вместимость жидкого аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q089",
+    "number": 89,
+    "text": "В каких резервуарах из перечисленных не допустимо хранение жидкого аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q090",
+    "number": 90,
+    "text": "Какой допускается наибольший коэффициент заполнения объема резервуара при хранении жидкого аммиака под избыточным давлением? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q091",
+    "number": 91,
+    "text": "Какие из перечисленных требований к манометрам, контролирующим давление при испытании на прочность сосудов (аппаратов), трубопроводов указано неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q092",
+    "number": 92,
+    "text": "Что предусматривается на складах, пунктах слива-налива, расположенных на открытых площадках, где в условиях эксплуатации возможно поступление в воздух рабочей зоны паров кислот и щелочей, для обеспечения требований безопасности? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      9
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q093",
+    "number": 93,
+    "text": "Чем оснащается оборудование для разделения суспензий и фильтрации? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q094",
+    "number": 94,
+    "text": "Какой объем контроля сварных швов должен проводиться у резервуаров для хранения жидкого аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q095",
+    "number": 95,
+    "text": "Каким образом разрешается размещать штуцера на резервуарах для хранения жидкого аммиака, работающих под избыточным внутренним давлением? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q096",
+    "number": 96,
+    "text": "Какая устанавливается максимальная температура масличного сырья в бункерах складов и силосных ячейках элеваторов объектов производств растительных масел? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q097",
+    "number": 97,
+    "text": "Какое расчетное давление необходимо принимать при проектировании изотермически резервуаров? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q098",
+    "number": 98,
+    "text": "Какие требования из перечисленных, предъявляемые к арматурам и трубопроводам жидкого аммиака, указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q099",
+    "number": 99,
+    "text": "С какой периодичностью должны проводиться ревизия и ремонт предохранительных клапанов резервуаров жидкого аммиака со снятием их с мест установки, проверкой и настройкой на стенде? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q100",
+    "number": 100,
+    "text": "Какими параметрами определяется количество компрессоров и насосов, используемых для перемещения химически опасных веществ в технологическом процессе? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q101",
+    "number": 101,
+    "text": "Какие из перечисленных требований к эксплуатации цистерн с жидким аммиаком на объекте указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q102",
+    "number": 102,
+    "text": "Сколько датчиков должно устанавливаться на химически опасных производственных объектах (ХОПО) I и II классов опасности для контроля за текущими показателями параметров, определяющими химическую опасность технологических процессов ХОПО? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q103",
+    "number": 103,
+    "text": "Что из перечисленного должно быть учтено в системе управления и защит электроснабжающих организаций при электроснабжении объектов, отнесенных к особой группе I категории надежности электроснабжения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      10
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q104",
+    "number": 104,
+    "text": "Какой должна быть минимальная продолжительность испытаний на плотность всей системы сосудов, аппаратов и трубопроводов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q105",
+    "number": 105,
+    "text": "Кто разрабатывает исходные данные на разработку документации на химически опасных производственных объектах? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q106",
+    "number": 106,
+    "text": "Какова предельно допустимая величина концентрации взрывоопасной парогазовой фазы сигнализации средств автоматического газового анализа в производственных помещениях на открытых наружных установках? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q107",
+    "number": 107,
+    "text": "В каких местах допустима прокладка трубопроводов неорганических жидких кислот и (или) щелочей при условии, что трубопроводы должны быть заключены в специальные желоба или короба (коллекторы) с отводом утечек кислот и щелочей в безопасные места, определяемые проектом? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q108",
+    "number": 108,
+    "text": "В каком случае из перечисленных допустима наработка товарной продукции по лабораторным регламентам (пусковым запискам, производственным методикам)? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q109",
+    "number": 109,
+    "text": "Какая минимальная температура должна приниматься для сливных, наливных и эвакуационных насосов жидкого аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q110",
+    "number": 110,
+    "text": "Какие требования из перечисленных к заполнению и хранению «Листа регистрации изменений и дополнений», предназначенного для вносимых изменений и дополнений в действующие технологические регламенты, указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q111",
+    "number": 111,
+    "text": "Чьим приказом оформляется и устанавливается срок продления действия временного технологического регламента? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q112",
+    "number": 112,
+    "text": "В каком случае из перечисленных составляется временный технологический регламент на новый срок? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q113",
+    "number": 113,
+    "text": "Какие из перечисленных требований не соответствуют содержанию раздела технологического регламента «Контроль производства и управление технологическим процессом»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      11
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q114",
+    "number": 114,
+    "text": "Какие сведения из перечисленных должен содержать раздел технологического регламента «Общая характеристика производства»? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q115",
+    "number": 115,
+    "text": "Какие из перечисленных разделов не входят в состав постоянных, временных и разовых технологических регламентов, связанных с необходимостью обеспечения промышленной безопасности технологических процессов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q116",
+    "number": 116,
+    "text": "Какие требования из перечисленных, которые требуется учитывать при проведении гидравлического испытания технологических трубопроводов на прочность и плотность, указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q117",
+    "number": 117,
+    "text": "Какая должна быть вместимость поддонов, которыми оснащается емкостное оборудование для использования кислот и (или) щелочей объемом 1000 л и более? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q118",
+    "number": 118,
+    "text": "Какие условия из перечисленных должны соблюдаться при перемещении по трубопроводам застывающих продуктов и расплавов, способных кристаллизоваться? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q119",
+    "number": 119,
+    "text": "Какая допускается максимальная объемная доля аммиака в межстенном пространстве резервуара во время эксплуатации? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q120",
+    "number": 120,
+    "text": "Что из перечисленного необходимо контролировать для предотвращения попадания фосфорной кислоты в оборотную систему водоснабжения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q121",
+    "number": 121,
+    "text": "Каким образом нужно хранить жидкую серу? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q122",
+    "number": 122,
+    "text": "С какой периодичностью проводится только наружный осмотр при техническом освидетельствовании трубопроводов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q123",
+    "number": 123,
+    "text": "Кем определяется готовность холодильной системы к заполнению хладагентом после завершения монтажных работ и проведения испытаний на прочность и плотность? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q124",
+    "number": 124,
+    "text": "Что из перечисленного не допускается при эксплуатации систем холодоснабжения? Укажите все правильные ответы.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      12
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Укажите все правильные ответы.",
+      "kind": "all_correct",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q125",
+    "number": 125,
+    "text": "В каком случае из перечисленных аммиачный насос должен быть немедленно остановлен? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q126",
+    "number": 126,
+    "text": "Какие действия необходимо выполнить перед включением электропечи после ремонта, выполненного с ее разгерметизацией? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q127",
+    "number": 127,
+    "text": "Кто несет ответственность за полноту и качество разработки разделов технологического регламента производства продукции и контроль за обеспечением его исполнения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q128",
+    "number": 128,
+    "text": "Какая допускается в складе между штабелями мешков с серой минимальная ширина прохода? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q129",
+    "number": 129,
+    "text": "Какое действие из перечисленных должно быть выполнено в случае перерыва процесса слива аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q130",
+    "number": 130,
+    "text": "Какая допускается максимальная температура нагнетания для поршневых компрессоров, в случае если инструкцией организации-изготовителя не предусмотрено иное значение? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q131",
+    "number": 131,
+    "text": "Какой должна быть ширина центрального прохода для обслуживания оборудования у вновь строящихся и реконструируемых систем холодоснабжения? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q132",
+    "number": 132,
+    "text": "Какая периодичность технического освидетельствования установлена для сосудов и аппаратов холодильных установок? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q133",
+    "number": 133,
+    "text": "Кто из перечисленных лиц определяет структурные подразделения, на которые возлагается согласование наряда-допуска на выполнение огневых работ? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q134",
+    "number": 134,
+    "text": "Кто выполняет подготовку объекта к проведению на нем газоопасной работы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q135",
+    "number": 135,
+    "text": "Учитывается ли вместимость резервного резервуара при определении вместимости склада, в процессе хранения аммиака под давлением? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q136",
+    "number": 136,
+    "text": "Что происходит с выбросами аммиака при продувках оборудования и трубопроводов, снижении в них давления, сливе (наливе) цистерн, а также со сбросами от предохранительных клапанов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      13
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q137",
+    "number": 137,
+    "text": "Какие требования из перечисленных к отделениям, в которых производят дробление пека, приготовление или разогрев электродной массы, и к оборудованию в этих отделениях указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q138",
+    "number": 138,
+    "text": "Что из перечисленного учитывается при размещении технологического оборудования, трубопроводной арматуры в производственных зданиях и на открытых площадках? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q139",
+    "number": 139,
+    "text": "В каком объеме должен проводиться неразрушающий контроль сварных соединений технологических трубопроводов, транспортирующих токсичные и высокотоксичные вещества? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q140",
+    "number": 140,
+    "text": "Каким образом должна подтверждаться производителем эффективность и надежность средств взрывозащиты, локализации пламени и других противоаварийных устройств до начала их применения на опасном производственном объекте? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q141",
+    "number": 141,
+    "text": "Какие требования из перечисленных к давлению негорючего теплоносителя (хладагента) и нагреваемых (охлаждаемых) горючих веществ в поверхностных теплообменниках указаны верно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q142",
+    "number": 142,
+    "text": "Какие требования из перечисленных к системам вентиляции взрывопожароопасных химических, нефтехимических и нефтеперерабатывающих производств указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q143",
+    "number": 143,
+    "text": "Какая система отопления должна предусматриваться в помещениях, имеющих взрывоопасные зоны? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q144",
+    "number": 144,
+    "text": "Кем принимается решение о возможности эксплуатации или продления срока эксплуатации технологического трубопровода, выработавшего срок службы или при превышении допустимого количества циклов нагрузки? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q145",
+    "number": 145,
+    "text": "Какие требования из перечисленных к проведению испытаний технологических трубопроводов указаны верно? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q146",
+    "number": 146,
+    "text": "Какой должна приниматься величина пробного давления во время проведения гидравлических испытаний технологических трубопроводов на прочность и плотность? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q147",
+    "number": 147,
+    "text": "Чем осуществляется промывка и продувка технологических трубопроводов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      14
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q148",
+    "number": 148,
+    "text": "В течение какого времени должна осуществляться продувка технологических трубопроводов, если нет специальных указаний в проекте? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q149",
+    "number": 149,
+    "text": "Кто принимает решение о готовности технологического трубопровода к проведению испытаний? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q150",
+    "number": 150,
+    "text": "Какая максимальная отсрочка допускается в проведении освидетельствования технологических трубопроводов с учетом технического состояния трубопровода, обеспечивающего его дальнейшую надежную эксплуатацию, и результатов предыдущего освидетельствования? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q151",
+    "number": 151,
+    "text": "В течение какого времени действителен наряд-допуск на проведение огневых работ? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q152",
+    "number": 152,
+    "text": "Какая должна быть периодичность испытания на прочность и плотность технологических трубопроводов с расчетным давлением более 10 МПа и расчетной температурой выше 200 °С? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q153",
+    "number": 153,
+    "text": "На какие перечисленные трубопроводы распространяется действие Правил безопасной эксплуатации технологических трубопроводов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q154",
+    "number": 154,
+    "text": "Какую документацию из перечисленной в обязательном порядке должна иметь организация, эксплуатирующая технологические трубопроводы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q155",
+    "number": 155,
+    "text": "Какие мероприятия из перечисленных, выполняемые в отношении технологических трубопроводов, не являются обязательными при остановке и консервации опасного производственного объекта? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q156",
+    "number": 156,
+    "text": "В каких случаях необходимо проводить обследование технологического трубопровода при его расконсервации? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q157",
+    "number": 157,
+    "text": "Каким происходит регулирование массообменных процессов, в которых при отклонении технологических параметров от регламентированных значений возможно образование неустойчивых взрывоопасных соединений? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q158",
+    "number": 158,
+    "text": "Кем из перечисленных лиц утверждается перечень газоопасных работ, выполняемых на опасном производственном объекте? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      15
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q159",
+    "number": 159,
+    "text": "Каким документом определяется перечень постоянных мест выполнения огневых работ на территории, на которой находятся взрывопожароопасные производственные объекты? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q160",
+    "number": 160,
+    "text": "Какой должна быть периодичность испытаний на прочность и плотность технологических трубопроводов с номинальным давлением не более 10 МПа? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q161",
+    "number": 161,
+    "text": "В каком случае из перечисленных не выполняются диагностические работы с целью возможности продления срока (назначенного ресурса) безопасной эксплуатации технологических трубопроводов в пределах остаточного срока службы (ресурса)? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q162",
+    "number": 162,
+    "text": "Какой объем выборочного освидетельствования установлен для технологических трубопроводов с номинальным давлением более 10 МПа? Выберите 2 варианта ответа.",
+    "options": [],
+    "expected_correct_count": 2,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите 2 варианта ответа.",
+      "kind": "choose_explicit_count",
+      "explicit_count": 2
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q163",
+    "number": 163,
+    "text": "Какие мероприятия из перечисленных не осуществляются при техническом освидетельствовании технологических трубопроводов? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q164",
+    "number": 164,
+    "text": "Какой установлен срок проведения освидетельствования технологических трубопроводов, транспортирующих токсичные, высокотоксичные вещества, органические теплоносители, воспламеняющиеся и горючие вещества при скорости коррозии более 0,5 мм/год? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q165",
+    "number": 165,
+    "text": "Какие параметры из перечисленных должны регламентироваться в периодических процессах смешивания при возможности развития самоускоряющихся экзотермических реакций? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q166",
+    "number": 166,
+    "text": "Какие требования из перечисленных, которые учитываются при проведении пневматических испытаний технологических трубопроводов на прочность, указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q167",
+    "number": 167,
+    "text": "Под каким давлением проводится продувка технологических трубопроводов, работающих под избыточным давлением свыше 0,1 МПа? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q168",
+    "number": 168,
+    "text": "Какие требования из перечисленных, которые учитываются при проведении пневматических испытаний технологических трубопроводов на прочность и плотность, указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q169",
+    "number": 169,
+    "text": "В каких документах указываются способы и средства, исключающие выход параметров за установленные пределы? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      16
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q170",
+    "number": 170,
+    "text": "Через какое время после того, как давление будет снижено до расчетного, допускается окончательный осмотр специальными лицами технологического трубопровода при проведении пневматических испытаний? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q171",
+    "number": 171,
+    "text": "Что необходимо предпринять в случае обнаружения нарушений требований Правил безопасности химически опасных производственных объектов в отношении цистерн с жидким аммиаком? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q172",
+    "number": 172,
+    "text": "В каких случаях из перечисленных необходимо контролировать величину и равномерность осадки фундаментов шаровых резервуаров в эксплуатации? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q173",
+    "number": 173,
+    "text": "Какой установлен срок проведения освидетельствования технологических трубопроводов, транспортирующих трудногорючие и негорючие вещества при скорости коррозии более 0,5 мм/год? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q174",
+    "number": 174,
+    "text": "Какие требования из перечисленных, предъявляемые к проведению освидетельствования подземных технологических трубопроводов, указаны неверно? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q175",
+    "number": 175,
+    "text": "В каких случаях допустимо применение поршневых насосов для нагнетания легковоспламеняющихся и горючих жидкостей? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  },
+  {
+    "id": "b11-source-3958886072a2-q176",
+    "number": 176,
+    "text": "Что из перечисленного допускается применять на трубопроводах жидкого и газообразного аммиака? Выберите правильный вариант ответа.",
+    "options": [],
+    "expected_correct_count": null,
+    "source_pdf_sha256": "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53",
+    "source_pages": [
+      17
+    ],
+    "question_text_reviewed": true,
+    "answer_reviewed": false,
+    "official_options_present": false,
+    "source_instruction": {
+      "verbatim": "Выберите правильный вариант ответа.",
+      "kind": "choose_correct_variant",
+      "explicit_count": null
+    }
+  }
+]

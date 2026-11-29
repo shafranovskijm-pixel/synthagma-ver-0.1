@@ -1,7 +1,7 @@
 import { createHttpFailureError } from './http-failure-diagnostics.ts';
 
 /** Public official documents only. No caller-controlled host, redirect, or storage path. */
-export type SourceRule = 'a1' | 'energy-xlsx';
+export type SourceRule = 'a1' | 'b1-1' | 'energy-xlsx';
 export type SourceDescriptor = {
   id: string;
   page_url: string;
@@ -109,6 +109,10 @@ export function discoverDocument(html: string, pageUrl: string, rule: SourceRule
   for (const { url, label } of officialLinks(html, pageUrl)) {
     const path = decodeURIComponent(new URL(url).pathname);
     if (rule === 'a1' && /\.[pP][dD][fF]$/.test(path) && /^[АA]\s*\.\s*1(?:\D|$)/u.test(label) && /промышленн.*безопасност/iu.test(label)) matches.add(url);
+    if (rule === 'b1-1'
+      && /^Б\s*\.\s*1\s*\.\s*1(?:\.\s*|\s+)Эксплуатация\s+химически\s+опасных\s+производственных\s+объектов$/iu.test(label)
+      && /\/Б\.1\.1(?:\.\s*|\s+)Эксплуатация химически опасных производственных объектов\.pdf$/iu.test(path)
+      && new URL(url).pathname.startsWith(new URL('.', pageUrl).pathname)) matches.add(url);
     if (rule === 'energy-xlsx' && /\.xlsx$/i.test(path) && /(?:перечень|вопрос|тест)/iu.test(label) && /(?:excel|xlsx)/iu.test(label)) matches.add(url);
   }
   if (matches.size !== 1) throw new Error(matches.size ? 'OFFICIAL_AMBIGUOUS_DOCUMENT' : 'OFFICIAL_DOCUMENT_LINK_MISSING');
@@ -136,6 +140,15 @@ export function discoverIndustryCatalog(html: string, parentUrl: string): string
 export function discoverA1Section(html: string, catalogUrl: string): string {
   const links = [...new Set(officialLinks(html, catalogUrl).filter(x => /^Общие\s+требования\s+промышленной\s+безопасности$/iu.test(x.label)).map(x => x.url))];
   if (links.length !== 1) throw new Error('OFFICIAL_A1_SECTION_AMBIGUOUS');
+  return links[0];
+}
+
+/** Select the category anchor, never the publisher's unrelated/corrupt H1. */
+export function discoverB11Section(html: string, catalogUrl: string): string {
+  const links = [...new Set(officialLinks(html, catalogUrl).filter(x =>
+    /^Требования\s+промышленной\s+безопасности\s+в\s+химической,\s+нефтехимической\s+и\s+нефтегазоперерабатывающей\s+промышленности$/iu.test(x.label),
+  ).map(x => x.url))];
+  if (links.length !== 1) throw new Error('OFFICIAL_B11_SECTION_AMBIGUOUS');
   return links[0];
 }
 

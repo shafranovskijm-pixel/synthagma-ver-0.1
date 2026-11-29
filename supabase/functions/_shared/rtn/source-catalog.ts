@@ -1,3 +1,5 @@
+import { B11_SOURCE_DESCRIPTOR } from './b11-source-descriptor.ts';
+
 // App-owned public sources, not client course imports. Changing this allowlist is a reviewed release.
 export const INITIAL_RTN_SOURCES = [
   {
@@ -22,4 +24,5 @@ export const INITIAL_RTN_SOURCES = [
       ['VI', 'Вопросы для работников субъектов оперативно-диспетчерского управления'],
     ].map(([sheet, title]) => ({ code: `ENERGY-${sheet}`, title, domain: 'energy_supervision_knowledge_check' })),
   },
+  B11_SOURCE_DESCRIPTOR,
 ];

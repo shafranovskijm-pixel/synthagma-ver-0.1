@@ -4,6 +4,7 @@ on:
     paths:
       - supabase/migrations/*rtn*.sql
       - supabase/tests/rtn-managed/**
+      - supabase/tests/rtn-b11-source-rule/**
       - supabase/tests/rtn-quota/**
       - supabase/tests/rtn-drafts/**
       - supabase/tests/rtn-account-erasure/**
@@ -17,11 +18,13 @@ on:
       - supabase/tests/rtn-news-ingestion/**
       - supabase/tests/rtn-source-failure-backoff/**
       - scripts/test-rtn*.py
+      - scripts/test-rtn-b11-source-rule-sql.mjs
       - scripts/rtn/**
       - vite.config.ts
       - .github/workflows/rtn-managed.yml
       - src/api/rostechnadzor*
       - src/api/rtn-editorial*
+      - src/api/rtn-b11-registration*
       - src/api/rtn-source-upload*
       - src/api/rtn-private-normalization*
       - src/api/rtn-updates*
@@ -73,7 +76,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - name: Workspace learner editorial and official-source regressions
-        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rostechnadzor.reviewed-display.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rtn-private-normalization.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
+        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rostechnadzor.reviewed-display.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rtn-b11-registration.test.ts src/api/rtn-private-normalization.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
       - run: npm run build
   edge:
     runs-on: ubuntu-24.04
@@ -561,5 +564,42 @@ jobs:
         with:
           name: rtn-source-backoff-native-${{ github.run_id }}-${{ github.run_attempt }}
           path: outputs/rtn-source-backoff-sql/
+          if-no-files-found: error
+          retention-days: 14
+  b11-source-rule:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres@sha256:66aafa11cf15800a3c94763f7e11d1e7b2e37e5e84bc4ce027cb6e1e4bfaf4df
+        env:
+          POSTGRES_DB: rtn_b11_check_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: codex_b11_fixture_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d rtn_b11_check_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      RTN_B11_SYNTHETIC_ONLY: '1'
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: rtn_b11_check_ci
+      PGPASSWORD: codex_b11_fixture_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+      - name: New B1.1 CHECK-only source rule and immutable old catalogue
+        run: node scripts/test-rtn-b11-source-rule-sql.mjs supabase/migrations/20261130100000_rtn_b11_source_rule.sql supabase/tests/rtn-b11-source-rule/standalone-template.sql
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rtn-b11-source-rule-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/rtn-b11-source-rule-sql/
           if-no-files-found: error
           retention-days: 14

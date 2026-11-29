@@ -1,4 +1,4 @@
-import { assertDocumentMagic, decodeOfficialPage, discoverA1Section, discoverDocument, discoverEnergyTitle, discoverIndustryCatalog, fetchOfficial, sha256, type SourceDescriptor } from './official-source.ts';
+import { assertDocumentMagic, decodeOfficialPage, discoverA1Section, discoverB11Section, discoverDocument, discoverEnergyTitle, discoverIndustryCatalog, fetchOfficial, sha256, type SourceDescriptor } from './official-source.ts';
 import { reportSourceCheckFailure, type SourceCheckStage } from './source-diagnostics.ts';
 
 export type CheckClaim = { run_id: string; lease_token: string; kind: 'manual' | 'daily' | 'weekly'; source: SourceDescriptor };
@@ -47,7 +47,7 @@ export async function executeCheck(client: WorkerClient, claim: CheckClaim, norm
     const source = claim.source;
     const observations: Record<string, unknown>[] = [];
     let pageUrl = source.page_url;
-    if (claim.kind === 'weekly' && source.trusted_anchor_rule === 'a1') {
+    if (claim.kind === 'weekly' && (source.trusted_anchor_rule === 'a1' || source.trusted_anchor_rule === 'b1-1')) {
       stage = 'service_catalog_fetch';
       const parent = await fetchOfficial('https://www.gosnadzor.ru/service/list/Safety%20certification/', 'page', fetcher);
       stage = 'service_catalog_hash';
@@ -62,8 +62,13 @@ export async function executeCheck(client: WorkerClient, claim: CheckClaim, norm
       observations.push({ kind: 'question_catalog', url: catalog.url, sha256: await sha256(catalog.bytes) });
       stage = 'question_catalog_decode';
       const catalogHtml = decodeOfficialPage(catalog.bytes, catalog.contentType);
-      stage = 'a1_section_discover';
-      pageUrl = discoverA1Section(catalogHtml, catalog.url);
+      if (source.trusted_anchor_rule === 'a1') {
+        stage = 'a1_section_discover';
+        pageUrl = discoverA1Section(catalogHtml, catalog.url);
+      } else {
+        stage = 'b11_section_discover';
+        pageUrl = discoverB11Section(catalogHtml, catalog.url);
+      }
     }
     stage = 'question_page_fetch';
     const page = await fetchOfficial(pageUrl, 'page', fetcher);
