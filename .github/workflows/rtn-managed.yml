@@ -68,7 +68,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - name: Workspace learner editorial and official-source regressions
-        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
+        run: node node_modules/vitest/vitest.mjs run src/api/rostechnadzor.test.ts src/api/rostechnadzor.policy.test.ts src/api/rostechnadzor.reviewed-display.test.ts src/api/rtn-editorial.policy.test.ts src/api/rtn-editorial.upload.test.ts src/api/rostechnadzor.manual-import.test.ts src/api/rtn-updates.test.ts src/api/rtn-personal-notifications.test.ts src/hooks/useRtnPersonalNotifications.test.tsx src/components/organization/OrgNotifications.rtn.test.tsx src/components/organization/rtn src/components/student/rtn src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx src/lib/__tests__/rtnWorkspaceNavigation.test.ts src/utils/authReturn.test.ts src/utils/__tests__/loginDestination.test.ts supabase/functions/_shared/rtn --maxWorkers=1
       - run: npm run build
   edge:
     runs-on: ubuntu-24.04

@@ -163,6 +163,8 @@ export interface RtnPublicQuestion {
   id: string;
   number: number;
   text: string;
+  reviewed_display_text?: string;
+  training_context?: string;
   options: { id: string; text: string }[];
   options_origin?: "authorial_training" | "official";
   expected_correct_count?: number;
