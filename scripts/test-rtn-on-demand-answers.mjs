@@ -15,7 +15,7 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const product = await readFile(resolve(root, 'supabase/migrations/20261130120000_rtn_on_demand_answers.sql'));
 const template = await readFile(resolve(root, 'supabase/tests/rtn-answers-on-demand/standalone-template.sql'));
 if (hash(product) !== '46303f94c67db0fc8e8aa1d5102c47bd1500668719a89013e364699a8b79fa1e'
-  || hash(template) !== '7a30661ea312d9e25e68ee0ae31d687826aea0004acd33ad2fe7e89061c0b8b3') {
+  || hash(template) !== '6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8') {
   throw new Error('Frozen new product or case changed');
 }
 const marker = '@@EXACT_PRODUCT@@';
