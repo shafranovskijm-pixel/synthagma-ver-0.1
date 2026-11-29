@@ -309,3 +309,76 @@ describe("assigned RTN learner course", () => {
     expect(api.startRtnAttempt).not.toHaveBeenCalled();
   });
 });
+
+
+describe("version-title regressions", () => {
+const oldTitle = "Электробезопасность — частичная подборка 150 из 701";
+const newTitle = "Электробезопасность — частичная подборка 220 из 701";
+const assignment: RtnStudentAssignment = { id: "assignment-v", assignment_id: "assignment-v", organization_id: "tech-test", bank_id: "stable-v", code: "ENERGY-V-AUTHORIAL-CORE", title: newTitle,
+  status: "completed", assigned_at: "2026-11-29T15:00:00Z", access_allowed: true, last_attempt_id: "old-150-attempt", last_score: 100, last_passed: true, can_start: true, normative_status: "current" };
+const material = { id: "material", title: "Учебный материал", body: "Сохраняем отдельные редакции учебных материалов.", source_refs: [] };
+const oldAttempt: RtnAttempt = { attempt_id: "old-150-attempt", release_id: "old-150-release", title: oldTitle, status: "submitted", started_at: "2026-11-29T16:00:00Z", submitted_at: "2026-11-29T16:01:00Z", score: 100, passed: true, correct: 1, total: 1,
+  questions: [{ id: "old-question", number: 1, text: "Вопрос сохранённой редакции", expected_correct_count: 1, options: [{ id: "a", text: "Сохранённый ответ" }, { id: "b", text: "Другой ответ" }] }], answers: { "old-question": ["a"] }, feedback: [{ id: "old-question", explanation: "Разбор сохранённой редакции", evidence: [] }] };
+const detail: RtnAssignmentDetail = { assignment, release: { id: "new-220-release", effective_from: "2026-11-29", question_count: 1 }, source: { page_url: "https://www.gosnadzor.ru/", document_url: "https://www.gosnadzor.ru/questions.xlsx", approved_on: null }, materials: [material] };
+function mount() { const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }); render(<QueryClientProvider client={client}><StudentRtnCourses userId="learner-test" organizationId="tech-test" /></QueryClientProvider>); }
+beforeEach(() => {
+  vi.resetAllMocks(); api.getRtnStudentWorkspace.mockResolvedValue({ access: { allowed: true }, assignments: [assignment] });
+  api.getRtnAttempt.mockResolvedValue(oldAttempt); api.getRtnAssignment.mockResolvedValue(detail); api.hydrateRtnAttempt.mockImplementation(async value => value); api.recordRtnMaterialOpen.mockResolvedValue(undefined);
+});
+
+describe("learner version titles retain attempt snapshots", () => {
+  it("keeps the current220 card but gives the old150 result its own dialog and inner heading", async () => {
+    mount(); expect(await screen.findByRole("heading", { level: 3, name: `${assignment.code} ${newTitle}` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Результат" }));
+    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` });
+    expect(within(dialog).getByRole("heading", { level: 4, name: oldTitle })).toBeInTheDocument();
+    expect(within(dialog).getByText(/old-150-release/)).toBeInTheDocument();
+    expect(api.getRtnAttempt).toHaveBeenCalledWith("old-150-attempt"); expect(api.startRtnAttempt).not.toHaveBeenCalled(); expect(api.getRtnAssignment).not.toHaveBeenCalled();
+    expect(oldAttempt.title).toBe(oldTitle); expect(oldAttempt.release_id).toBe("old-150-release");
+  });
+
+  it("opens a new220 attempt using the actual attempt title without another title request", async () => {
+    const freshAssignment = { ...assignment, status: "assigned", last_attempt_id: null, last_score: null, last_passed: null };
+    const freshAttempt: RtnAttempt = { ...oldAttempt, attempt_id: "new-220-attempt", release_id: "new-220-release", title: newTitle, status: "active", submitted_at: undefined, feedback: undefined, answers: {} };
+    api.getRtnStudentWorkspace.mockResolvedValue({ access: { allowed: true }, assignments: [freshAssignment] });
+    api.getRtnAssignment.mockResolvedValue({ ...detail, assignment: freshAssignment }); api.startRtnAttempt.mockResolvedValue(freshAttempt);
+    mount(); fireEvent.click(await screen.findByRole("button", { name: "Открыть обучение" }));
+    await screen.findByRole("region", { name: "Учебные материалы" });
+    fireEvent.click(screen.getByRole("button", { name: "Перейти к учебным вопросам" }));
+    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${newTitle}` });
+    expect(await within(dialog).findByRole("heading", { level: 4, name: newTitle })).toBeInTheDocument();
+    expect(within(dialog).getByText(/new-220-release/)).toBeInTheDocument();
+    expect(api.startRtnAttempt).toHaveBeenCalledTimes(1); expect(api.getRtnAttempt).not.toHaveBeenCalled();
+  });
+
+  it("does not carry one attempt heading into another assignment or a reopened old result", async () => {
+    const other = { ...assignment, id: "assignment-vi", assignment_id: "assignment-vi", bank_id: "stable-vi", code: "ENERGY-VI-AUTHORIAL-CORE", title: "Другая действующая редакция", last_attempt_id: "other-old-attempt" };
+    let finishOther: (value: RtnAttempt) => void = () => undefined;
+    const delayed = new Promise<RtnAttempt>(resolve => { finishOther = resolve; });
+    api.getRtnStudentWorkspace.mockResolvedValue({ access: { allowed: true }, assignments: [assignment, other] });
+    api.getRtnAttempt.mockImplementation((id: string) => id === "other-old-attempt" ? delayed : Promise.resolve(oldAttempt));
+    mount(); await screen.findAllByRole("button", { name: "Результат" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[0]);
+    const first = await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` }); fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[1]);
+    const pending = await screen.findByRole("dialog", { name: `${other.code} Учебная попытка` });
+    expect(within(pending).queryByRole("heading", { name: oldTitle })).not.toBeInTheDocument();
+    finishOther({ ...oldAttempt, attempt_id: "other-old-attempt", release_id: "other-old-release", title: "Сохранённая редакция другой программы" });
+    const second = await screen.findByRole("dialog", { name: `${other.code} Сохранённая редакция другой программы` }); fireEvent.click(within(second).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[0]);
+    expect(await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` })).toBeInTheDocument();
+    expect(api.startRtnAttempt).not.toHaveBeenCalled();
+  });
+
+  it("keeps a legacy attempt without a title readable using its assignment fallback", async () => {
+    api.getRtnAttempt.mockResolvedValue({ ...oldAttempt, title: undefined });
+    mount(); fireEvent.click(await screen.findByRole("button", { name: "Результат" }));
+    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${newTitle}` });
+    expect(within(dialog).getByRole("heading", { level: 4, name: newTitle })).toBeInTheDocument();
+    expect(within(dialog).getByText(/old-150-release/)).toBeInTheDocument(); expect(api.startRtnAttempt).not.toHaveBeenCalled();
+  });
+});
+
+});

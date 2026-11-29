@@ -9,6 +9,8 @@ const auth = vi.hoisted(() => ({ current: { user: { id: "admin-a" } as { id: str
 const api = vi.hoisted(() => ({ getRtnEditorial: vi.fn(), publishRtnModule: vi.fn(), reviewRtnModule: vi.fn(), rtnEditorialWorker: vi.fn(), openRtnPaidRollout: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth.current }));
 vi.mock("@/api/rtn-editorial", () => api);
+vi.mock("./RtnOfficialFileUpload", () => ({ RtnOfficialFileUpload: () => null }));
+vi.mock("./RtnPrivateSourcePreparation", () => ({ RtnPrivateSourcePreparation: () => null }));
 
 const data: EditorialWorkspace = {
   sources: [{ id: "source-a", code: "A.1", title: "Официальный перечень А.1" }],
@@ -245,4 +247,47 @@ describe("actual-admin RTN editorial controls", () => {
     expect(screen.getByLabelText("Основание выпуска")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Выпустить проверенную учебную редакцию" })).toBeDisabled();
   });
+});
+
+
+describe("version-title regressions", () => {
+const oldTitle = "Электробезопасность — частичная подборка 150 из 701";
+const newTitle = "Электробезопасность — частичная подборка 220 из 701";
+const bank = { id: "stable-bank", source_id: "official-source", code: "ENERGY-V-AUTHORIAL-CORE", title: oldTitle, parent_bank_id: "parent-v" };
+function workspace(): EditorialWorkspace {
+  return { sources: [], banks: [bank], source_revisions: [], bank_revisions: [], releases: [], key_sets: [
+    { id: "old-key", bank_id: bank.id, bank_revision_id: "old-revision", display_title: oldTitle, question_count: 150, material_count: 8, reviewed_at: "2026-11-29T16:00:00Z", normative_status: "current" },
+    { id: "new-key", bank_id: bank.id, bank_revision_id: "new-revision", display_title: newTitle, question_count: 220, material_count: 11, reviewed_at: "2026-11-29T17:00:00Z", normative_status: "current" },
+  ] };
+}
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><RtnEditorialPanel organizationId="tech-test" /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: /Редакции и предметная проверка/ }));
+}
+beforeEach(() => { vi.resetAllMocks(); api.getRtnEditorial.mockResolvedValue(workspace()); api.publishRtnModule.mockResolvedValue({ release_id: "new-release" }); });
+
+describe("reviewed version titles for one stable bank", () => {
+  it("shows each key-set title and publishes the explicitly selected new key without renaming the stable bank", async () => {
+    mount();
+    expect(await screen.findByRole("option", { name: new RegExp(`${newTitle} · 220 вопросов, 11 разделов`) })).toHaveValue("new-key");
+    expect(screen.getByRole("option", { name: new RegExp(`${oldTitle} · 150 вопросов, 8 разделов`) })).toHaveValue("old-key");
+    expect(screen.queryByRole("option", { name: new RegExp(`${oldTitle} · 220 вопросов`) })).not.toBeInTheDocument();
+    expect(api.publishRtnModule).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Проверенный набор"), { target: { value: "new-key" } });
+    fireEvent.change(screen.getByLabelText("Применять с"), { target: { value: "2026-11-29" } });
+    fireEvent.change(screen.getByLabelText("Основание выпуска"), { target: { value: "Новая проверенная редакция с сохранением прежних попыток" } });
+    fireEvent.click(screen.getByRole("button", { name: "Выпустить проверенную учебную редакцию" }));
+    await waitFor(() => expect(api.publishRtnModule).toHaveBeenCalledWith("new-key", "2026-11-29", "Новая проверенная редакция с сохранением прежних попыток"));
+    expect(bank.title).toBe(oldTitle); expect(api.reviewRtnModule).not.toHaveBeenCalled(); expect(api.rtnEditorialWorker).not.toHaveBeenCalled();
+  });
+
+  it("uses the stable bank title as a legacy fallback when a server response omits display_title", async () => {
+    const legacy = workspace(); delete legacy.key_sets[0].display_title; legacy.key_sets = [legacy.key_sets[0]];
+    api.getRtnEditorial.mockResolvedValue(legacy); mount();
+    expect(await screen.findByRole("option", { name: new RegExp(`${oldTitle} · 150 вопросов`) })).toHaveValue("old-key");
+    expect(api.publishRtnModule).not.toHaveBeenCalled();
+  });
+});
+
 });
