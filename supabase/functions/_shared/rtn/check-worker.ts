@@ -103,9 +103,14 @@ export async function executeCheck(client: WorkerClient, claim: CheckClaim, norm
       stage = 'document_store';
       await storeOriginal(client, path, document.bytes, mediaType, hash);
       let banks: unknown[] = [], normalizationError: string | undefined;
-      stage = 'normalization';
-      try { banks = await normalize(document.bytes, hash, source); }
-      catch (error) { normalizationError = safeError(error); }
+      // Commit a real XLSX capture before any expensive expansion. The bounded
+      // private preparation path handles extraction separately; a captured file
+      // is neither a reviewed bank nor an automatically approved answer key.
+      if (source.parser !== 'energy-xlsx') {
+        stage = 'normalization';
+        try { banks = await normalize(document.bytes, hash, source); }
+        catch (error) { normalizationError = safeError(error); }
+      }
       stage = 'prepare_completion';
       completion = {
         status: 'changed', sha256: hash, original_path: path, media_type: mediaType,
