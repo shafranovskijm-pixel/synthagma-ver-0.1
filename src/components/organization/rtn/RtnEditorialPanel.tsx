@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { getRtnEditorial, openRtnPaidRollout, publishRtnModule, reviewRtnModule, rtnEditorialWorker, type RtnRolloutRequest } from '@/api/rtn-editorial';
 import { RtnOfficialFileUpload } from './RtnOfficialFileUpload';
+import { RtnPrivateSourcePreparation } from './RtnPrivateSourcePreparation';
 
 const field = 'min-h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm';
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Не удалось выполнить действие.';
@@ -17,10 +18,10 @@ function parsePackage(text: string): Record<string, unknown> {
 export function RtnEditorialPanel({ organizationId }: { organizationId: string }) {
   const { user, userRole, authError } = useAuth();
   if (!user || userRole !== 'admin' || authError) return null;
-  return <RtnEditorialContent key={`${user.id}:${organizationId}`} actorId={user.id} />;
+  return <RtnEditorialContent key={`${user.id}:${organizationId}`} actorId={user.id} organizationId={organizationId} />;
 }
 
-function RtnEditorialContent({ actorId }: { actorId: string }) {
+function RtnEditorialContent({ actorId, organizationId }: { actorId: string; organizationId: string }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'normalize' | 'correct' | 'review'>('normalize');
   const [selection, setSelection] = useState('');
@@ -113,6 +114,7 @@ function RtnEditorialContent({ actorId }: { actorId: string }) {
       {query.isPending && <p role="status">Загружаем редакции…</p>}
       {query.error && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{errorText(query.error)}</p><Button variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}>Повторить загрузку редакций</Button></div>}
       {data && !query.error && <>
+        <RtnPrivateSourcePreparation workspace={data} organizationId={organizationId} onChanged={refresh} />
         <div className="flex flex-wrap gap-2"><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" disabled={busy} onClick={() => mutation.mutate('bootstrap')}>Проверить подключение источников</Button><Button variant="ghost" disabled={busy} onClick={async () => { const result = await query.refetch(); if (!result.error) setRolloutRequest(null); }}>Обновить данные</Button></div>
         {data.rollout && <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Этап запуска Ростехнадзора">
           <h3 className="text-sm font-semibold">{data.rollout.stage === 'paid' ? 'Включено в действующий доступ организаций' : 'Пилот: Техносервис и технические QA-организации'}</h3>

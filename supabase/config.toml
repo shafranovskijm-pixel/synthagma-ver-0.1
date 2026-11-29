@@ -335,3 +335,7 @@ verify_jwt = false
 # Exact own registered order only; genuine getUser and service-side current own/billing guards.
 [functions.individual-education-order-file]
 verify_jwt = false
+
+# Genuine getUser authenticated-role check and service-side admin/privacy guard are enforced by this handler.
+[functions.rtn-normalize-private]
+verify_jwt = false
