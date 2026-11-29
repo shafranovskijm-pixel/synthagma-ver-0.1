@@ -61,7 +61,7 @@ describe('RTN HTTP authorization and queue boundary', () => {
   it('admin bootstrap registers only fixed reviewed sources, ignoring caller URLs', async () => {
     const a = setup(); expect((await a.request({ operation: 'bootstrap', url: 'http://169.254.169.254' })).status).toBe(200);
     const registers = a.serviceRpc.mock.calls.filter(call => call[0] === 'register_rtn_source');
-    expect(registers).toHaveLength(2);
+    expect(registers).toHaveLength(3);
     expect(JSON.stringify(registers)).not.toContain('169.254');
     expect(a.serviceRpc.mock.calls.at(-1)?.[0]).toBe('enqueue_due_rtn_checks');
   });
