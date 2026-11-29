@@ -9,8 +9,8 @@ import type { RtnAnswers, RtnAttempt, RtnMaterial, RtnStudentAssignment, RtnSubm
 import { useRtnDraftSync } from "./useRtnDraftSync";
 import { useRtnNavigationGuard } from "./useRtnNavigationGuard";
 
-type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result" };
-type EntryProps = { opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
+type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
+type EntryProps = { onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
 
 function requestError(error: unknown) {
   return error instanceof Error ? error.message : "Не удалось связаться с сервером. Повторите попытку.";
@@ -25,6 +25,10 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
   const queryKey = ["rtn-student-workspace", userId, organizationId];
   const query = useQuery({ queryKey, queryFn: getRtnStudentWorkspace, retry: false });
   const [opened, setOpened] = useState<OpenTraining | null>(null);
+  const onVersionTitle = useCallback((assignmentId: string, mode: OpenTraining["mode"], title: string) => {
+    setOpened(current => current?.assignment.id === assignmentId && current.mode === mode && current.displayTitle !== title
+      ? { ...current, displayTitle: title } : current);
+  }, []);
   const closeReady = useRef(true);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const onCloseReadiness = useCallback((ready: boolean) => {
@@ -54,7 +58,7 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
       </div>}
     </article>)}</div>}
     {!accessConfirmed && <p role="alert" className="text-sm text-muted-foreground">Не удалось подтвердить доступ. Открытая попытка сохранена в этом окне; действия приостановлены до повторной проверки. <button className="text-primary underline" disabled={query.isFetching} onClick={() => void query.refetch()}>Проверить доступ</button></p>}
-    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened?.assignment.code} {opened?.assignment.title}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={opened} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
+    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened?.assignment.code} {opened?.displayTitle || (opened?.mode === "start" ? opened.assignment.title : "Учебная попытка")}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={opened} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
   </section>;
 }
 
@@ -75,9 +79,9 @@ function AccessRetry({ checking, onRetry }: { checking: boolean; onRetry: () => 
   return <div role="alert" className="space-y-3 text-sm text-muted-foreground"><p>Доступ к обучению перепроверяется. Выбранные ответы и состояние отправки остаются в этом окне.</p><Button variant="outline" disabled={checking} onClick={onRetry}>Проверить доступ</Button></div>;
 }
 
-function TrainingEntry({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess }: EntryProps) {
-  if (opened.mode !== "start") return <RtnTrainer opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} />;
-  return <TrainingIntroduction opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} />;
+function TrainingEntry({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps) {
+  if (opened.mode !== "start") return <RtnTrainer opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
+  return <TrainingIntroduction opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
 }
 
 // Mounted only after a learner explicitly opens and receives real materials.
@@ -94,10 +98,13 @@ function MaterialActivity({ assignmentId, releaseId }: { assignmentId: string; r
   return error ? <p role="status" className="text-xs text-muted-foreground">Не удалось синхронизировать открытие материалов. <button className="text-primary underline" onClick={() => setRetry(value => value + 1)}>Повторить синхронизацию</button></p> : null;
 }
 
-function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess }: EntryProps) {
+function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps) {
   const query = useQuery({ queryKey: ["rtn-assignment-materials", opened.assignment.organization_id, opened.assignment.id], queryFn: () => getRtnAssignment(opened.assignment.id), retry: false, staleTime: 0 });
   const start = useMutation({ mutationFn: async () => hydrateRtnAttempt(await startRtnAttempt(opened.assignment.id)), onSuccess: onUpdated });
-  if (start.isSuccess) return <RtnTrainer key={start.data.attempt_id} opened={opened} initialAttempt={start.data} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} />;
+  useEffect(() => {
+    if (query.data && !start.isSuccess) onVersionTitle(opened.assignment.id, opened.mode, query.data.assignment.title);
+  }, [query.data, start.isSuccess, opened.assignment.id, opened.mode, onVersionTitle]);
+  if (start.isSuccess) return <RtnTrainer key={start.data.attempt_id} opened={opened} initialAttempt={start.data} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
   if (query.isPending) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Загружаем учебные материалы…</p>;
   if (query.isError || !query.data) return <div role="alert" className="space-y-3"><p className="text-sm">{requestError(query.error)}</p><Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Повторить загрузку</Button></div>;
   const detail = query.data;
@@ -115,7 +122,7 @@ function initialAnswers(attempt: RtnAttempt): RtnAnswers {
   return answers;
 }
 
-function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess }: EntryProps & { initialAttempt?: RtnAttempt }) {
+function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps & { initialAttempt?: RtnAttempt }) {
   const { assignment, mode } = opened;
   const openInstance = useId();
   const query = useQuery({
@@ -125,9 +132,12 @@ function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, acces
     enabled: !initialAttempt, retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
   });
   const current = initialAttempt || query.data;
+  useEffect(() => {
+    if (current) onVersionTitle(assignment.id, mode, current.title || assignment.title);
+  }, [current, assignment.id, assignment.title, mode, onVersionTitle]);
   if (query.isPending && !initialAttempt) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Открываем учебную попытку…</p>;
   if ((query.isError && !initialAttempt) || !current) return <div role="alert" className="space-y-3"><p className="text-sm">{requestError(query.error)}</p><Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>Повторить загрузку</Button></div>;
-  return <RtnAttemptSession key={current.attempt_id} opened={opened} initialAttempt={current} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} />;
+  return <RtnAttemptSession key={current.attempt_id} opened={opened} initialAttempt={current} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
 }
 
 function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess }: EntryProps & { initialAttempt: RtnAttempt }) {
