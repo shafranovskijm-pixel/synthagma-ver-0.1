@@ -88,11 +88,13 @@ describe('initial Kinescope connection recovery', () => {
     expect(view.container.querySelectorAll('iframe')).toHaveLength(1);
     expect(view.container.querySelector('iframe')!.id).toBe(ids[1]);
     expect(provider.seekTo.mock.calls.map(([time]) => time)).toEqual([35]);
-    expect(onProgressChange).toHaveBeenCalledExactlyOnceWith(35);
+    expect(onProgressChange).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled(); expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('slider', { name: 'Позиция видео' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Воспроизвести' }));
     expect(provider.play).toHaveBeenCalledOnce();
+    await emit('Playing'); await emit('TimeUpdate', { currentTime: 36 });
+    expect(onProgressChange).toHaveBeenCalledExactlyOnceWith(36);
     view.unmount(); expect(provider.destroy).toHaveBeenCalledOnce();
   });
   it('reports a second failure once without an automatic retry loop', async () => {
