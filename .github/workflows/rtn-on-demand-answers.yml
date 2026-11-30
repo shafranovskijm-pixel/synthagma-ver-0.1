@@ -55,7 +55,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Selected-page API authority and strict response contracts
-        run: node node_modules/vitest/vitest.mjs run src/api/rtn-answers.test.ts src/lib/rtnOfficialQuestionDates.test.ts src/components/organization/rtn/RostechnadzorWorkspace.officialDates.test.tsx src/lib/rtnQuestionBankIdentity.test.ts src/components/organization/rtn/RtnQuestionBankIdentity.test.tsx --maxWorkers=1
+        run: node node_modules/vitest/vitest.mjs run src/api/rtn-answers.test.ts src/lib/rtnOfficialQuestionDates.test.ts src/components/organization/rtn/RostechnadzorWorkspace.officialDates.test.tsx src/lib/rtnQuestionBankIdentity.test.ts src/components/organization/rtn/RtnQuestionBankIdentity.test.tsx src/components/organization/rtn/RtnUpdateQuestionBank.test.tsx src/components/organization/rtn/RtnUpdatesFeed.test.tsx --maxWorkers=1
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

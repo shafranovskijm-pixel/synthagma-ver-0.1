@@ -296,7 +296,7 @@ function RtnWorkspaceContent({ organizationId, actorId, onUsageChanged, navigati
         <p className="text-sm text-muted-foreground">Для новых попыток используется выпущенная редакция с проверенными учебными ответами. Старые попытки и результаты сохраняют свою редакцию. Подготовка не заменяет официальную аттестацию.</p>
       </TabsContent>
       <TabsContent value="changes" className="min-w-0 space-y-4">
-        {view === "changes" && <RtnUpdatesFeed organizationId={organizationId} actorId={actorId} eventId={navigation?.invalidTarget ? null : navigation?.eventId} onSelectEvent={eventId => navigateView({ view: "changes", eventId })} onOpenBank={bankId => navigateView({ view: "training", bankId })} />}
+        {view === "changes" && <RtnUpdatesFeed organizationId={organizationId} actorId={actorId} banks={workspace.banks} eventId={navigation?.invalidTarget ? null : navigation?.eventId} onSelectEvent={eventId => navigateView({ view: "changes", eventId })} onOpenBank={bankId => navigateView({ view: "training", bankId })} />}
         <section className={`${boxClass} space-y-4`} aria-label="Изменения вопросов">
           <div><h3 className="font-semibold">Состояние программ</h3><p className="mt-1 text-sm text-muted-foreground">Текущее состояние источников программ, отдельно от общей ленты событий. Изменение официального файла не означает, что новые учебные ответы уже проверены.</p></div>
           {!changedSources.length && <p className="text-sm text-muted-foreground">В данных программ пока нет отмеченных изменений источника. Дата и результат последней проверки показаны в разделе «Источники».</p>}
