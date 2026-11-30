@@ -128,6 +128,8 @@ describe('common native/HLS controls and progress', () => {
     expect(video.controls).toBe(false);
     metadata(video);
     expect(video.currentTime).toBe(20);
+    expect(onSavePosition).not.toHaveBeenCalled(); expect(onVideoComplete).not.toHaveBeenCalled();
+    fireEvent.playing(video);
     video.currentTime = 91; fireEvent.timeUpdate(video);
     video.currentTime = 95; fireEvent.timeUpdate(video);
     expect(onSavePosition).toHaveBeenLastCalledWith(95, 100);
@@ -162,6 +164,7 @@ describe('common native/HLS controls and progress', () => {
     video.currentTime = 90; fireEvent.timeUpdate(video); expect(video.currentTime).toBe(20);
     expect(onVideoComplete).not.toHaveBeenCalled(); expect(onSavePosition).not.toHaveBeenCalled();
     video.playbackRate = 2; fireEvent.rateChange(video); expect(video.playbackRate).toBe(1);
+    fireEvent.playing(video);
     video.currentTime = 21; fireEvent.timeUpdate(video); expect(onSavePosition).toHaveBeenCalledWith(21, 100);
   });
 
@@ -408,6 +411,7 @@ describe('Kinescope uses the same controls through the official API', () => {
     await waitFor(() => expect(provider.seekTo).toHaveBeenCalledWith(20));
     await emit('TimeUpdate', { currentTime: 90 }); expect(provider.seekTo).toHaveBeenLastCalledWith(20);
     expect(onVideoComplete).not.toHaveBeenCalled(); expect(onSavePosition).not.toHaveBeenCalled();
+    await emit('Playing');
     await emit('TimeUpdate', { currentTime: 21 }); expect(onSavePosition).toHaveBeenCalledWith(21, 100);
     await emit('PlaybackRateChange', { playbackRate: 2 }); expect(provider.setPlaybackRate).toHaveBeenCalledWith(1);
   });

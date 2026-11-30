@@ -187,9 +187,30 @@ describe("coarse provider restoration confirmation", () => {
   it("accepts a valid later time update without getting stuck waiting for an exact seek timestamp", async () => {
     const save = vi.fn(), complete = vi.fn();
     render(<CourseVideoPlayer src="https://kinescope.io/embed/coarse" kinescope savedPosition={187} onSavePosition={save} onVideoComplete={complete} />);
-    const p = await nextPlayer(0); emit(p, "Loaded", { duration: 464 }); emit(p, "TimeUpdate", { currentTime: 190 });
+    const p = await nextPlayer(0); emit(p, "Loaded", { duration: 464 }); emit(p, "Playing"); emit(p, "TimeUpdate", { currentTime: 190 });
     expect(screen.getByTestId("transport")).toHaveAttribute("data-time", "190");
-    expect(save).not.toHaveBeenCalled(); expect(complete).not.toHaveBeenCalled();
+    expect(save).toHaveBeenLastCalledWith(190, 464); expect(complete).not.toHaveBeenCalled();
     emit(p, "TimeUpdate", { currentTime: 191 }); expect(save).toHaveBeenLastCalledWith(191, 464);
+  });
+});
+
+
+describe("paused restoration never grants viewing credit", () => {
+  it.each(["coarse-first", "exact-first"])("holds near-end %s acknowledgements and duplicate paused ticks until real playback resumes", async order => {
+    const save = vi.fn(), complete = vi.fn(), progress = vi.fn();
+    render(<CourseVideoPlayer src="https://kinescope.io/embed/paused-near-end" kinescope savedPosition={95}
+      onSavePosition={save} onVideoComplete={complete} onProgressChange={progress} />);
+    const p = await nextPlayer(0); emit(p, "Loaded", { duration: 100 });
+    if (order === "exact-first") emit(p, "TimeUpdate", { currentTime: 95 });
+    emit(p, "TimeUpdate", { currentTime: 96 }); emit(p, "TimeUpdate", { currentTime: 95 });
+    emit(p, "TimeUpdate", { currentTime: 96 }); emit(p, "TimeUpdate", { currentTime: 96 });
+    emit(p, "TimeUpdate", { currentTime: 0 });
+    expect(screen.getByTestId("transport")).toHaveAttribute("data-time", "96");
+    expect(screen.getByTestId("transport")).toHaveAttribute("data-playing", "false");
+    expect(save).not.toHaveBeenCalled(); expect(complete).not.toHaveBeenCalled(); expect(progress).not.toHaveBeenCalled();
+    expect(p.play).not.toHaveBeenCalled();
+    emit(p, "Playing"); emit(p, "TimeUpdate", { currentTime: 97 });
+    expect(save).toHaveBeenLastCalledWith(97, 100); expect(progress).toHaveBeenLastCalledWith(97);
+    expect(complete).toHaveBeenCalledOnce();
   });
 });

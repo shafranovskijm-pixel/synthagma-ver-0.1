@@ -5,6 +5,8 @@ import { webcrypto } from 'node:crypto';
 import ts from 'typescript';
 import { describe,expect,it,vi } from 'vitest';
 import * as billing from '../../functions/_shared/billing-access';
+import * as enrollmentNotification from '../../functions/notify-enrollment-request/handler';
+import * as platformContacts from '../../functions/_shared/platform-support-contacts';
 
 const actor='10000000-0000-4000-8000-000000000001';
 const target='20000000-0000-4000-8000-000000000001';
@@ -38,22 +40,30 @@ function load(name:string,failed:boolean,organizationGate=false){
     }
     throw Error('unexpected_rpc');
   });
-  const auth={getUser:async()=>({data:{user:{id:actor,email:'fixture@example.invalid'}},error:null}),
+  const getUser=vi.fn(async()=>({data:{user:{id:actor,email:'fixture@example.invalid'}},error:null}));
+  const auth={getUser,
     admin:new Proxy({},{get:()=>external})};
   const db={rpc,from:dataRead,auth,storage:new Proxy({},{get:()=>external})};
+  const createClient=vi.fn((_url:string,_key:string,_options?:unknown)=>db);
   const source=readFileSync(resolve('supabase/functions',name,'index.ts'),'utf8');
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const env={get:(key:string)=>key==='LIVEKIT_WS_URL'?'wss://livekit.example.invalid':'synthetic-config'};
+  const env={get:(key:string)=>name==='notify-enrollment-request'&&key==='SUPABASE_ANON_KEY'?'synthetic-anon-key':
+    name==='notify-enrollment-request'&&key==='SUPABASE_SERVICE_ROLE_KEY'?'synthetic-service-key':
+    key==='LIVEKIT_WS_URL'?'wss://livekit.example.invalid':'synthetic-config'};
   vm.runInNewContext(js,{require:(id:string)=>{
-    if(id.includes('supabase-js'))return{createClient:()=>db};
+    if(id.includes('supabase-js'))return{createClient};
     if(id.includes('billing-access'))return billing;
     if(id.includes('http/server'))return{serve};
+    // Pure local composition is real code, not a provider operation. SMTP and
+    // all other external dependencies remain fail-fast sentinels below.
+    if(name==='notify-enrollment-request'&&id==='./handler.ts')return enrollmentNotification;
+    if(name==='notify-enrollment-request'&&id==='../_shared/platform-support-contacts.ts')return platformContacts;
     return new Proxy({},{get:()=>external});
   },Deno:{serve,env},exports:{},Request,Response,Headers,URL,crypto:webcrypto,fetch:external,
   console:{log:()=>{},error:()=>{},warn:()=>{}},setTimeout,clearTimeout,TextDecoder,TextEncoder,atob,btoa},
   {filename:name+'.js'});
   if(!handler)throw Error('Entrypoint did not register a handler');
-  return{handler,rpc,dataRead,external};
+  return{handler,rpc,dataRead,external,createClient,getUser};
 }
 describe('actual Edge entrypoint billing denial boundary',()=>{
   it.each(endpoints)('%s refuses a held authenticated actor before service/provider side effects',async name=>{
@@ -63,6 +73,10 @@ describe('actual Edge entrypoint billing denial boundary',()=>{
         template_proposal_id:target,recipient_email:'recipient@example.invalid',company_name:'Synthetic'})}));
     expect(response.status).toBe(403);expect(fixture.rpc).toHaveBeenCalledOnce();
     expect(fixture.dataRead).not.toHaveBeenCalled();expect(fixture.external).not.toHaveBeenCalled();
+    if(name==='notify-enrollment-request'){
+      expect(fixture.getUser).toHaveBeenCalledOnce();expect(fixture.createClient).toHaveBeenCalledOnce();
+      expect(fixture.createClient.mock.calls[0][1]).toBe('synthetic-anon-key');
+    }
   });
   it.each(endpoints)('%s stops on unavailable billing status without exposing raw errors',async name=>{
     const fixture=load(name,true);
@@ -71,6 +85,10 @@ describe('actual Edge entrypoint billing denial boundary',()=>{
         template_proposal_id:target,recipient_email:'recipient@example.invalid',company_name:'Synthetic'})}));
     expect(response.status).toBe(503);expect(await response.text()).not.toContain('private-failure');
     expect(fixture.dataRead).not.toHaveBeenCalled();expect(fixture.external).not.toHaveBeenCalled();
+    if(name==='notify-enrollment-request'){
+      expect(fixture.getUser).toHaveBeenCalledOnce();expect(fixture.createClient).toHaveBeenCalledOnce();
+      expect(fixture.createClient.mock.calls[0][1]).toBe('synthetic-anon-key');
+    }
   });
 });
 

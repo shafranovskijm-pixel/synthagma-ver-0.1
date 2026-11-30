@@ -1,6 +1,6 @@
 import { billingHoldResponse } from "../_shared/billing-access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
 import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
 import { createEnrollmentRequestHandler, enrollmentNotificationCors, type EnrollmentNotificationStore } from "./handler.ts";
