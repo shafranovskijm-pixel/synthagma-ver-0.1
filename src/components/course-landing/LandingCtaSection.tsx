@@ -26,6 +26,10 @@ interface Props {
   enrollmentConfig?: EnrollmentConfig;
   /** Сабмит уже произведён — показывать «Спасибо». */
   submitted?: boolean;
+  requestPending?: boolean;
+  requestJustSubmitted?: boolean;
+  requestNotificationWarning?: boolean;
+  selectedPricingLabel?: string;
 }
 
 /**
@@ -36,6 +40,19 @@ interface Props {
  */
 export function LandingCtaSection(props: Props) {
   const { theme } = useLandingTheme();
+
+  if (props.requestPending && !props.isEditing && !props.isEnrolled) {
+    return <section className="py-20 px-6 landing-bg-cta">
+      <div role="status" className="max-w-md mx-auto text-center bg-card border border-border rounded-2xl p-8 space-y-3">
+        <CheckCircle2 aria-hidden="true" className="w-10 h-10 mx-auto text-primary" />
+        <h3 className="text-xl font-bold">{props.requestJustSubmitted ? "Заявка принята" : "Заявка уже отправлена"}</h3>
+        {props.requestJustSubmitted && props.selectedPricingLabel && <p className="font-medium">Тариф в заявке: {props.selectedPricingLabel}</p>}
+        <p className="text-sm text-muted-foreground">{props.requestJustSubmitted ? "Учебный центр рассмотрит заявку. Повторно отправлять форму не нужно." : "Заявка по этому курсу уже сохранена. Повторно отправлять форму не нужно."}</p>
+        {props.requestNotificationWarning && <p role="alert" className="text-sm text-muted-foreground">Заявка сохранена. Доставка уведомления учебному центру требует проверки; повторно отправлять заявку не нужно.</p>}
+        {!props.requestJustSubmitted && <p className="text-sm text-muted-foreground">Чтобы уточнить тариф или контактные данные в существующей заявке, свяжитесь с учебным центром.</p>}
+      </div>
+    </section>;
+  }
 
   // Success state — общий для всех вариантов
   if (props.submitted) {
@@ -49,18 +66,17 @@ export function LandingCtaSection(props: Props) {
         !["name", "email", "phone"].includes(f.key) ||
         (i === 0 && f.key !== "name") || (i === 1 && f.key !== "email") || (i === 2 && f.key !== "phone")));
 
-  if (hasCustomFields && !props.isEditing && !props.isEnrolled) {
-    return <CtaDynamicWrapper {...props} />;
-  }
-
-  switch (theme.cta_layout) {
-    case "terminal": return <CtaTerminalPanel {...props} />;
-    case "beauty-banner": return <CtaBeautyBanner {...props} />;
-    case "editorial-travel": return <CtaEditorialTravel {...props} />;
-    case "stamped-form": return <CtaStampedForm {...props} />;
-    case "shimmer-panel": return <CtaShimmerPanel {...props} />;
-    default: return <CtaDefault {...props} />;
-  }
+  const content = hasCustomFields && !props.isEditing && !props.isEnrolled ? <CtaDynamicWrapper {...props} /> : (() => {
+    switch (theme.cta_layout) {
+      case "terminal": return <CtaTerminalPanel {...props} />;
+      case "beauty-banner": return <CtaBeautyBanner {...props} />;
+      case "editorial-travel": return <CtaEditorialTravel {...props} />;
+      case "stamped-form": return <CtaStampedForm {...props} />;
+      case "shimmer-panel": return <CtaShimmerPanel {...props} />;
+      default: return <CtaDefault {...props} />;
+    }
+  })();
+  return <>{props.selectedPricingLabel && !props.isEditing && !props.isEnrolled && <p className="mx-auto max-w-md px-6 pt-6 text-center text-sm font-medium">Тариф для заявки: {props.selectedPricingLabel}</p>}{content}</>;
 }
 
 function CtaSuccess({ message, accentColor }: { message?: string; accentColor: string | null }) {

@@ -1,9 +1,10 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check, Sparkles } from "lucide-react";
 import { useLandingTheme, useTemplateStyle } from "../LandingThemeProvider";
 import { cardStyleClass, radiusCardClass, radiusButtonClass } from "@/lib/landing-templates/themeTokens";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -50,6 +51,7 @@ export function PricingHighlightMiddle(props: Props) {
             return (
               <div
                 key={i}
+                {...pricingTierChoice(props, i)}
                 data-clause={`п.${i + 1}.0`}
                 className={`relative p-7 group ${radiusCardClass[theme.radius]} ${skin.card || cardStyleClass[theme.card_style]} ${isHighlight ? skin.cardHighlight : ""} transition-transform`}
                 style={

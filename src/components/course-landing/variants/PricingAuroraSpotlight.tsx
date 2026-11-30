@@ -1,9 +1,10 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check, Sparkles } from "lucide-react";
 import { useLandingTheme } from "../LandingThemeProvider";
 import auroraOrb from "@/assets/landing-templates/decor/aurora-pricing-orb.jpg";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -30,14 +31,16 @@ export function PricingAuroraSpotlight(props: Props) {
   // Центральный = популярный, иначе средний
   const popularIndex = tiers.findIndex((t) => t.is_popular);
   const centerIndex = popularIndex >= 0 ? popularIndex : Math.floor(tiers.length / 2);
-  const leftTier = tiers[centerIndex - 1];
-  const rightTier = tiers[centerIndex + 1];
+  const sideTiers = tiers.map((tier, index) => ({ tier, index })).filter(item => item.index !== centerIndex);
+  const left = sideTiers[0];
+  const right = sideTiers[1];
   const centerTier = tiers[centerIndex];
 
   const renderSideTier = (tier: PricingTier | undefined, idx: number) => {
     if (!tier) return <div className="hidden md:block" />;
     return (
       <div
+        {...pricingTierChoice(props, idx)}
         className="relative group p-6 rounded-2xl mt-12 md:mt-16 transition-all hover:-translate-y-1"
         style={{
           background: "linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01))",
@@ -113,10 +116,11 @@ export function PricingAuroraSpotlight(props: Props) {
         )}
 
         <div className="grid md:grid-cols-3 gap-6 items-start">
-          {renderSideTier(leftTier, centerIndex - 1)}
+          {renderSideTier(left?.tier, left?.index ?? -1)}
 
           {/* CENTER PREMIUM TIER */}
           <div
+            {...pricingTierChoice(props, centerIndex)}
             className="relative group p-8 lg:p-10 rounded-3xl overflow-hidden aurora-pulse-soft"
             style={{
               background: `linear-gradient(135deg, ${accentColor}33, rgba(14,165,233,0.18))`,
@@ -198,7 +202,8 @@ export function PricingAuroraSpotlight(props: Props) {
             )}
           </div>
 
-          {renderSideTier(rightTier, centerIndex + 1)}
+          {renderSideTier(right?.tier, right?.index ?? -1)}
+          {sideTiers.slice(2).map(item => <div key={item.index}>{renderSideTier(item.tier, item.index)}</div>)}
         </div>
 
         {isEditing && tiers.length < 4 && (

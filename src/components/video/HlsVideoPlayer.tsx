@@ -8,6 +8,8 @@ interface HlsVideoPlayerProps {
   preload?: 'none' | 'metadata' | 'auto';
   controlsList?: string;
   onError?: () => void;
+  savedPosition?: number;
+  onSavePosition?: (position: number, duration: number) => void;
 }
 
 // Compatibility entry point: every direct/HLS preview uses the same controls

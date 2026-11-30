@@ -180,7 +180,7 @@ function RenderBlock({ block, quizAnswer, quizSubmitted, onQuizAnswer, onQuizSub
       return block.imageSrc ? <img src={proxiedAssetUrl(block.imageSrc)} alt={block.imageAlt || ""} className="rounded-lg max-w-full h-auto not-prose" /> : null;
     case "video": {
       if (!block.videoUrl) return null;
-      return <div className="not-prose"><VideoPreviewInline content={block.videoUrl} eager /></div>;
+      return <div className="not-prose"><VideoPreviewInline content={block.videoUrl} playbackKey={block.id} eager /></div>;
     }
     case "slider":
       const slides = block.sliderSlides || [];

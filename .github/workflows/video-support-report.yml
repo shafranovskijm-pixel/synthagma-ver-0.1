@@ -1,9 +1,19 @@
-name: Video error support report
+name: Video and course inquiry support
 on:
   push:
     branches: [codex/video-error-support-20261105]
   pull_request:
     paths:
+      - src/pages/CourseLanding.tsx
+      - src/pages/CourseLearning.tsx
+      - src/pages/__tests__/CourseLanding.pricing-inquiry.test.tsx
+      - src/components/course-landing/**
+      - src/components/course-builder/VideoPreviewInline.tsx
+      - src/components/course-builder/block-editor/BlockRenderer.tsx
+      - src/components/organization/EnrollmentRequestsTab.tsx
+      - src/lib/courseLandingInquiry*
+      - src/hooks/useVideoProgress*
+      - supabase/functions/notify-enrollment-request/**
       - public/video-check.html
       - vite.config.ts
       - src/utils/connectionDiagnostics.ts
@@ -43,4 +53,21 @@ jobs:
       - run: npm run typecheck
       - name: Video, privacy, retry, navigation, and existing notification regressions
         run: node node_modules/vitest/vitest.mjs run src/lib/support src/utils/__tests__/connectionDiagnostics.kinescope.test.ts src/utils/__tests__/videoCheckSdkVersions.test.ts src/components/admin/__tests__/SupportRequestScreenshot.test.tsx src/components/course-learning/__tests__/VideoProblemReportButton.test.tsx src/components/course-learning/__tests__/VideoPlayerInline.video-report.test.tsx src/components/course-learning/__tests__/VideoPlayerInline.test.tsx src/components/video/__tests__/CourseVideoPlayer.test.tsx src/components/video/__tests__/kinescopeAutoRecovery.test.ts src/hooks/__tests__/useCourseFileDeliveryMode.test.tsx src/components/course-preview/__tests__/CoursePreviewView.file-delivery.test.tsx src/security/__tests__/TelegramDomainEndpointSecurity.test.ts --maxWorkers=1
+      - name: Selected tariff and paused video remount regressions
+        run: node node_modules/vitest/vitest.mjs run src/lib/courseLandingInquiry.test.ts src/components/course-landing/LandingPricingSection.selection.test.tsx src/pages/__tests__/CourseLanding.pricing-inquiry.test.tsx src/hooks/useVideoProgress.remount.test.tsx src/components/video/CoursePlaybackSession.test.tsx --maxWorkers=1
+      - name: Verified enrollment notifications and atomic delivery claims
+        run: node --experimental-strip-types --test supabase/functions/notify-enrollment-request/handler.test.ts
       - run: npm run build
+
+  enrollment-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.1.4'
+      - name: Exact enrollment notification edge entry and SMTP dependencies
+        run: deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/notify-enrollment-request/index.ts

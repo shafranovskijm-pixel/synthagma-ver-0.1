@@ -1,9 +1,10 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check } from "lucide-react";
 import { useLandingTheme, useTemplateStyle } from "../LandingThemeProvider";
 import { cardStyleClass, radiusCardClass, radiusButtonClass } from "@/lib/landing-templates/themeTokens";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -21,7 +22,7 @@ interface Props {
  */
 export function PricingCards({
   title, tiers, isEditing, onTitleChange, onTierChange,
-  onTierFeatureChange, onAddTierFeature, onRemoveTierFeature, onAddTier, onRemoveTier,
+  onTierFeatureChange, onAddTierFeature, onRemoveTierFeature, onAddTier, onRemoveTier, selectedTierIndex, onSelectTier,
 }: Props) {
   const { theme, accent } = useLandingTheme();
   const skin = useTemplateStyle();
@@ -44,6 +45,7 @@ export function PricingCards({
           {tiers.map((tier, i) => (
             <div
               key={i}
+              {...pricingTierChoice({ tiers, isEditing, selectedTierIndex, onSelectTier }, i)}
               data-clause={`п.${i + 1}.0`}
               className={`relative p-6 group ${radiusCardClass[theme.radius]} ${skin.card || cardStyleClass[theme.card_style]} ${tier.is_popular ? skin.cardHighlight : ""}`}
               style={tier.is_popular && !skin.cardHighlight ? { borderColor: accentColor, background: `${accentColor}08` } : undefined}

@@ -1,146 +1,53 @@
 import { billingHoldResponse } from "../_shared/billing-access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { telegramHtmlValue } from "../_shared/telegram-html.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
+import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
+import { createEnrollmentRequestHandler, enrollmentNotificationCors, type EnrollmentNotificationStore } from "./handler.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+const value = <T>(result: { data: T; error: unknown }): T => {
+  if (result.error) throw new Error("notification_database_unavailable");
+  return result.data;
 };
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  try {
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Authentication required" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { course_id, student_name: providedName } = await req.json();
-    if (!course_id) {
-      return new Response(JSON.stringify({ error: "course_id is required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const supabaseAuth = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      { global: { headers: { Authorization: authHeader } } }
-    );
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAuth.auth.getUser();
-
-    if (authError || !user) {
-      return new Response(JSON.stringify({ error: "Invalid authentication" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const billingDenied = await billingHoldResponse(supabaseAuth, user.id, corsHeaders);
-    if (billingDenied) return billingDenied;
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-
-    const { data: course, error: courseError } = await supabaseAdmin
-      .from("courses")
-      .select("id, title, price, organization_id")
-      .eq("id", course_id)
-      .single();
-
-    if (courseError || !course) {
-      return new Response(JSON.stringify({ error: "Course not found" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select("full_name, email")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    // Use provided name from CTA form, then profile name, then email, then fallback
-    const studentName = providedName || profile?.full_name || profile?.email || user.email || "Ученик";
-    const formattedPrice = Number(course.price || 0).toLocaleString("ru-RU");
-    const chatContent = course.price > 0
-      ? `📋 Заявка на запись: ${studentName} хочет записаться на курс «${course.title}» (${formattedPrice} ₽)`
-      : `📋 Заявка на запись: ${studentName} хочет записаться на курс «${course.title}»`;
-
-    const [chatResult, notificationResult, orgRes] = await Promise.all([
-      supabaseAdmin.from("org_general_messages").insert({
-        organization_id: course.organization_id,
-        sender_user_id: user.id,
-        content: chatContent,
-      }),
-      supabaseAdmin.from("org_notifications").insert({
-        organization_id: course.organization_id,
-        user_id: user.id,
-        type: "enrollment_request",
-        title: "Новая заявка на запись",
-        message: `${studentName} хочет записаться на курс «${course.title}»`,
-        related_id: course.id,
-        is_read: false,
-      }),
-      supabaseAdmin
-        .from("organizations")
-        .select("telegram_notify_enabled, telegram_notify_chat_id")
-        .eq("id", course.organization_id)
-        .maybeSingle(),
-    ]);
-
-    // Telegram-уведомление организации (best-effort)
-    const tgEnabled = (orgRes.data as any)?.telegram_notify_enabled === true;
-    const tgChatId = (orgRes.data as any)?.telegram_notify_chat_id;
-    if (tgEnabled && tgChatId) {
-      try {
-        const message = `📋 <b>Новая заявка на запись</b>\n\n` +
-          `<b>Курс:</b> ${telegramHtmlValue(course.title, 200)}\n` +
-          `<b>Ученик:</b> ${telegramHtmlValue(studentName, 200)}\n` +
-          (course.price > 0 ? `<b>Цена:</b> ${formattedPrice} ₽\n` : `<b>Цена:</b> Бесплатно\n`) +
-          `<b>Email:</b> ${telegramHtmlValue(profile?.email || user.email, 254)}`;
-        await supabaseAdmin.functions.invoke("send-telegram-notification", {
-          body: { chat_id: tgChatId, message },
-        });
-      } catch (e) {
-        console.warn("telegram notify err:", e);
-      }
-    }
-
-    if (chatResult.error) {
-      console.error("Failed to create org chat message:", chatResult.error);
-      throw chatResult.error;
-    }
-
-    if (notificationResult.error) {
-      console.error("Failed to create org notification:", notificationResult.error);
-      throw notificationResult.error;
-    }
-
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+serve(createEnrollmentRequestHandler({
+  authorize: async req => {
+    const authorization = req.headers.get("authorization");
+    const deny = (status: number) => new Response(JSON.stringify({ success: false, error: "unauthorized" }), {
+      status, headers: { ...enrollmentNotificationCors, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
-  } catch (error: any) {
-    console.error("notify-enrollment-request error:", error);
-    return new Response(JSON.stringify({ error: error?.message || "Unexpected error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) return deny(401);
+    const caller = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      global: { headers: { Authorization: authorization } }, auth: { autoRefreshToken: false, persistSession: false },
     });
-  }
-});
+    const { data, error } = await caller.auth.getUser();
+    if (error || !data.user) return deny(401);
+    const held = await billingHoldResponse(caller, data.user.id, enrollmentNotificationCors);
+    return held ?? { id: data.user.id, email: data.user.email };
+  },
+  connect: (): EnrollmentNotificationStore => {
+    // This factory is reached only after auth and billing verification.
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    return {
+      pendingRequest: async (actorId, courseId, requestId) => {
+        let query = admin.from("enrollment_requests").select("id,user_id,course_id,status,extra_fields").eq("user_id", actorId).eq("course_id", courseId).eq("status", "pending");
+        if (requestId) query = query.eq("id", requestId);
+        return value(await query.maybeSingle());
+      },
+      course: async courseId => value(await admin.from("courses").select("id,title,price,organization_id,landing_content,is_published").eq("id", courseId).maybeSingle()),
+      profile: async actorId => value(await admin.from("profiles").select("full_name,email,contact_email,phone").eq("user_id", actorId).maybeSingle()),
+      organization: async organizationId => value(await admin.from("organizations").select("id,email,telegram_notify_enabled,telegram_notify_chat_id").eq("id", organizationId).maybeSingle()),
+      claim: async key => value(await admin.rpc("claim_notification_dedup", { _key: key })),
+      chat: async values => { value(await admin.from("org_general_messages").insert(values)); },
+      platform: async values => { value(await admin.from("org_notifications").insert(values)); },
+      email: async values => sendPlatformEmail(values),
+      telegram: async values => {
+        const { data, error } = await admin.functions.invoke("send-telegram-notification", { body: values });
+        return { success: !error && data?.success === true };
+      },
+    };
+  },
+  organizationUrl: `${PLATFORM_CONTACTS.website}/organization`,
+}));
