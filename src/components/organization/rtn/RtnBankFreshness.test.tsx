@@ -29,14 +29,14 @@ describe("manual source acquisition", () => {
   it("explains failed automatic verification while retaining a received, released manual original and real course date", () => {
     render(<RtnBankFreshness bank={bank} officialUrl={null} />);
     expect(screen.getByText("Источник проверен").nextElementSibling).toHaveTextContent("Не подтверждено");
-    expect(screen.getByText("Курс обновлён").nextElementSibling).toHaveTextContent("21.11.2026");
+    expect(screen.getByText("Учебный выпуск").nextElementSibling).toHaveTextContent("21.11.2026");
     expect(screen.getByText(/Файл загружен администратором:/)).toHaveTextContent("22.11.2026, 17:01 МСК");
     expect(screen.getByText(/Автоматическая проверка источника недоступна/)).toHaveTextContent("Используется официальный файл, загруженный администратором");
     expect(screen.queryByText(/Актуальность вопросов пока не подтверждена/)).not.toBeInTheDocument();
   });
   it("does not imply a reviewed course is ready merely because its original was uploaded", () => {
     render(<RtnBankFreshness bank={{ ...bank, release_id: null, published_at: null }} officialUrl={null} />);
-    expect(screen.getByText("Курс обновлён").nextElementSibling).toHaveTextContent("Не подтверждено");
+    expect(screen.getByText("Учебный выпуск").nextElementSibling).toHaveTextContent("Не подтверждено");
     expect(screen.getByText(/Автоматическая проверка источника недоступна/)).toHaveTextContent("учебная редакция ещё не выпущена");
   });
   it("keeps an unknown acquisition explicit rather than inventing a manual-origin claim", () => {
