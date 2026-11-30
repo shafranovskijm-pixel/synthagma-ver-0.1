@@ -115,12 +115,12 @@ describe("selected-course Get answers journey", () => {
     expect(answers.getRtnAnswersRequest.mock.calls.at(-1)?.slice(0, 2)).toEqual([org, second.id]);
   });
   it("shows the official approval date separately from a recent upload/course publication", async () => {
-    api.getRtnWorkspace.mockResolvedValue(workspace([{ ...bank, approved_on: "2024-08-01", source_acquisition_method: "admin_upload", source_received_at: "2026-11-29T19:01:00Z", release_id: "81000000-0000-4000-8000-000000000007", published_at: "2026-11-30T00:00:00Z" }]));
-    mount(); const article = await card(); expect(within(article).getByText("Официальные вопросы утверждены: 01.08.2024")).toBeInTheDocument();
-    expect(within(article).getByText("Курс обновлён").nextElementSibling).toHaveTextContent("30.11.2026");
-    expect(within(article).getByRole("link", { name: "Официальный источник" })).toHaveAttribute("href", bank.source_url);
+    api.getRtnWorkspace.mockResolvedValue(workspace([{ ...bank, source_id: "b13b7a50-ed1b-41bd-aab7-a017e1869e6d", source_revision_id: "6cf84a8d-f38a-458a-9ac2-de6a15845dd3", approved_on: "2024-08-01", source_acquisition_method: "admin_upload", source_received_at: "2026-11-29T19:01:00Z", release_id: "81000000-0000-4000-8000-000000000007", published_at: "2026-11-30T00:00:00Z" }]));
+    mount(); const article = await card(); expect(within(article).getByText("Вопросы утверждены 01.08.2024")).toBeInTheDocument();
+    expect(within(article).getByText("Учебный выпуск").nextElementSibling).toHaveTextContent("30.11.2026");
+    expect(within(article).getByRole("link", { name: "Официальный источник банка" })).toHaveAttribute("href", bank.source_url);
     fireEvent.click(within(article).getByRole("button", { name: "Посмотреть состав" })); const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Официальные вопросы утверждены").nextElementSibling).toHaveTextContent("01.08.2024"); expect(answers.requestRtnAnswers).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("Вопросы утверждены 01.08.2024")).toBeInTheDocument(); expect(answers.requestRtnAnswers).not.toHaveBeenCalled();
   });
   it("pins the September2026 official date only to the independently verified unchanged energy original", () => {
     expect(officialQuestionsEffectiveLabel("d7ff37b15a42d8d6a1b1a06542028871886d849c87d3be113871e247248a99db", "2026-09-01")).toBe("Официальный перечень применяется с 01.09.2026");

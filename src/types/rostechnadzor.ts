@@ -21,6 +21,8 @@ export interface RtnBank extends RtnReviewPolicySummary {
   source_acquisition_method?: "admin_upload" | "official_http" | "unknown";
   source_received_at?: string | null;
   bank_revision_id?: string | null;
+  /** Existing workspace projection; UI validates counts before display. */
+  coverage?: { kind: "full_bank" | "module"; question_count: number; source_question_count: number };
   source_url: string | null;
   document_url?: string | null;
   approved_on: string | null;
