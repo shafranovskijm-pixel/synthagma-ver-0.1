@@ -49,10 +49,10 @@ describe("question-first client cards", () => {
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
     expect(within(card).getByText("Источник проверен").nextElementSibling).toHaveTextContent("19.11.2026");
-    expect(within(card).getByText("Курс обновлён").nextElementSibling).toHaveTextContent("18.11.2026");
-    expect(within(card).getByText("Применяется с").nextElementSibling).toHaveTextContent("01.09.2026");
+    expect(within(card).getByText("Учебный выпуск").nextElementSibling).toHaveTextContent("18.11.2026");
+    expect(within(card).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("01.09.2026");
     expect(within(card).getByText(/Не удалось сверить официальный источник/)).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Официальный источник" })).toHaveAttribute("href", bank.source_url);
+    expect(within(card).getByRole("link", { name: "Официальный источник банка" })).toHaveAttribute("href", bank.source_url);
     expect(within(card).getByRole("button", { name: "Назначить обучение" })).toBeEnabled();
     expect(newsApi.getRtnNewsCheckState).not.toHaveBeenCalled(); expect(api.checkRtnSource).not.toHaveBeenCalled();
   });
@@ -60,7 +60,7 @@ describe("question-first client cards", () => {
     api.getRtnWorkspace.mockResolvedValue(workspace({ banks: [{ ...bank, last_success_at: "2026-11-22T10:00:00Z" }], archived_releases: [{ bank_id: bank.id, bank_code: bank.code, release_id: "future", key_set_id: "future-key", bank_revision_id: "future-bank", source_revision_id: "future-source", question_count: 211, effective_from: "2027-01-01", published_at: "2026-11-22T12:00:00Z", is_current: false, state: "scheduled", source_url: bank.source_url!, document_url: "https://www.gosnadzor.ru/future.pdf" }] }));
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
-    expect(within(card).getByText("Курс обновлён").nextElementSibling).toHaveTextContent("Не подтверждено");
+    expect(within(card).getByText("Учебный выпуск").nextElementSibling).toHaveTextContent("Не подтверждено");
     expect(within(card).getByText("Источник проверен").nextElementSibling).toHaveTextContent("22.11.2026");
   });
   it("keeps a genuinely admitted V2 edition assignable when only its routine editorial review is due", async () => {
@@ -546,13 +546,13 @@ describe("RTN workspace navigation and sections", () => {
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
     expect(within(card).getByText(/Количество вопросов не подтверждено/)).toBeInTheDocument();
-    expect(within(card).getByText("Применяется с").nextElementSibling).toHaveTextContent("Не подтверждена");
+    expect(within(card).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("Не подтверждена");
     expect(within(card).queryByText(/^0 вопросов/)).not.toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Назначить обучение" })).not.toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Посмотреть состав" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Вопросов в программе").nextElementSibling).toHaveTextContent("Не подтверждено");
-    expect(within(dialog).getByText("Применяется с").nextElementSibling).toHaveTextContent("Не подтверждена");
+    expect(within(dialog).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("Не подтверждена");
     expect(within(dialog).getByRole("button", { name: "Включить курс" })).toBeDisabled();
     expect(api.assignRtnTraining).not.toHaveBeenCalled();
   });
@@ -562,7 +562,7 @@ describe("RTN workspace navigation and sections", () => {
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
     expect(within(card).getByText(/Количество вопросов не подтверждено/)).toBeInTheDocument();
-    expect(within(card).getByText("Применяется с").nextElementSibling).toHaveTextContent("01.09.2026");
+    expect(within(card).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("01.09.2026");
     expect(within(card).queryByText(new RegExp(`^${question_count} вопросов`))).not.toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Назначить обучение" })).not.toBeInTheDocument();
   });
@@ -572,7 +572,7 @@ describe("RTN workspace navigation and sections", () => {
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
     expect(within(card).getByText(/^211 вопросов/)).toBeInTheDocument();
-    expect(within(card).getByText("Применяется с").nextElementSibling).toHaveTextContent("01.09.2026");
+    expect(within(card).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("01.09.2026");
     expect(within(card).getByRole("button", { name: "Назначить обучение" })).toBeEnabled();
   });
 
@@ -590,10 +590,10 @@ describe("RTN workspace navigation and sections", () => {
     mount();
     const card = (await screen.findByRole("heading", { name: `А.1. ${bank.title}` })).closest("article")!;
     expect(within(card).getByText("211 вопросов")).toBeInTheDocument();
-    expect(within(card).getByText("Применяется с").nextElementSibling).toHaveTextContent("Не подтверждена");
+    expect(within(card).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("Не подтверждена");
     expect(within(card).getByRole("button", { name: "Назначить обучение" })).toBeEnabled();
     fireEvent.click(within(card).getByRole("button", { name: "Посмотреть состав" }));
-    expect(within(screen.getByRole("dialog")).getByText("Применяется с").nextElementSibling).toHaveTextContent("Не подтверждена");
+    expect(within(screen.getByRole("dialog")).getByText("Обучение по редакции с").nextElementSibling).toHaveTextContent("Не подтверждена");
     expect(api.assignRtnTraining).not.toHaveBeenCalled();
   });
 
