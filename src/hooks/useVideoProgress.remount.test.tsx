@@ -6,7 +6,7 @@ import type { LearningProgressRun } from "@/lib/learningProgress";
 const api = vi.hoisted(() => ({ fetch: vi.fn(), save: vi.fn(), maybeSingle: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/learningProgress", () => ({ fetchOwnLearningProgress: api.fetch, saveOwnLearningProgress: api.save }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from } }));
-const run = (patch: Partial<LearningProgressRun> = {}): LearningProgressRun => ({ userId: "learner", courseId: "course", enrollmentId: "enrollment", epoch: 0, resetAt: null, ...patch });
+const run = (patch: Partial<LearningProgressRun> = {}): LearningProgressRun => ({ userId: "learner", courseId: "course", enrollmentId: "enrollment", epoch: "0", resetAt: null, ...patch });
 const snapshot = (r: LearningProgressRun, position = 30) => ({ learning_progress_epoch: r.epoch, lesson_progress: [{ lesson_id: "lesson", video_position: position, video_duration: 464 }] });
 const authority = (r = run(), readOnlyPreview = false) => {
   const current = vi.fn(() => true);
@@ -71,7 +71,7 @@ describe("useVideoProgress ephemeral restoration after mandatory media unmount",
     const original = authority(); const h = await mount(original.value);
     const stale = h.result.current;
     act(() => stale.savePosition(187, 464));
-    const nextRun = run(kind === "user" ? { userId: "other-learner" } : kind === "course" ? { courseId: "other-course" } : kind === "enrollment" ? { enrollmentId: "other-enrollment" } : kind === "epoch" ? { epoch: 1 } : {});
+    const nextRun = run(kind === "user" ? { userId: "other-learner" } : kind === "course" ? { courseId: "other-course" } : kind === "enrollment" ? { enrollmentId: "other-enrollment" } : kind === "epoch" ? { epoch: "1" } : {});
     const next = authority(nextRun);
     const nextLesson = kind === "lesson" ? "other-lesson" : "lesson";
     api.fetch.mockResolvedValue({ learning_progress_epoch: nextRun.epoch, lesson_progress: [] });
