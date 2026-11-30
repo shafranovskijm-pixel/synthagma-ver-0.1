@@ -133,4 +133,30 @@ describe("RTN shared changes feed", () => {
     expect(await screen.findByText(/Не удалось проверить новости/)).toBeInTheDocument();
     expect(screen.queryByText(/Последняя успешная проверка новостей/)).not.toBeInTheDocument();
   });
+
+  it("shows the event's official bank date in the feed separately from the learning-release date without another API call", async () => {
+    const sourceRevision = "9ece8edd-746e-4216-86a3-1c87f6d6f9fd";
+    const officialFile = "https://www.gosnadzor.ru/energy/energy/The%20list%20of%20issues%20of%20energy%20supervision/2026/%D0%9F%D0%B5%D1%80%D0%B5%D1%87%D0%B5%D0%BD%D1%8C_%D1%82%D0%B5%D1%81%D1%82%D0%BE%D0%B2%D1%8B%D1%85_01.09.26.xlsx";
+    api.getRtnUpdates.mockResolvedValue(page({ events: [event({ kind: "bank_release", bank_id: bankId, source_revision_id: sourceRevision, title: "Энергонадзор: учебный выпуск", canonical_url: officialFile, effective_from: "2026-11-21" })] }));
+    const scopedBank = { id: bankId, code: "ENERGY-I-AUTHORIAL-CORE", source_id: "69bb9b88-ac67-408f-9977-53a92afed950", source_revision_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+    render(<RtnUpdatesFeed {...props()} banks={[scopedBank]} />);
+    expect(await screen.findByText("Официальные вопросы с 01.09.2026")).toBeInTheDocument();
+    expect(screen.getByText("21.11.2026")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Открыть официальные вопросы" })).toHaveAttribute("href", officialFile);
+    expect(api.getRtnUpdates).toHaveBeenCalledTimes(1);
+    expect(api.getRtnUpdate).not.toHaveBeenCalled();
+  });
+  it("uses the exact event revision in details and does not lend the known bank date to a new original", async () => {
+    const p = props();
+    api.getRtnUpdate.mockResolvedValue({ event: event({ kind: "source_change", bank_id: bankId, source_revision_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }), source_health: health() });
+    render(<RtnUpdatesFeed {...p} eventId={id} banks={[{ id: bankId, code: "ENERGY-I", source_id: "69bb9b88-ac67-408f-9977-53a92afed950" }]} />);
+    const detail = await screen.findByRole("article", { name: "Карточка изменения" });
+    expect(within(detail).getByText("Дата официальной редакции не подтверждена")).toBeInTheDocument();
+    expect(within(detail).queryByText("Официальные вопросы с 01.09.2026")).not.toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole("button", { name: "Посмотреть программу" }));
+    expect(p.onOpenBank).toHaveBeenCalledWith(bankId);
+    expect(api.getRtnUpdate).toHaveBeenCalledTimes(1);
+    expect(api.getRtnUpdates).not.toHaveBeenCalled();
+  });
+
 });
