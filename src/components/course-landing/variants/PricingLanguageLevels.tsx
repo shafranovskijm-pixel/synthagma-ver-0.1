@@ -1,8 +1,9 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check } from "lucide-react";
 import { useLandingTheme, useTemplateStyle } from "../LandingThemeProvider";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -47,6 +48,7 @@ export function PricingLanguageLevels(props: Props) {
             const fill = fills[i] || 100;
             return (
               <div key={i}
+                {...pricingTierChoice(props, i)}
                 className="relative group bg-[#fffdf7] border-2 p-6 transition-transform duration-300 hover:-translate-y-2"
                 style={{
                   borderColor: tier.is_popular ? accentColor : `${accentColor}33`,

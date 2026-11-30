@@ -1,3 +1,4 @@
+import { useCourseVideoPlayback } from "@/components/video/CoursePlaybackSession";
 import DOMPurify from "dompurify";
 import { Capacitor } from '@capacitor/core';
 import { NativeWebMaterial } from '@/mobile/NativeWebMaterial';
@@ -12,18 +13,20 @@ import { proxiedAssetUrl } from "@/utils/proxyFetch";
 interface VideoPreviewInlineProps {
   content: string;
   eager?: boolean;
+  playbackKey?: string;
 }
 
-function DirectVideoPreview({ url }: { url: string }) {
+function DirectVideoPreview({ url, savedPosition, onSavePosition }: { url: string; savedPosition?: number; onSavePosition?: (position: number, duration: number) => void }) {
   const playableUrl = proxiedAssetUrl(url);
   return (
     <div className="aspect-video w-full rounded-xl overflow-hidden bg-muted">
-      <HlsVideoPlayer src={playableUrl} className="w-full h-full bg-black" controls preload="none" controlsList="nodownload" />
+      <HlsVideoPlayer src={playableUrl} className="w-full h-full bg-black" controls preload={savedPosition && savedPosition > 0 ? "metadata" : "none"} controlsList="nodownload" savedPosition={savedPosition} onSavePosition={onSavePosition} />
     </div>
   );
 }
 
-export function VideoPreviewInline({ content, eager = false }: VideoPreviewInlineProps) {
+export function VideoPreviewInline({ content, eager = false, playbackKey }: VideoPreviewInlineProps) {
+  const playback = useCourseVideoPlayback(playbackKey, content);
   if (!content) return null;
 
   // Kinescope video
@@ -31,7 +34,7 @@ export function VideoPreviewInline({ content, eager = false }: VideoPreviewInlin
   if (kinescopeId) {
     return (
       <LazyMediaPreview type="video" defaultActivated={eager}>
-        <CourseVideoPlayer key={kinescopeId} src={getKinescopeEmbedUrl(kinescopeId)} kinescope preload="none" />
+        <CourseVideoPlayer key={content} src={getKinescopeEmbedUrl(kinescopeId)} kinescope preload={playback.savedPosition && playback.savedPosition > 0 ? "metadata" : "none"} {...playback} />
       </LazyMediaPreview>
     );
   }
@@ -40,7 +43,7 @@ export function VideoPreviewInline({ content, eager = false }: VideoPreviewInlin
   if (isDirectVideoFileUrl(content)) {
     return (
       <LazyMediaPreview type="video" defaultActivated={eager}>
-        <DirectVideoPreview url={content} />
+        <DirectVideoPreview key={content} url={content} {...playback} />
       </LazyMediaPreview>
     );
   }
@@ -68,7 +71,7 @@ export function VideoPreviewInline({ content, eager = false }: VideoPreviewInlin
     if (isDirectVideoFileUrl(embedResult.url)) {
       return (
         <LazyMediaPreview type="video" defaultActivated={eager}>
-          <DirectVideoPreview url={embedResult.url} />
+          <DirectVideoPreview key={content} url={embedResult.url} {...playback} />
         </LazyMediaPreview>
       );
     }

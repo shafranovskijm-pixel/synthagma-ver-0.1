@@ -1,3 +1,4 @@
+import { CoursePlaybackSessionProvider, useCoursePlaybackSession } from "@/components/video/CoursePlaybackSession";
 import { TestAttemptStatus } from '@/components/course-learning/TestAttemptStatus';
 import { Capacitor } from '@capacitor/core';
 import { NativeWebMaterial } from '@/mobile/NativeWebMaterial';
@@ -98,6 +99,8 @@ const CourseLearning = () => {
   const fileViewRef = useRef({ key: fileViewKey });
   if (fileViewRef.current.key !== fileViewKey) fileViewRef.current = { key: fileViewKey };
   const fileView = fileViewRef.current;
+  // Keep pause position above the mandatory media-access gate, bound to this view/run.
+  const playbackSession = useCoursePlaybackSession(JSON.stringify([learningChildKey, fileViewKey]), user?.id);
   const [selectedFile, setSelectedFile] = useReactState<{ view: typeof fileView; reference: CourseFilePreviewReference; allowDownload: boolean } | null>(null);
   const previewFile = selectedFile?.view === fileView && selectedFile.reference.courseId === course?.id
     && selectedFile.reference.organizationId === currentFileOrganizationId ? selectedFile : null;
@@ -304,7 +307,7 @@ const CourseLearning = () => {
                   <div className={cn("rounded-xl bg-primary/10 flex items-center justify-center shrink-0", isMobile ? "w-8 h-8" : "w-10 h-10")}><FileText className={cn(isMobile ? "w-4 h-4" : "w-5 h-5", "text-primary")} /></div>
                   <div className="min-w-0"><h1 className={cn("font-bold line-clamp-2", isMobile ? "text-lg" : "text-2xl")}>{currentLesson.title}</h1><p className="text-xs md:text-sm text-muted-foreground">Урок {currentLessonIndex + 1}</p></div>
                 </div>
-                {!legacyEmbeddedMediaAllowed ? <CourseTextWithoutResources content={currentLesson.content} /> : (() => { const blocks = currentLesson.content ? (() => { try { const p = JSON.parse(currentLesson.content); return Array.isArray(p) && p.every((x: any) => x.type && x.id) ? p : []; } catch { return []; } })() : []; return blocks.length > 0 ? <BlockRenderer blocks={blocks} /> : <div className="prose prose-lg max-w-none dark:prose-invert"><div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: sanitizeCourseHtml(currentLesson.content?.replace(/\n/g, '<br/>')) }} /></div>; })()}
+                {!legacyEmbeddedMediaAllowed ? <CourseTextWithoutResources content={currentLesson.content} /> : (() => { const blocks = currentLesson.content ? (() => { try { const p = JSON.parse(currentLesson.content); return Array.isArray(p) && p.every((x: any) => x.type && x.id) ? p : []; } catch { return []; } })() : []; return blocks.length > 0 ? <CoursePlaybackSessionProvider value={playbackSession}><BlockRenderer blocks={blocks} /></CoursePlaybackSessionProvider> : <div className="prose prose-lg max-w-none dark:prose-invert"><div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: sanitizeCourseHtml(currentLesson.content?.replace(/\n/g, '<br/>')) }} /></div>; })()}
               </div>
             )}
 

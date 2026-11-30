@@ -1,8 +1,9 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check } from "lucide-react";
 import { useLandingTheme, useTemplateStyle } from "../LandingThemeProvider";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -45,6 +46,7 @@ export function PricingPackageJson(props: Props) {
             const slug = tier.name.toLowerCase().replace(/\s+/g, "-");
             return (
               <div key={i}
+                {...pricingTierChoice(props, i)}
                 className="relative group bg-zinc-950 border border-cyan-500/30 p-5 font-mono text-xs"
                 style={tier.is_popular
                   ? { boxShadow: `0 0 0 1px ${accentColor}, 0 25px 50px -25px ${accentColor}99`, borderColor: accentColor }

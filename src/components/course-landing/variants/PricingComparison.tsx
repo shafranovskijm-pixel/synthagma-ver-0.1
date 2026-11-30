@@ -1,9 +1,10 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check, Minus } from "lucide-react";
 import { useLandingTheme } from "../LandingThemeProvider";
 import { radiusCardClass, radiusButtonClass } from "@/lib/landing-templates/themeTokens";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -52,7 +53,9 @@ export function PricingComparison(props: Props) {
               <tr className="bg-muted/50">
                 <th className="text-left p-5 font-semibold text-sm text-muted-foreground">Что входит</th>
                 {tiers.map((tier, i) => (
-                  <th key={i} className="p-5 text-center align-bottom relative" style={tier.is_popular ? { background: `${accentColor}10` } : undefined}>
+                  <th key={i} className="p-5 text-center align-bottom relative" style={tier.is_popular ? { background: `${accentColor}10` } : undefined}
+                    onClick={event => { if (event.target === event.currentTarget && !isEditing) props.onSelectTier?.(i); }}>
+                    <div {...pricingTierChoice(props, i)} className="rounded-md">
                     {tier.is_popular && (
                       <span className={`absolute -top-0 left-1/2 -translate-x-1/2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${radiusButtonClass[theme.radius]}`}
                         style={{ background: accentColor, color: "white" }}>★</span>
@@ -80,6 +83,7 @@ export function PricingComparison(props: Props) {
                         <button onClick={() => onRemoveTier?.(i)} className="text-destructive text-xs"><Trash2 className="w-3 h-3" /></button>
                       </div>
                     )}
+                    </div>
                   </th>
                 ))}
               </tr>
@@ -127,7 +131,7 @@ export function PricingComparison(props: Props) {
         {/* Mobile fallback: cards */}
         <div className="md:hidden grid gap-5">
           {tiers.map((tier, i) => (
-            <div key={i} className={`p-5 ${radiusCardClass[theme.radius]} border border-border bg-card`}
+            <div key={i} {...pricingTierChoice(props, i)} className={`p-5 ${radiusCardClass[theme.radius]} border border-border bg-card`}
               style={tier.is_popular ? { borderColor: accentColor } : undefined}>
               <h3 className="landing-heading text-lg font-bold mb-1">{tier.name}</h3>
               <p className="text-2xl font-extrabold mb-4" style={{ color: accentColor }}>{tier.price > 0 ? `${tier.price.toLocaleString("ru-RU")} ₽` : "Бесплатно"}</p>

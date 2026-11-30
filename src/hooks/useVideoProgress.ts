@@ -74,11 +74,20 @@ export const useVideoProgress = (userId: string | undefined, lessonId: string | 
       if (currentScope() && captured.current()) scope.lastSavedPosition = position;
     } catch (error) { if (currentScope() && captured.current()) await scope.authority.onProgressReset(error); }
   }, [scope]);
-  const savePosition = useCallback((position: number, duration: number) => {
+  // Live playback is scoped to this hook, not to the media child's lifetime.
+  // Revalidation may remove that child while the same authorized run survives.
+  // Preview can remember a position locally but never gains persistence rights.
+  const rememberPosition = (position: number, duration: number) => {
+    if (!currentScope() || !userId || !lessonId || !Number.isFinite(position) || !Number.isFinite(duration) || position < 0 || duration < 0) return null;
     const captured = captureSave();
-    if (!captured || !Number.isFinite(position) || !Number.isFinite(duration) || position < 0 || duration < 0) return;
+    if (!captured && !scope.authority.readOnlyPreview) return null;
     scope.position = position; scope.duration = duration;
-    if (Math.abs(position - scope.lastSavedPosition) < 10) return;
+    return { captured };
+  };
+  const savePosition = useCallback((position: number, duration: number) => {
+    const remembered = rememberPosition(position, duration);
+    const captured = remembered?.captured;
+    if (!captured || Math.abs(position - scope.lastSavedPosition) < 10) return;
     cancelSave();
     scope.timer = setTimeout(() => {
       scope.timer = null;
@@ -86,7 +95,10 @@ export const useVideoProgress = (userId: string | undefined, lessonId: string | 
     }, 3000);
   }, [persist]);
   const savePositionImmediate = useCallback(async (position: number, duration: number) => {
-    cancelSave(); await persist(position, duration);
+    const remembered = rememberPosition(position, duration);
+    if (!remembered) return;
+    cancelSave();
+    if (remembered.captured) await persist(position, duration);
   }, [persist]);
   useEffect(() => {
     const hidden = () => {
@@ -99,5 +111,8 @@ export const useVideoProgress = (userId: string | undefined, lessonId: string | 
     return () => { document.removeEventListener("visibilitychange", hidden); cancelSave(); };
   }, [savePositionImmediate]);
   const visibleState = state.scope === scope ? state : { position: 0, duration: 0, isLoading: !!userId && !!lessonId };
-  return { savedPosition: visibleState.position, savedDuration: visibleState.duration, isLoading: visibleState.isLoading, savePosition, savePositionImmediate };
+  // The next media child needs the latest in-memory time, even before a
+  // debounced database save. Scope changes still expose zero immediately.
+  return { savedPosition: state.scope === scope ? scope.position : 0, savedDuration: state.scope === scope ? scope.duration : 0,
+    isLoading: visibleState.isLoading, savePosition, savePositionImmediate };
 };

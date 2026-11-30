@@ -17,6 +17,16 @@ import {
   EnrollmentPersistenceError,
   insertEnrollmentsVerified,
 } from "@/api/enrollments";
+import { coursePricingLabel, readCourseContactIntent, readCoursePricingIntent } from "@/lib/courseLandingInquiry";
+
+function CourseInquiryMetadata({ extra }: { extra: unknown }) {
+  const pricing = readCoursePricingIntent(extra);
+  const contact = readCourseContactIntent(extra);
+  return <>
+    {pricing && <div className="mt-1 break-words text-sm font-medium">Тариф в заявке: {coursePricingLabel(pricing)}</div>}
+    {contact && (contact.name || contact.email || contact.phone) && <div className="mt-1 break-words text-xs text-muted-foreground">Контакт из формы: {[contact.name, contact.email, contact.phone].filter(Boolean).join(" · ")}</div>}
+  </>;
+}
 
 interface EnrollmentRequest {
   id: string;
@@ -26,6 +36,7 @@ interface EnrollmentRequest {
   created_at: string;
   user_name: string;
   user_email: string;
+  extra_fields?: unknown;
 }
 
 interface CourseGroup {
@@ -82,7 +93,7 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
     try {
       const { data } = await supabase
         .from("enrollment_requests")
-        .select("id, course_id, user_id, status, created_at")
+        .select("id, course_id, user_id, status, created_at, extra_fields")
         .eq("course_id", courseId)
         .order("created_at", { ascending: false });
 
@@ -245,6 +256,7 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
                 <div className="min-w-0">
                   <div className="font-medium">{request.user_name}</div>
                   <div className="text-sm text-muted-foreground">{request.user_email}</div>
+                  <CourseInquiryMetadata extra={request.extra_fields} />
                   <div className="text-xs text-muted-foreground mt-1">
                     {new Date(request.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </div>
@@ -305,9 +317,10 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
           <div className="space-y-2">
             {resolvedRequests.map(request => (
               <div key={request.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-xl opacity-70">
-                <div>
+                <div className="min-w-0">
                   <div className="font-medium text-sm">{request.user_name}</div>
                   <div className="text-xs text-muted-foreground">{request.user_email}</div>
+                  <CourseInquiryMetadata extra={request.extra_fields} />
                 </div>
                 <span className={`px-2 py-1 rounded-full text-xs ${
                   request.status === "approved" ? "bg-green-500/10 text-green-600" : "bg-destructive/10 text-destructive"

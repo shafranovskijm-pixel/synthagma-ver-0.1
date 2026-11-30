@@ -1,9 +1,10 @@
+import { pricingTierChoice, type PricingSelectionProps } from "../PricingTierChoice";
 import { Trash2, Check, Crown } from "lucide-react";
 import { useLandingTheme, useTemplateStyle } from "../LandingThemeProvider";
 import { radiusCardClass } from "@/lib/landing-templates/themeTokens";
 import type { PricingTier } from "../LandingPricingSection";
 
-interface Props {
+interface Props extends PricingSelectionProps {
   title: string;
   tiers: PricingTier[];
   isEditing?: boolean;
@@ -46,7 +47,7 @@ export function PricingHeroFocus(props: Props) {
 
         <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
           {/* HERO TIER */}
-          <div className={`relative group p-8 ${radiusCardClass[theme.radius]} text-white overflow-hidden`}
+          <div {...pricingTierChoice(props, heroIndex)} className={`relative group p-8 ${radiusCardClass[theme.radius]} text-white overflow-hidden`}
             style={{
               background: `linear-gradient(135deg, ${accentColor} 0%, #be185d 100%)`,
               boxShadow: `0 30px 60px -20px ${accentColor}77`,
@@ -106,6 +107,7 @@ export function PricingHeroFocus(props: Props) {
           <div className="grid gap-5">
             {sideTiers.map(({ tier, originalIndex }) => (
               <div key={originalIndex}
+                {...pricingTierChoice(props, originalIndex)}
                 className={`relative group p-6 bg-white border ${radiusCardClass[theme.radius]} shadow-lg`}
                 style={{ borderColor: `${accentColor}33` }}>
                 {isEditing ? (

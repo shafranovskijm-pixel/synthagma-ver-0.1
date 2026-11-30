@@ -46,12 +46,14 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
   const durationRef = useRef(0);
   const maxWatchedRef = useRef(savedPosition);
   const restoredRef = useRef(false);
+  const pendingRestoreRef = useRef<number | null>(savedPosition > 0 ? savedPosition : null);
   const completedRef = useRef(false);
   const lastUpdateRef = useRef(Date.now());
   // Progress can arrive from the database before metadata does. Once playback
   // starts, parent save callbacks must not move the active player backwards.
   if (!restoredRef.current && positionRef.current === 0 && savedPosition > 0) {
     positionRef.current = savedPosition;
+    pendingRestoreRef.current = savedPosition;
     maxWatchedRef.current = Math.max(maxWatchedRef.current, savedPosition);
   }
   const [time, setTime] = useState(0);
@@ -119,8 +121,30 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
     durationRef.current = value;
     setDuration(value);
   };
+  const restorePosition = (length: number) => {
+    if (!Number.isFinite(length) || length <= 0 || restoredRef.current || positionRef.current <= 0) return null;
+    // A paused end-of-video position still has a valid bounded restore target.
+    const target = Math.min(positionRef.current, Math.max(0, length - 0.05));
+    restoredRef.current = true;
+    pendingRestoreRef.current = target;
+    positionRef.current = target;
+    maxWatchedRef.current = Math.max(maxWatchedRef.current, target);
+    setTime(target);
+    return target;
+  };
   const updateTime = (value: number) => {
     if (!Number.isFinite(value) || value < 0) return;
+    // Some providers send TimeUpdate(0) before metadata or while seekTo is
+    // pending. It must not replace the paused target, nor credit a new watch.
+    const pendingRestore = pendingRestoreRef.current;
+    if (pendingRestore !== null) {
+      if (!restoredRef.current || value < pendingRestore - 0.75 || value > durationRef.current) return;
+      pendingRestoreRef.current = null;
+      positionRef.current = value;
+      lastUpdateRef.current = Date.now();
+      setTime(value);
+      return;
+    }
     const elapsed = Math.max(0, (Date.now() - lastUpdateRef.current) / 1000);
     lastUpdateRef.current = Date.now();
     if (!callbacks.current.allowSeek && value > maxWatchedRef.current + elapsed + 2) {
@@ -248,12 +272,10 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
       subscribe('Loaded', event => {
         updateDuration(event.data?.duration ?? 0);
         setLoading(false);
-        if (!restoredRef.current && positionRef.current > 0 && positionRef.current < durationRef.current - 1) {
-          restoredRef.current = true;
-          maxWatchedRef.current = Math.max(maxWatchedRef.current, positionRef.current);
-          player.seekTo(positionRef.current).catch(reason => failCurrent(reason, 'api-restore'));
-          setTime(positionRef.current);
-          callbacks.current.onProgressChange?.(positionRef.current / durationRef.current * 100);
+        const target = restorePosition(durationRef.current);
+        if (target !== null) {
+          player.seekTo(target).catch(reason => failCurrent(reason, 'api-restore'));
+          callbacks.current.onProgressChange?.(target / durationRef.current * 100);
         }
       });
       subscribe('DurationChange', event => updateDuration(event.data?.duration ?? 0));
@@ -274,11 +296,10 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
       const length = await player.getDuration().catch(() => 0);
       if (cancelled) return;
       updateDuration(length);
-      if (length > 0 && !restoredRef.current && positionRef.current > 0 && positionRef.current < length - 1) {
-        restoredRef.current = true;
-        await player.seekTo(positionRef.current);
-        setTime(positionRef.current);
-        callbacks.current.onProgressChange?.(positionRef.current / length * 100);
+      const target = restorePosition(length);
+      if (target !== null) {
+        await player.seekTo(target);
+        callbacks.current.onProgressChange?.(target / length * 100);
       }
     }).catch(error => { if (!cancelled) fail(error, initStage); });
     return () => {
@@ -322,6 +343,7 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
     const target = Math.min(durationRef.current, Math.max(0, position));
     if (!allowSeek && target > maxWatchedRef.current) return;
     setEnded(false);
+    pendingRestoreRef.current = null; restoredRef.current = true; positionRef.current = target;
     if (kinescope) action(() => playerRef.current?.seekTo(target));
     else if (videoRef.current) videoRef.current.currentTime = target;
   };
@@ -351,7 +373,7 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
       await containerRef.current.requestFullscreen();
     } catch { setPseudoFullscreen(true); }
   };
-  const retry = () => { setError(false); setLoading(true); setPlaying(false); setTimedOut(false); restoredRef.current = false; setReloadKey(value => value + 1); };
+  const retry = () => { setError(false); setLoading(true); setPlaying(false); setTimedOut(false); restoredRef.current = false; pendingRestoreRef.current = positionRef.current > 0 ? positionRef.current : null; setReloadKey(value => value + 1); };
 
   return (
     <div ref={containerRef} data-video-error-stage={error ? failure?.stage : undefined}
@@ -374,9 +396,10 @@ export function CourseVideoPlayer({ src, kinescope = false, className, controls 
         onClick={togglePlay} onLoadedMetadata={() => {
           const video = videoRef.current!;
           updateDuration(video.duration);
-          if (!restoredRef.current && positionRef.current > 0 && positionRef.current < video.duration - 1) {
-            restoredRef.current = true; video.currentTime = positionRef.current; maxWatchedRef.current = Math.max(maxWatchedRef.current, positionRef.current); setTime(positionRef.current);
-            callbacks.current.onProgressChange?.(positionRef.current / video.duration * 100);
+          const target = restorePosition(video.duration);
+          if (target !== null) {
+            video.currentTime = target;
+            callbacks.current.onProgressChange?.(target / video.duration * 100);
           }
         }} onTimeUpdate={() => updateTime(videoRef.current!.currentTime)} onDurationChange={() => updateDuration(videoRef.current!.duration)}
         onSeeking={() => { const video = videoRef.current!; if (!allowSeek && video.currentTime > maxWatchedRef.current) video.currentTime = maxWatchedRef.current; }}
