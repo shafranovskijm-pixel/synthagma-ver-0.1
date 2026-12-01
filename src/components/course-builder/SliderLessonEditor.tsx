@@ -280,7 +280,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
                 className="w-full border-0"
                 style={{ height: '450px' }}
                 title="Предпросмотр презентации"
-                sandbox="allow-scripts allow-same-origin allow-popups"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
               />
               <div className="flex items-center justify-between p-3 border-t border-amber-500/20 bg-amber-500/5">
                 <p className="text-xs text-muted-foreground">Используйте стрелки ← → или прокрутку для навигации</p>
