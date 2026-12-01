@@ -13,6 +13,12 @@ export async function resolveLoginDestination(
   nextRaw: string | null,
 ): Promise<string> {
   const next = safeInternalNext(nextRaw);
+  // Re-enter the platform workspace after login; organization previews are
+  // selected explicitly from the admin panel, not restored by a login return URL.
+  if (userRole === "admin" && next) {
+    const path = decodeURIComponent(new URL(next, "https://internal.invalid").pathname).toLowerCase();
+    if (path === "/organization" || path.startsWith("/organization/")) return "/admin";
+  }
   if (next) return next;
 
   if (userRole === "admin") return "/admin";
