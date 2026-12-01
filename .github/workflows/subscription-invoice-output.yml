@@ -26,14 +26,14 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      PG_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - name: Check out exact reviewed source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Exercise new synthetic database and concurrent claims
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -59,6 +59,8 @@ jobs:
           run_sql supabase/tests/subscription-invoice-output/22_final_concurrency_assertion.sql | tee outputs/subscription-invoice-output/final.txt
       - name: Drop only owned synthetic database
         if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
         shell: bash
         run: docker exec "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS qa_invoice_output_20261201 WITH (FORCE)'
       - name: Upload new boundary verification
