@@ -1,3 +1,4 @@
+import { invoiceOutputNotificationHref } from '@/lib/invoices/invoiceOutput';
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -132,6 +133,11 @@ const AdminDashboard = () => {
     if (!n.is_read) {
       await supabase.from("admin_notifications").update({ is_read: true }).eq("id", n.id);
       fetchNotifications();
+    }
+    const invoiceOutputHref = invoiceOutputNotificationHref(n);
+    if (invoiceOutputHref) {
+      navigate(invoiceOutputHref);
+      return;
     }
     if (n.type === "demo_request_delivery") {
       setActiveTab("sales");

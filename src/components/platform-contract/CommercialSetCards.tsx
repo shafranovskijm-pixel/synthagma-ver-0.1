@@ -1,3 +1,4 @@
+import { notifyInvoiceOutput } from '@/lib/invoices/invoiceOutput';
 import { captureDocumentOutputFence } from '@/lib/documents/outputFence';
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -68,6 +69,7 @@ export function CommercialSetCards({ set, loading, onOpenAct, onOpenInvoice, emp
       };
       const html = await generateInvoiceHtml(data); assertCurrent();
       await printHtmlContent(html, `Счёт ${invoice.invoice_number}`);
+      void notifyInvoiceOutput(invoice.id, "print_requested", assertCurrent);
     } catch (e: any) {
       toast.error(e?.message || "Не удалось подготовить PDF счёта");
     } finally {

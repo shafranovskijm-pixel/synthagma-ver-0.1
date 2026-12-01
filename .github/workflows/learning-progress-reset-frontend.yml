@@ -109,6 +109,20 @@ jobs:
           src/components/organization/__tests__/OrganizationPaymentNoticeBanner.test.tsx
           src/lib/notifications/organizationPaymentNotice.test.ts
           --maxWorkers=1
+      - name: Admin counts, invoice output and canonical tariff regressions
+        run: >-
+          node node_modules/vitest/vitest.mjs run
+          src/api/__tests__/adminOrganizationStudentCounts.test.ts
+          src/hooks/__tests__/useOrganizationsManager.studentCounts.test.tsx
+          src/components/admin/__tests__/OrganizationsManager.studentCounts.test.tsx
+          src/lib/invoices/__tests__/invoiceOutput.test.ts
+          src/pages/__tests__/InvoiceView.output.test.tsx
+          src/hooks/__tests__/useDocumentsTab.outputPersistence.test.tsx
+          src/components/platform-contract/__tests__/invoiceOutput.test.tsx
+          src/components/admin/org-details/__tests__/OrgTariffsPanel.canonicalPayment.test.tsx
+          --maxWorkers=1 --testTimeout=30000 --reporter=json
+          --outputFile=outputs/learning-progress-reset-frontend/admin-counts-invoice-tariffs-tests.json
+          2>&1 | tee outputs/learning-progress-reset-frontend/admin-counts-invoice-tariffs-tests.txt
       - name: Build production application
         run: npm run build 2>&1 | tee outputs/learning-progress-reset-frontend/build.stdout.txt
       - name: Private homework file SQL boundary checks with synthetic authority adapters

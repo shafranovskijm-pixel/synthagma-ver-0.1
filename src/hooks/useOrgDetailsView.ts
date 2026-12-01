@@ -31,6 +31,7 @@ export interface Organization {
   subscription_plan?: string;
   tariff_custom_label?: string;
   paid_until?: string;
+  is_paid?: boolean;
 }
 
 export interface Student {
@@ -109,7 +110,10 @@ export function useOrgDetailsView(organization: Organization) {
   const [settingsAccessError, setSettingsAccessError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const planKey = (organization.subscription_plan as SubscriptionPlan) || 'free';
+  const [planKey, setPlanKey] = useState<SubscriptionPlan>((organization.subscription_plan as SubscriptionPlan) || 'free');
+  useEffect(() => {
+    setPlanKey((organization.subscription_plan as SubscriptionPlan) || 'free');
+  }, [organization.id, organization.subscription_plan]);
   const planInfo = getPlanInfo(planKey);
 
   const [settings, setSettings] = useState({
@@ -139,6 +143,7 @@ export function useOrgDetailsView(organization: Organization) {
   const [tariffPaidUntil, setTariffPaidUntil] = useState(
     organization.paid_until ? organization.paid_until.slice(0, 10) : ""
   );
+  const [tariffIsPaid, setTariffIsPaid] = useState(organization.is_paid === true);
   const [isSavingTariff, setIsSavingTariff] = useState(false);
   const [customLimits, setCustomLimits] = useState({
     maxCourses: (organization as any).custom_max_courses as number | null,
@@ -458,6 +463,7 @@ export function useOrgDetailsView(organization: Organization) {
     try {
       const updatePayload: Record<string, unknown> = {
         tariff_custom_label: tariffCustomLabel || null, paid_until: tariffPaidUntil || null,
+        is_paid: tariffIsPaid,
         custom_max_courses: customLimits.maxCourses, custom_max_students: customLimits.maxStudents,
         custom_max_trained_per_month: customLimits.maxTrainedPerMonth,
         custom_ai_generations_limit: customLimits.aiGenerationsLimit,
@@ -532,9 +538,9 @@ export function useOrgDetailsView(organization: Organization) {
     showPassword, setShowPassword, generatingCredentials, setGeneratingCredentials,
     resettingPassword, setResettingPassword, migratingCourseId, setMigratingCourseId,
     migrationResult, setMigrationResult, orgBranding, tariffCustomLabel, setTariffCustomLabel,
-    tariffPaidUntil, setTariffPaidUntil, isSavingTariff, customLimits, setCustomLimits,
+    tariffPaidUntil, setTariffPaidUntil, tariffIsPaid, setTariffIsPaid, isSavingTariff, customLimits, setCustomLimits,
     customCategories, setCustomCategories, customPrice, setCustomPrice, customDiscount, setCustomDiscount,
-    stats, planKey, planInfo, storageLimitPercent, aiGenerationsLimit, aiGenerationsPercent,
+    stats, planKey, setPlanKey, planInfo, storageLimitPercent, aiGenerationsLimit, aiGenerationsPercent,
     isStorageWarning, isStorageExceeded, isAiGenWarning, isAiGenExceeded, shouldBlockAI,
     usageLimitsReady, usageAccessLoading, usageAccessError, retryUsageAccess, effectiveStorageLimit, isPostpaid,
     dndSensors, handleCourseDragEnd, filteredStudents, formatBytes,
