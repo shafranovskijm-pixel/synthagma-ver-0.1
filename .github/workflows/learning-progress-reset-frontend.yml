@@ -87,6 +87,7 @@ jobs:
           src/lib/__tests__/courseDocumentPreview.test.ts
           src/lib/__tests__/courseDocumentPreview.presentations.test.ts
           src/components/course-builder/__tests__/SliderLessonEditor.presentation.test.tsx
+          src/components/course-builder/block-editor/blocks/media/__tests__/DocumentBlock.presentations.test.tsx
           src/components/course-learning/__tests__/SliderLessonViewer.memo.test.tsx
           src/pages/__tests__/Login.accessFeedback.test.tsx
           src/components/__tests__/ProtectedRoute.billingHold.test.tsx

@@ -74,7 +74,8 @@ describe('legacy saved PPTX in the lesson editor', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByText('1. Выберите файл .pptx или ранее загруженную презентацию.')).toBeInTheDocument();
     expect(screen.getByText('2. Откройте предпросмотр и проверьте слайды.')).toBeInTheDocument();
-    expect(screen.getByText('3. Сохраните изменения урока.')).toBeInTheDocument();
+    expect(screen.getByText('3. Нажмите «Сохранить курс».')).toBeInTheDocument();
+    expect(screen.getByText('PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.')).toBeInTheDocument();
   });
 
   it.each(['synthetic.ppt','synthetic.odp','synthetic.pdf','synthetic.docx','synthetic'])(
@@ -83,7 +84,7 @@ describe('legacy saved PPTX in the lesson editor', () => {
       const view=render(<SliderLessonEditor lesson={makeLesson('[]')} courseId="synthetic-course" onUpdate={onUpdate} />);
       const input=view.container.querySelector('input[type="file"]')!;
       fireEvent.change(input,{target:{files:[new File(['synthetic'],name)]}});
-      expect(screen.getByRole('alert')).toHaveTextContent('Поддерживается только PPTX (.pptx). PPT и ODP сохраните как .pptx, а PDF добавьте в урок как документ.');
+      expect(screen.getByRole('alert')).toHaveTextContent('Поддерживается PPTX (.pptx). PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.');
       expect(mocks.from).not.toHaveBeenCalled();
       expect(onUpdate).not.toHaveBeenCalled();
     },

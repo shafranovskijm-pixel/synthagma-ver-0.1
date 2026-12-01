@@ -15,8 +15,8 @@ export function DocumentBlock({ block, onUpdate, courseId }: { block: ContentBlo
   const handleFileUpload = async (file: File) => {
     const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     const ext = file.name.split('.').pop()?.toLowerCase();
-    if (!allowedTypes.includes(file.type) && !['pdf', 'doc', 'docx'].includes(ext || '')) {
-      const { toast } = await import("sonner"); toast.error("Поддерживаются только PDF и Word файлы"); return;
+    if (!allowedTypes.includes(file.type) && !['pdf', 'doc', 'docx', 'ppt', 'pptx'].includes(ext || '')) {
+      const { toast } = await import("sonner"); toast.error("Поддерживаются PDF, Word и PowerPoint (PPT/PPTX)"); return;
     }
     if (file.size > 50 * 1024 * 1024) { const { toast } = await import("sonner"); toast.error("Максимальный размер файла — 50 МБ"); return; }
     setIsUploading(true);
@@ -59,15 +59,15 @@ export function DocumentBlock({ block, onUpdate, courseId }: { block: ContentBlo
         <div className="bg-muted rounded-xl p-6 space-y-4">
           <div className="text-center">
             <BookOpen className="w-8 h-8 mx-auto mb-2 text-indigo-500" />
-            <p className="text-sm text-muted-foreground mb-2">Загрузите документ PDF или Word</p>
-            <p className="text-xs text-muted-foreground/70">Поддерживаются форматы: .pdf, .doc, .docx (до 50 МБ)</p>
+            <p className="text-sm text-muted-foreground mb-2">Загрузите PDF, Word или PowerPoint</p>
+            <p className="text-xs text-muted-foreground/70">Поддерживаются форматы: .pdf, .doc, .docx, .ppt, .pptx (до 50 МБ)</p>
           </div>
           <div className="flex flex-col gap-2">
             <Button variant="outline" size="sm" className="mx-auto" onClick={() => document.getElementById(`doc-upload-${block.id}`)?.click()} disabled={isUploading}>
               {isUploading ? <SigmaSpinner size="sm" className="mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
               {isUploading ? "Загрузка..." : "Загрузить файл"}
             </Button>
-            <input id={`doc-upload-${block.id}`} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0]); }} />
+            <input id={`doc-upload-${block.id}`} type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" className="hidden" onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0]); }} />
             <div className="text-center text-xs text-muted-foreground">или вставьте ссылку</div>
             <div className="flex gap-2">
               <Input value={documentUrl} onChange={(e) => onUpdate({ documentUrl: e.target.value })} placeholder="https://example.com/document.pdf" className="text-sm flex-1" />

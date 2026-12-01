@@ -42,7 +42,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
 
     const ext = file.name.toLowerCase().split('.').pop();
     if (ext !== 'pptx') {
-      setError('Поддерживается только PPTX (.pptx). PPT и ODP сохраните как .pptx, а PDF добавьте в урок как документ.');
+      setError('Поддерживается PPTX (.pptx). PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.');
       input.value = '';
       return;
     }
@@ -218,8 +218,9 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
           <ol className="text-xs text-muted-foreground/70 mb-4 space-y-1">
             <li>1. Выберите файл .pptx или ранее загруженную презентацию.</li>
             <li>2. Откройте предпросмотр и проверьте слайды.</li>
-            <li>3. Сохраните изменения урока.</li>
+            <li>3. Нажмите «Сохранить курс».</li>
           </ol>
+          <p className="text-xs text-muted-foreground/70 mb-4">PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.</p>
           {error && <p role="alert" className="text-sm text-destructive mb-4">{error}</p>}
           {isLoading && uploadProgress && <p className="text-xs text-amber-500 mb-4">{uploadProgress}</p>}
           <div className="flex items-center justify-center gap-2">
