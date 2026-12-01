@@ -3,6 +3,12 @@ import { clampRequisite, escapeHtml } from '@/lib/html/escapeHtml';
 import { DEFAULT_OPERATOR_REQUISITES, readStoredCompanyCardRequisites, type OperatorRequisites } from './operatorDetails';
 import { loadOperatorRequisites } from '@/hooks/useOperatorRequisites';
 
+
+// Format only our built-in trusted assets; their decoded PNG bytes remain unchanged.
+// Do not change the generic print resource policy or mutate the shared source assets.
+const INVOICE_SIGNATURE_B64 = CONTRACT_SIGNATURE_B64.replace(/[\t\n\f\r ]/g, '');
+const INVOICE_STAMP_B64 = CONTRACT_STAMP_B64.replace(/[\t\n\f\r ]/g, '');
+
 export interface InvoiceData {
   invoiceNumber: string;
   invoiceDate: string;
@@ -214,9 +220,9 @@ ${calculationHtml}
   </div>
   <div style="margin-top: 30px; position: relative;">
     <span>__________________ / ${seller.shortName} /</span>
-    <img src="data:image/png;base64,${CONTRACT_SIGNATURE_B64}"
+    <img src="data:image/png;base64,${INVOICE_SIGNATURE_B64}"
          style="position: absolute; left: -10px; top: -40px; height: 90px; opacity: 0.9;" />
-    <img src="data:image/png;base64,${CONTRACT_STAMP_B64}"
+    <img src="data:image/png;base64,${INVOICE_STAMP_B64}"
          style="position: absolute; left: 180px; top: -65px; height: 160px; opacity: 0.85;" />
   </div>
 </div>
