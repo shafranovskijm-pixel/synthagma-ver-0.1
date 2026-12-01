@@ -1,6 +1,5 @@
 import { captureDocumentOutputFence } from '@/lib/documents/outputFence';
 import { notifyInvoiceOutput } from '@/lib/invoices/invoiceOutput';
-import { printHtmlContent } from '@/utils/printHtmlToPdf';
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,29 +8,62 @@ import { SUBSCRIPTION_PLANS } from "@/constants/subscriptionPlans";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Printer} from "lucide-react";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
+import { useAuth } from '@/hooks/useAuth';
+
+function invoiceFrameIsReady(frame: HTMLIFrameElement): boolean {
+  try {
+    const doc = frame.contentDocument;
+    return doc?.URL === 'about:srcdoc' && doc.readyState === 'complete'
+      && !!doc.body?.childElementCount && !!frame.contentWindow;
+  } catch { return false; }
+}
 
 export default function InvoiceView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user, userRole, loading: authLoading } = useAuth();
+  const actorId = user?.id ?? null;
+  const authIdentity = useRef({ actorId, loading: authLoading });
+  authIdentity.current = { actorId, loading: authLoading };
   const [html, setHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [printError, setPrintError] = useState<string | null>(null);
   const [outputInvoiceId, setOutputInvoiceId] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [printFrameReady, setPrintFrameReady] = useState(false);
   const loadRevision = useRef(0);
+  const invoiceFrame = useRef<HTMLIFrameElement | null>(null);
+  const preparedOutput = useRef<{
+    actorId: string; invoiceId: string; revision: number; html: string; assertCurrent: () => void;
+  } | null>(null);
 
   useEffect(() => {
-    if (!id) return;
-    void loadInvoice();
+    if (authLoading || !actorId || !id) {
+      loadRevision.current += 1;
+      preparedOutput.current = null;
+      setOutputInvoiceId(null);
+      setHtml(null);
+      setPrintFrameReady(false);
+      setPrintError(null);
+      setLoading(authLoading);
+      setError(!authLoading && !actorId ? "Войдите в систему, чтобы открыть счёт" : null);
+      return;
+    }
+    void loadInvoice(actorId);
     return () => { loadRevision.current += 1; };
-  }, [id]);
+  }, [id, actorId, authLoading, userRole]);
 
-  const loadInvoice = async () => {
+  const loadInvoice = async (loadedActorId: string) => {
     const revision = ++loadRevision.current;
     const current = captureDocumentOutputFence();
-    const isCurrent = () => revision === loadRevision.current;
+    const isCurrent = () => revision === loadRevision.current
+      && !authIdentity.current.loading && authIdentity.current.actorId === loadedActorId;
+    preparedOutput.current = null;
     setOutputInvoiceId(null);
     setHtml(null);
+    setPrintFrameReady(false);
+    setPrintError(null);
     setLoading(true);
     setError(null);
     try {
@@ -78,6 +110,7 @@ export default function InvoiceView() {
       const rendered = await generateInvoiceHtml(invoiceData);
       current();
       if (!isCurrent()) return;
+      preparedOutput.current = { actorId: loadedActorId, invoiceId: invoice.id, revision, html: rendered, assertCurrent: current };
       setHtml(rendered);
       setOutputInvoiceId(invoice.id);
     } catch (e: any) {
@@ -87,21 +120,38 @@ export default function InvoiceView() {
     }
   };
 
-  const handlePrint = async () => {
-    if (!html || !outputInvoiceId || outputInvoiceId !== id || printing) return;
-    const current = captureDocumentOutputFence();
+  const handlePrint = () => {
+    const prepared = preparedOutput.current;
+    const frame = invoiceFrame.current;
+    const isCurrent = () => !!prepared && prepared === preparedOutput.current
+      && prepared.invoiceId === id && prepared.invoiceId === outputInvoiceId
+      && prepared.revision === loadRevision.current
+      && !authIdentity.current.loading && authIdentity.current.actorId === prepared.actorId
+      && !!frame && frame === invoiceFrame.current && frame.isConnected
+      && frame.getAttribute('srcdoc') === prepared.html && invoiceFrameIsReady(frame);
+    if (!prepared || !frame || !printFrameReady || !isCurrent() || printing) return;
+    setPrintError(null);
     setPrinting(true);
     try {
-      await printHtmlContent(html, "Счёт на оплату", { assertCurrent: current });
-      void notifyInvoiceOutput(outputInvoiceId, "print_requested", current);
+      prepared.assertCurrent();
+      const target = frame.contentWindow;
+      if (!target || typeof target.print !== 'function') throw new Error("Печать счёта недоступна");
+      target.focus();
+      prepared.assertCurrent();
+      if (!isCurrent()) return;
+      // Print the already displayed, server-authorized invoice; do not reparse its design.
+      target.print();
+      prepared.assertCurrent();
+      if (isCurrent()) void notifyInvoiceOutput(prepared.invoiceId, "print_requested", prepared.assertCurrent);
     } catch (e: any) {
-      setError(e.message || "Не удалось открыть печать счёта");
+      if (isCurrent()) setPrintError(e.message || "Не удалось открыть печать счёта");
     } finally {
       setPrinting(false);
     }
   };
 
-  if (loading) {
+  const outputBelongsToActor = preparedOutput.current?.actorId === actorId;
+  if (loading || authLoading || (!!outputInvoiceId && !outputBelongsToActor)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <SigmaSpinner size="lg" />
@@ -129,14 +179,30 @@ export default function InvoiceView() {
           </Button>
           <h1 className="text-xl font-bold">Счёт на оплату</h1>
           <div className="flex-1" />
-          <Button onClick={handlePrint} disabled={printing || !html || outputInvoiceId !== id}>
+          <Button onClick={handlePrint} disabled={printing || !printFrameReady || !html || outputInvoiceId !== id || !outputBelongsToActor}>
             <Printer className="w-4 h-4 mr-2" /> Скачать PDF
           </Button>
         </div>
+        {printError && <p role="alert" className="text-destructive mb-4">{printError}</p>}
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <iframe
+            key={`${outputInvoiceId}:${preparedOutput.current?.revision}`}
+            ref={invoiceFrame}
             id="invoice-frame"
             srcDoc={html || ""}
+            onLoad={(event) => {
+              const frame = event.currentTarget;
+              const prepared = preparedOutput.current;
+              if (!prepared || frame !== invoiceFrame.current || !frame.isConnected
+                || prepared.invoiceId !== id || prepared.revision !== loadRevision.current
+                || prepared.actorId !== authIdentity.current.actorId || authIdentity.current.loading
+                || frame.getAttribute('srcdoc') !== prepared.html) return;
+              try {
+                prepared.assertCurrent();
+                // Initial about:blank and an old/unloaded document are never printable.
+                if (invoiceFrameIsReady(frame)) setPrintFrameReady(true);
+              } catch { /* An access change keeps this document unavailable for output. */ }
+            }}
             className="w-full border-0"
             style={{ minHeight: "800px" }}
             title="Счёт на оплату"
