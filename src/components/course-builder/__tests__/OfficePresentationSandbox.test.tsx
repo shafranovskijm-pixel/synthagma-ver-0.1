@@ -21,7 +21,7 @@ describe('Office form sandbox for the approved presentation editor iframe',()=>{
  ])('permits the form POST required by Office without adding navigation privileges: %s',source=>{
   const onUpdate=vi.fn();render(<SliderLessonEditor lesson={lesson(source)} courseId="synthetic-course" onUpdate={onUpdate}/>);
   expect(document.querySelector('iframe')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Открыть презентацию',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Открыть презентацию'}));
   const frame=screen.getByTitle('Предпросмотр презентации');
   const viewer=new URL(frame.getAttribute('src')!);
   expect(viewer.origin).toBe('https://view.officeapps.live.com');
@@ -43,7 +43,7 @@ describe('Office form sandbox for the approved presentation editor iframe',()=>{
  ])('never adds a form-capable external iframe for an unapproved locator: %s',source=>{
   const onUpdate=vi.fn();render(<SliderLessonEditor lesson={lesson(source)} courseId="synthetic-course" onUpdate={onUpdate}/>);
   expect(document.querySelector('iframe')).toBeNull();
-  expect(screen.queryByRole('button',{name:'Открыть презентацию',exact:true})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Открыть презентацию'})).not.toBeInTheDocument();
   expect(screen.queryByRole('link',{name:'Открыть презентацию в новой вкладке'})).not.toBeInTheDocument();
   expect(document.querySelector('[sandbox*="allow-forms"]')).toBeNull();
   expect(document.body.innerHTML).not.toContain('officeapps.live.com');
