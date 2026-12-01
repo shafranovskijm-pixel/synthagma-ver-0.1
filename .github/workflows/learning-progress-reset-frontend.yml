@@ -117,6 +117,7 @@ jobs:
           src/components/admin/__tests__/OrganizationsManager.studentCounts.test.tsx
           src/lib/invoices/__tests__/invoiceOutput.test.ts
           src/pages/__tests__/InvoiceView.output.test.tsx
+          src/constants/__tests__/invoiceTemplate.printAssets.test.ts
           src/hooks/__tests__/useDocumentsTab.outputPersistence.test.tsx
           src/components/platform-contract/__tests__/invoiceOutput.test.tsx
           src/components/admin/org-details/__tests__/OrgTariffsPanel.canonicalPayment.test.tsx
