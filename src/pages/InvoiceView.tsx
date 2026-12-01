@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { captureDocumentOutputFence } from '@/lib/documents/outputFence';
+import { notifyInvoiceOutput } from '@/lib/invoices/invoiceOutput';
+import { printHtmlContent } from '@/utils/printHtmlToPdf';
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { generateInvoiceHtml, type InvoiceData, type PostpaidInvoiceCalculation } from "@/constants/invoiceTemplate";
@@ -13,13 +16,22 @@ export default function InvoiceView() {
   const [html, setHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [outputInvoiceId, setOutputInvoiceId] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const loadRevision = useRef(0);
 
   useEffect(() => {
     if (!id) return;
-    loadInvoice();
+    void loadInvoice();
+    return () => { loadRevision.current += 1; };
   }, [id]);
 
   const loadInvoice = async () => {
+    const revision = ++loadRevision.current;
+    const current = captureDocumentOutputFence();
+    const isCurrent = () => revision === loadRevision.current;
+    setOutputInvoiceId(null);
+    setHtml(null);
     setLoading(true);
     setError(null);
     try {
@@ -29,6 +41,8 @@ export default function InvoiceView() {
         .eq("id", id!)
         .maybeSingle();
 
+      current();
+      if (!isCurrent()) return;
       if (err) throw err;
       if (!invoice) { setError("Счёт не найден"); return; }
 
@@ -61,18 +75,29 @@ export default function InvoiceView() {
         periodMonths: invoice.period_months,
         amount: Number(invoice.amount), postpaid };
 
-      setHtml(await generateInvoiceHtml(invoiceData));
+      const rendered = await generateInvoiceHtml(invoiceData);
+      current();
+      if (!isCurrent()) return;
+      setHtml(rendered);
+      setOutputInvoiceId(invoice.id);
     } catch (e: any) {
-      setError(e.message || "Ошибка загрузки");
+      if (isCurrent()) setError(e.message || "Ошибка загрузки");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
-  const handlePrint = () => {
-    const iframe = document.getElementById("invoice-frame") as HTMLIFrameElement;
-    if (iframe?.contentWindow) {
-      iframe.contentWindow.print();
+  const handlePrint = async () => {
+    if (!html || !outputInvoiceId || outputInvoiceId !== id || printing) return;
+    const current = captureDocumentOutputFence();
+    setPrinting(true);
+    try {
+      await printHtmlContent(html, "Счёт на оплату", { assertCurrent: current });
+      void notifyInvoiceOutput(outputInvoiceId, "print_requested", current);
+    } catch (e: any) {
+      setError(e.message || "Не удалось открыть печать счёта");
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -104,7 +129,7 @@ export default function InvoiceView() {
           </Button>
           <h1 className="text-xl font-bold">Счёт на оплату</h1>
           <div className="flex-1" />
-          <Button onClick={handlePrint}>
+          <Button onClick={handlePrint} disabled={printing || !html || outputInvoiceId !== id}>
             <Printer className="w-4 h-4 mr-2" /> Скачать PDF
           </Button>
         </div>

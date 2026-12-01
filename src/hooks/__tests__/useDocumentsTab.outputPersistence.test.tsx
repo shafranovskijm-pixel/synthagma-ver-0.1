@@ -1,10 +1,12 @@
+vi.mock('@/lib/invoices/invoiceOutput', () => ({ notifyInvoiceOutput: m.output }));
+vi.mock('@/utils/printHtmlToPdf', () => ({ printHtmlContent: m.print }));
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setOfflineAuthActor, observeOfflineAccess } from '@/utils/courseCache';
-const m = vi.hoisted(() => ({ insert: vi.fn(), notice: vi.fn(), word: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn(), invoiceResult: vi.fn() }));
+const m = vi.hoisted(() => ({ insert: vi.fn(), notice: vi.fn(), word: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn(), invoiceResult: vi.fn(), output: vi.fn(), print: vi.fn() }));
 vi.mock('@/contexts/OrgDashboardContext', () => ({ useOrgDashboard: () => ({ organizationName: 'Синтетическая QA организация' }) }));
-vi.mock('../useSubscriptionLimits', () => ({ useSubscriptionLimits: () => ({ plan: 'start' }) }));
-vi.mock('../usePostpaidAccessProfile', () => ({ usePostpaidAccessProfile: () => ({ data: { active: false }, isLoading: false, error: null }) }));
+vi.mock('@/hooks/useSubscriptionLimits', () => ({ useSubscriptionLimits: () => ({ plan: 'start' }) }));
+vi.mock('@/hooks/usePostpaidAccessProfile', () => ({ usePostpaidAccessProfile: () => ({ data: { active: false }, isLoading: false, error: null }) }));
 vi.mock('@/lib/postpaidAccess', () => ({ fetchPostpaidAccessProfile: async () => ({ active: false }) }));
 vi.mock('@/constants/invoiceTemplate', () => ({ generateInvoiceHtml: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: m.error, warning: m.warning, success: m.success } }));
@@ -22,7 +24,34 @@ const draft = { html: '<p>QA invoice</p>', insertData: { organization_id: 'QA-or
 beforeEach(() => { setOfflineAuthActor(null); vi.clearAllMocks(); m.invoiceResult.mockReset().mockResolvedValue({ data: { id: 'QA-invoice' }, error: null }); m.notice.mockReset().mockResolvedValue({ error: null }); m.word.mockResolvedValue(true); });
 afterEach(() => { cleanup(); setOfflineAuthActor(null); });
 describe('invoice persistence consumes only the confirmed snapshot', () => {
-    it('does not leave a saved invoice retry draft when the later notification fails', async () => {
+    it('does not emit output telemetry if DOCX preparation failed', async () => {
+        m.word.mockResolvedValue(false);
+        const h = renderHook(() => useDocumentsTab('QA-org'));
+        act(() => h.result.current.setPendingInvoice(draft));
+        await act(async () => { await h.result.current.handleSavePendingInvoice('download'); });
+        expect(m.insert).toHaveBeenCalledOnce();
+        expect(m.word).toHaveBeenCalledOnce();
+        expect(m.output).not.toHaveBeenCalled();
+        expect(h.result.current.pendingInvoice).toBeNull();
+    });
+    it('a network failure of creation telemetry does not block the persisted DOCX', async () => {
+        m.notice.mockRejectedValue(new Error('Failed to fetch'));
+        const h = renderHook(() => useDocumentsTab('QA-org'));
+        act(() => h.result.current.setPendingInvoice(draft));
+        await act(async () => { await h.result.current.handleSavePendingInvoice('download'); });
+        expect(m.word).toHaveBeenCalledOnce();
+        expect(m.output).toHaveBeenCalledWith('QA-invoice', 'docx_handoff', expect.any(Function));
+        expect(m.insert).toHaveBeenCalledOnce();
+    });
+    it('records a print request after printing, not a physical PDF save', async () => {
+        const h = renderHook(() => useDocumentsTab('QA-org'));
+        act(() => h.result.current.setPendingInvoice(draft));
+        await act(async () => { await h.result.current.handleSavePendingInvoice('print'); });
+        expect(m.print).toHaveBeenCalledOnce();
+        expect(m.output).toHaveBeenCalledWith('QA-invoice', 'print_requested', expect.any(Function));
+        expect(m.word).not.toHaveBeenCalled();
+    });
+    it('outputs a saved invoice even when its creation notification is denied', async () => {
         m.notice.mockResolvedValue({ error: { message: 'Notification unavailable' } });
         const h = renderHook(() => useDocumentsTab('QA-org'));
         act(() => h.result.current.setPendingInvoice(draft));
@@ -30,9 +59,10 @@ describe('invoice persistence consumes only the confirmed snapshot', () => {
         expect(h.result.current.pendingInvoice).toBeNull();
         expect(m.insert).toHaveBeenCalledOnce();
         expect(m.notice).toHaveBeenCalledOnce();
-        expect(m.word).not.toHaveBeenCalled();
-        expect(m.success).not.toHaveBeenCalled();
-        expect(m.warning).toHaveBeenCalledWith(expect.stringContaining('Счёт уже сохранён'), expect.anything());
+        expect(m.word).toHaveBeenCalledOnce();
+        expect(m.output).toHaveBeenCalledWith('QA-invoice', 'docx_handoff', expect.any(Function));
+        expect(m.success).toHaveBeenCalledWith('Счёт сохранён, DOCX подготовлен');
+        expect(m.warning).not.toHaveBeenCalled();
         await act(async () => { await h.result.current.handleSavePendingInvoice('download'); });
         expect(m.insert).toHaveBeenCalledOnce();
     });

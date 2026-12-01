@@ -1,0 +1,73 @@
+name: Subscription invoice output boundary
+
+on:
+  pull_request:
+    paths:
+      - supabase/migrations/20261201123000_subscription_invoice_output_notification.sql
+      - supabase/tests/subscription-invoice-output/**
+      - .github/workflows/subscription-invoice-output.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  invoice-output-pg17:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.2
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: qa_invoice_output_20261201
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qa_invoice_output_20261201"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out exact reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Exercise new synthetic database and concurrent claims
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p outputs/subscription-invoice-output
+          git rev-parse HEAD > outputs/subscription-invoice-output/head.txt
+          docker exec "$PG_CONTAINER" psql -U postgres -d qa_invoice_output_20261201 -Atc 'SHOW server_version' | tee outputs/subscription-invoice-output/postgres.txt
+          run_sql() { timeout 40s docker exec -i "$PG_CONTAINER" psql -U postgres -d qa_invoice_output_20261201 -v ON_ERROR_STOP=1 < "$1"; }
+          run_sql supabase/tests/subscription-invoice-output/00_bootstrap.sql | tee outputs/subscription-invoice-output/bootstrap.txt
+          run_sql supabase/migrations/20261201123000_subscription_invoice_output_notification.sql | tee outputs/subscription-invoice-output/new-migration.txt
+          run_sql supabase/tests/subscription-invoice-output/10_assertions.sql | tee outputs/subscription-invoice-output/assertions.txt
+          run_sql supabase/tests/subscription-invoice-output/20_concurrency_holder.sql > outputs/subscription-invoice-output/holder.txt 2>&1 &
+          holder_pid=$!
+          marker_seen=false
+          for i in {1..100}; do
+            if grep -q QA_CONCURRENCY_CLAIM_HELD outputs/subscription-invoice-output/holder.txt; then marker_seen=true; break; fi
+            if ! kill -0 "$holder_pid" 2>/dev/null; then break; fi
+            sleep 0.05
+          done
+          if [ "$marker_seen" != true ]; then cat outputs/subscription-invoice-output/holder.txt; wait "$holder_pid" || true; exit 1; fi
+          run_sql supabase/tests/subscription-invoice-output/21_concurrency_contender.sql | tee outputs/subscription-invoice-output/contender.txt
+          wait "$holder_pid"
+          cat outputs/subscription-invoice-output/holder.txt
+          run_sql supabase/tests/subscription-invoice-output/22_final_concurrency_assertion.sql | tee outputs/subscription-invoice-output/final.txt
+      - name: Drop only owned synthetic database
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: docker exec "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS qa_invoice_output_20261201 WITH (FORCE)'
+      - name: Upload new boundary verification
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: subscription-invoice-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/subscription-invoice-output/
+          if-no-files-found: error
+          retention-days: 14

@@ -7,6 +7,7 @@ import { getErrorMessage } from "@/utils/handleSupabaseError";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 import { getXLSX } from "@/utils/xlsxHelper";
+import { fetchAdminOrganizationStudentCounts } from "@/api/adminOrganizationStudentCounts";
 
 export interface Organization {
   id: string;
@@ -25,6 +26,7 @@ export interface Organization {
   tariff_type?: string;
   monthly_price?: number;
   users_count?: number;
+  archived_users_count?: number;
   courses_count?: number;
   credentials?: { login_email: string; login_password: string } | null;
 }
@@ -78,27 +80,31 @@ export function useOrganizationsManager(openOrgId?: string | null, onOpenOrgHand
     try {
       const { data, error } = await supabase.from("organizations").select("*, is_paid, paid_until, tariff_type, monthly_price, subscription_plan, promo_code").order("created_at", { ascending: false });
       if (error) throw error;
-      const orgs = (data || []).map(org => ({ ...org, users_count: undefined as number | undefined, courses_count: undefined as number | undefined, credentials: undefined as Organization["credentials"] | undefined }));
+      const orgs = (data || []).map(org => ({ ...org, users_count: undefined as number | undefined, archived_users_count: undefined as number | undefined, courses_count: undefined as number | undefined, credentials: undefined as Organization["credentials"] | undefined }));
       setOrganizations(orgs);
       setLoading(false);
       setDetailsLoading(true);
       const orgIds = orgs.map(o => o.id);
-      // Один батч-RPC вместо N отдельных запросов на каждую организацию
-      const [profilesRes, coursesRes, credRes] = await Promise.all([
-        supabase.from("profiles").select("organization_id").in("organization_id", orgIds),
+      // Fetch bounded server aggregates, not a row-capped cross-organization profile list.
+      const [studentCounts, coursesRes, credRes] = await Promise.all([
+        fetchAdminOrganizationStudentCounts(orgIds),
         supabase.from("courses").select("organization_id").in("organization_id", orgIds),
         supabase.rpc("get_decrypted_org_credentials_batch" as any, { p_organization_ids: orgIds }),
       ]);
-      const userCounts: Record<string, number> = {};
       const courseCounts: Record<string, number> = {};
-      (profilesRes.data || []).forEach(p => { userCounts[p.organization_id] = (userCounts[p.organization_id] || 0) + 1; });
       (coursesRes.data || []).forEach(c => { courseCounts[c.organization_id] = (courseCounts[c.organization_id] || 0) + 1; });
       const credMap: Record<string, any> = {};
       ((credRes.data as any[]) || []).forEach((row) => {
         credMap[row.organization_id] = { login_email: row.login_email, login_password: row.login_password };
       });
-      setOrganizations(prev => prev.map(org => ({ ...org, users_count: userCounts[org.id] || 0, courses_count: courseCounts[org.id] || 0, credentials: credMap[org.id] || null })));
+      setOrganizations(prev => prev.map(org => ({ ...org, users_count: studentCounts.counts[org.id]?.active_count, archived_users_count: studentCounts.counts[org.id]?.archived_count, courses_count: coursesRes.error ? undefined : courseCounts[org.id] || 0, credentials: credMap[org.id] || null })));
       setDetailsLoading(false);
+      if (studentCounts.failedOrganizationIds.length > 0) {
+        toast.error("Не удалось проверить число учеников", {
+          description: "Недоступные счётчики отмечены тире. Повторите загрузку.",
+          action: { label: "Повторить", onClick: () => { void fetchOrganizations(); } },
+        });
+      }
     } catch (error) {
       console.error("Error fetching organizations:", error);
       toast.error("Ошибка", { description: "Не удалось загрузить организации" });
@@ -241,7 +247,7 @@ export function useOrganizationsManager(openOrgId?: string | null, onOpenOrgHand
       "Контактное лицо": org.contact_name || "",
       "Логин для входа": org.credentials?.login_email || "",
       "Пароль": org.credentials?.login_password || "",
-      "Сотрудников": org.users_count || 0, "Курсов": org.courses_count || 0,
+      "Активных учеников": org.users_count ?? "Не подтверждено", "Курсов": org.courses_count ?? "Не подтверждено",
       "Дата создания": format(new Date(org.created_at), "dd.MM.yyyy", { locale: ru }),
     }));
     const worksheet = XLSX.utils.json_to_sheet(data);

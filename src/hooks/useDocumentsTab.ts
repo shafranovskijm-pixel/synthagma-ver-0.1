@@ -1,3 +1,4 @@
+import { notifyInvoiceOutput } from '@/lib/invoices/invoiceOutput';
 import { captureDocumentOutputFence } from "@/lib/documents/outputFence";
 import { downloadHtmlWord } from "@/lib/documents/downloadHtmlWord";
 import { printHtmlContent } from "@/utils/printHtmlToPdf";
@@ -491,15 +492,21 @@ export function useDocumentsTab(
       current();
       if(!invoice?.id) throw new Error('Счёт сохранён, но ответ реестра неполон. Обновите список счетов.');
       const orgDisplayName=d.organizationName || organizationName || 'Организация';
-      const {error:noticeError}=await supabase.from('admin_notifications').insert({type:'invoice',title:'Новый счёт: '+draft.invoiceNum,message:'Организация «'+orgDisplayName+'» сформировала счёт на '+draft.amount.toLocaleString('ru-RU')+' ₽ (план: '+draft.insertData.plan+')',related_entity_id:organizationId,metadata:{invoice_id:(invoice as any).id,organization_id:organizationId,amount:draft.amount,plan:draft.insertData.plan}} as any);
+      // Delivery telemetry must not block an already persisted invoice or its file.
+      try {
+      await supabase.from('admin_notifications').insert({type:'invoice',title:'Новый счёт: '+draft.invoiceNum,message:'Организация «'+orgDisplayName+'» сформировала счёт на '+draft.amount.toLocaleString('ru-RU')+' ₽ (план: '+draft.insertData.plan+')',related_entity_id:organizationId,metadata:{invoice_id:(invoice as any).id,organization_id:organizationId,amount:draft.amount,plan:draft.insertData.plan}} as any);
+      } catch { /* The invoice remains available even if the notice is unavailable. */ }
       current();
-      if(noticeError) throw noticeError;
       setInvoices(prev=>[{id:(invoice as any).id,invoice_number:draft.invoiceNum,amount:draft.amount,status:'pending',plan:draft.insertData.plan,period_months:1,invoice_date:new Date().toISOString(),created_at:new Date().toISOString()},...prev]);
       if(action==='download') {
-        if(await downloadHtmlWord(draft.html,'Счёт_'+draft.invoiceNum+'.docx')) toast.success('Счёт сохранён, DOCX подготовлен');
+        if(await downloadHtmlWord(draft.html,'Счёт_'+draft.invoiceNum+'.docx')) {
+          void notifyInvoiceOutput(invoice.id, 'docx_handoff', current);
+          toast.success('Счёт сохранён, DOCX подготовлен');
+        }
         else toast.warning('Счёт сохранён в реестре; повторите выгрузку существующего счёта');
       } else {
         await printHtmlContent(draft.html,'Счёт '+draft.invoiceNum);
+        void notifyInvoiceOutput(invoice.id, 'print_requested', current);
         toast.success('Счёт отправлен на печать и сохранён');
       }
     } catch(error) {

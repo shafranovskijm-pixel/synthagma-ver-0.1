@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Crown, Save} from "lucide-react";
 import { toast } from "sonner";
-import { getPlanInfo, type SubscriptionPlan } from "@/constants/subscriptionPlans";
+import { SUBSCRIPTION_PLANS, formatStorageSize, getPlanInfo, type SubscriptionPlan } from "@/constants/subscriptionPlans";
 import { ORG_FEATURE_CATALOG } from "@/constants/orgFeatureCatalog";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { OrganizationBillingHoldPanel } from './OrganizationBillingHoldPanel';
@@ -15,6 +16,9 @@ import { OrganizationBillingHoldPanel } from './OrganizationBillingHoldPanel';
 interface OrgTariffsPanelProps {
   organizationId: string;
   subscriptionPlan: string;
+  onSubscriptionPlanChanged: (plan: SubscriptionPlan) => void;
+  tariffIsPaid: boolean;
+  setTariffIsPaid: (paid: boolean) => void;
   planInfo: ReturnType<typeof getPlanInfo>;
   tariffCustomLabel: string;
   setTariffCustomLabel: (v: string) => void;
@@ -45,10 +49,18 @@ interface OrgTariffsPanelProps {
 }
 
 export function OrgTariffsPanel({
-  organizationId, subscriptionPlan, planInfo,
+  organizationId, subscriptionPlan, onSubscriptionPlanChanged, tariffIsPaid, setTariffIsPaid, planInfo,
   tariffCustomLabel, setTariffCustomLabel, tariffPaidUntil, setTariffPaidUntil,
   isSavingTariff, saveTariffSettings, customLimits, setCustomLimits,
   customCategories, setCustomCategories, customPrice, setCustomPrice, customDiscount, setCustomDiscount }: OrgTariffsPanelProps) {
+  const [changingPlan, setChangingPlan] = useState(false);
+  const planDefaultLimits = {
+    maxCourses: planInfo.limits.maxCourses,
+    maxStudents: planInfo.limits.maxStudents,
+    maxTrainedPerMonth: planInfo.limits.maxTrainedPerMonth,
+    aiGenerationsLimit: subscriptionPlan === "free" ? 3 : -1,
+  };
+
   return (
     <div className="space-y-4">
       <OrganizationBillingHoldPanel key={organizationId} organizationId={organizationId} />
@@ -60,24 +72,39 @@ export function OrgTariffsPanel({
         <CardContent className="space-y-6">
           <div className="space-y-3">
             <Label>Текущий тариф</Label>
-            <Select value={subscriptionPlan || 'free'} onValueChange={async (val) => {
-              const { error } = await supabase.from("organizations").update({ subscription_plan: val } as any).eq("id", organizationId);
-              if (error) toast.error("Ошибка смены тарифа");
-              else toast.success(`Тариф изменён на "${getPlanInfo(val as SubscriptionPlan).name}"`);
+            <Select value={subscriptionPlan || 'free'} disabled={changingPlan} onValueChange={async (val) => {
+              setChangingPlan(true);
+              try {
+                const { error } = await supabase.from("organizations").update({ subscription_plan: val } as any).eq("id", organizationId);
+                if (error) throw error;
+                onSubscriptionPlanChanged(val as SubscriptionPlan);
+                toast.success(`Тариф изменён на "${getPlanInfo(val as SubscriptionPlan).name}"`);
+              } catch {
+                toast.error("Ошибка смены тарифа");
+              } finally {
+                setChangingPlan(false);
+              }
             }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="free">Бесплатный</SelectItem>
-                <SelectItem value="start">Старт — 3 490 ₽/мес</SelectItem>
-                <SelectItem value="standard">Стандарт — 6 990 ₽/мес</SelectItem>
-                <SelectItem value="professional">Профессиональный — 16 990 ₽/мес</SelectItem>
-                <SelectItem value="maximum">Максимальный — 24 990 ₽/мес</SelectItem>
+                {Object.values(SUBSCRIPTION_PLANS).map(plan => (
+                  <SelectItem key={plan.id} value={plan.id}>
+                    {plan.price === 0 ? plan.name : `${plan.name} — ${plan.price.toLocaleString("ru-RU")} ₽/мес`}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
             <Label>Кастомная метка тарифа</Label>
             <Input value={tariffCustomLabel} onChange={(e) => setTariffCustomLabel(e.target.value)} placeholder="Например: VIP, Партнёр, Тестовый" />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Switch id="tariff-payment-confirmed" checked={tariffIsPaid} onCheckedChange={setTariffIsPaid} />
+              <Label htmlFor="tariff-payment-confirmed">Оплата подтверждена</Label>
+            </div>
+            <p className="text-sm text-muted-foreground">Подтвердите после получения оплаты. Дата сама по себе не подтверждает оплату.</p>
           </div>
           <div className="space-y-2">
             <Label>Оплачен до</Label>
@@ -95,7 +122,7 @@ export function OrgTariffsPanel({
           {([
             { key: 'maxCourses' as const, label: 'Макс. курсов' },
             { key: 'maxStudents' as const, label: 'Учеников в месяц (назначен курс)' },
-            { key: 'maxTrainedPerMonth' as const, label: 'Обученных в месяц' },
+            { key: 'maxTrainedPerMonth' as const, label: 'Завершённых обучений в месяц' },
             { key: 'aiGenerationsLimit' as const, label: 'ИИ-генераций' },
           ] as const).map(({ key, label }) => (
             <div key={key} className="flex items-center gap-4">
@@ -104,7 +131,7 @@ export function OrgTariffsPanel({
                 value={customLimits[key] === -1 ? '' : (customLimits[key] ?? '')}
                 disabled={customLimits[key] === -1}
                 onChange={(e) => setCustomLimits(prev => ({ ...prev, [key]: e.target.value ? Number(e.target.value) : null }))}
-                placeholder="По тарифу" />
+                placeholder={planDefaultLimits[key] === -1 ? "По тарифу: безлимит" : `По тарифу: ${planDefaultLimits[key]}`} />
               <div className="flex items-center gap-2">
                 <Switch checked={customLimits[key] === -1} onCheckedChange={(checked) => setCustomLimits(prev => ({ ...prev, [key]: checked ? -1 : null }))} />
                 <span className="text-sm text-muted-foreground">Безлимит</span>
@@ -117,7 +144,7 @@ export function OrgTariffsPanel({
               value={customLimits.storageLimitBytes === -1 ? '' : (customLimits.storageLimitBytes != null ? Math.round(customLimits.storageLimitBytes / 1073741824) : '')}
               disabled={customLimits.storageLimitBytes === -1}
               onChange={(e) => setCustomLimits(prev => ({ ...prev, storageLimitBytes: e.target.value ? Number(e.target.value) * 1073741824 : null }))}
-              placeholder="По тарифу" />
+              placeholder={`По тарифу: ${formatStorageSize(planInfo.limits.storageBytes)}`} />
             <div className="flex items-center gap-2">
               <Switch checked={customLimits.storageLimitBytes === -1} onCheckedChange={(checked) => setCustomLimits(prev => ({ ...prev, storageLimitBytes: checked ? -1 : null }))} />
               <span className="text-sm text-muted-foreground">Безлимит</span>
