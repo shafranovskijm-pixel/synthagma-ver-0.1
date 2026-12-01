@@ -42,7 +42,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
 
     const ext = file.name.toLowerCase().split('.').pop();
     if (ext !== 'pptx') {
-      setError('Формат .ppt не поддерживается. Откройте файл в PowerPoint и сохраните как .pptx');
+      setError('Поддерживается PPTX (.pptx). PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.');
       input.value = '';
       return;
     }
@@ -214,9 +214,14 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
         <PptxPickerDialog open={showPicker} onClose={() => setShowPicker(false)} onSelect={handleSelectFromStorage} onSelectSliderContent={handleSelectSliderContent} currentLessonId={lesson.id} />
         <div className="border-2 border-dashed border-border rounded-xl p-8 text-center">
           <Presentation className="w-8 h-8 mx-auto mb-2 text-amber-500" />
-          <p className="text-sm text-muted-foreground mb-2">Загрузите презентацию PPTX</p>
-          <p className="text-xs text-muted-foreground/70 mb-4">Слайды с изображениями будут отображаться как интерактивный слайдер</p>
-          {error && <p className="text-sm text-destructive mb-4">{error}</p>}
+          <p className="text-sm text-muted-foreground mb-2">Загрузить презентацию PPTX</p>
+          <ol className="text-xs text-muted-foreground/70 mb-4 space-y-1">
+            <li>1. Выберите файл .pptx или ранее загруженную презентацию.</li>
+            <li>2. Откройте предпросмотр и проверьте слайды.</li>
+            <li>3. Нажмите «Сохранить курс».</li>
+          </ol>
+          <p className="text-xs text-muted-foreground/70 mb-4">PDF, PPT и Word: «Текст» → «Добавить блок» → «Файл». ODP сохраните как PPTX или PDF.</p>
+          {error && <p role="alert" className="text-sm text-destructive mb-4">{error}</p>}
           {isLoading && uploadProgress && <p className="text-xs text-amber-500 mb-4">{uploadProgress}</p>}
           <div className="flex items-center justify-center gap-2">
             <label className="inline-flex items-center gap-2 px-4 py-2 border border-border rounded-lg cursor-pointer hover:border-amber-500 hover:bg-amber-500/5 transition-colors">
@@ -239,18 +244,23 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
   return (
     <div className="space-y-3">
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 overflow-hidden">
-        <div className="flex items-center justify-between p-3 border-b border-amber-500/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-amber-500/20">
           <div className="flex items-center gap-2 text-amber-500">
             <Presentation className="w-5 h-5" />
             <span className="font-medium text-sm">{slides.length} слайдов</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {pptxPreview.sourceUrl && (
               <a href={pptxPreview.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-amber-500 hover:underline">
-                Скачать
+                Скачать PPTX
               </a>
             )}
-            <Button variant="ghost" size="sm" className="h-7 text-destructive hover:text-destructive" onClick={removeSlider}>
+            {pptxPreview.mode === "public_office" && pptxPreview.previewUrl && (
+              <a href={pptxPreview.previewUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label="Открыть презентацию в новой вкладке" className="text-xs text-amber-500 hover:underline">
+                Открыть презентацию
+              </a>
+            )}
+            <Button variant="ghost" size="sm" aria-label="Удалить презентацию из урока" className="h-7 text-destructive hover:text-destructive" onClick={removeSlider}>
               <Trash2 className="w-4 h-4" />
             </Button>
           </div>

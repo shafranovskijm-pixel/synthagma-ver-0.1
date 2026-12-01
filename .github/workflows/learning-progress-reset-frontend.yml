@@ -84,6 +84,11 @@ jobs:
           src/components/organization/student-detail/__tests__/LearningResultsTab.test.tsx
           src/utils/__tests__/loginDestination.test.ts
           src/utils/__tests__/loginDestination.admin.test.ts
+          src/lib/__tests__/courseDocumentPreview.test.ts
+          src/lib/__tests__/courseDocumentPreview.presentations.test.ts
+          src/components/course-builder/__tests__/SliderLessonEditor.presentation.test.tsx
+          src/components/course-builder/block-editor/blocks/media/__tests__/DocumentBlock.presentations.test.tsx
+          src/components/course-learning/__tests__/SliderLessonViewer.memo.test.tsx
           src/pages/__tests__/Login.accessFeedback.test.tsx
           src/components/__tests__/ProtectedRoute.billingHold.test.tsx
           src/hooks/__tests__/useAuth.billingHold.test.tsx
