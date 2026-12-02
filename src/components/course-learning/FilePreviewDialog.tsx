@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Download, ExternalLink, FileText } from "lucide-react";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { courseDocumentPreview } from "@/lib/courseDocumentPreview";
+import { PublicCoursePdfPreview } from "@/components/course-learning/PublicCoursePdfPreview";
 import { useAuth } from "@/hooks/useAuth";
 import { PLATFORM_REVIEW_ORG_ID } from "@/lib/platformCoursePublication";
 import { useCourseExactFileDelivery } from "@/hooks/useCourseExactFileDelivery";
@@ -126,7 +127,7 @@ function LegacyFilePreviewContent({ open, onOpenChange, fileUrl, fileName, fileT
   const canPreview = !downloadOnly && preview.previewUrl !== null && !previewFailed;
 
   useEffect(() => {
-    if (!open || !canPreview || !isLoading) return;
+    if (!open || !canPreview || !isLoading || preview.mode === "native_pdf") return;
     let current = true;
     const timer = setTimeout(() => {
       if (!current) return;
@@ -134,7 +135,7 @@ function LegacyFilePreviewContent({ open, onOpenChange, fileUrl, fileName, fileT
       setPreviewFailed(true);
     }, 15_000);
     return () => { current = false; clearTimeout(timer); };
-  }, [open, canPreview, isLoading]);
+  }, [open, canPreview, isLoading, preview.mode]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -152,7 +153,7 @@ function LegacyFilePreviewContent({ open, onOpenChange, fileUrl, fileName, fileT
         </DialogHeader>
 
         <div className="flex-1 relative overflow-hidden bg-muted/30">
-          {canPreview ? (
+          {canPreview ? preview.mode === "native_pdf" ? <PublicCoursePdfPreview sourceUrl={preview.sourceUrl!} title={fileName} initiallyOpen downloadAvailable={allowDownload} /> : (
             <>
               {isLoading && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 bg-background/80">
@@ -165,7 +166,6 @@ function LegacyFilePreviewContent({ open, onOpenChange, fileUrl, fileName, fileT
               <iframe
                 src={preview.previewUrl ?? undefined}
                 referrerPolicy="no-referrer"
-                sandbox={preview.mode === "native_pdf" ? "" : undefined}
                 className="w-full h-full border-0"
                 onLoad={() => setIsLoading(false)}
                 onErrorCapture={() => { setIsLoading(false); setPreviewFailed(true); }}

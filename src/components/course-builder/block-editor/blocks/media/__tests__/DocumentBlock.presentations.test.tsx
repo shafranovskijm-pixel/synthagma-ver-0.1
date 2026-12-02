@@ -8,6 +8,7 @@ import type {ContentBlock} from '../../../types';
 const mocks=vi.hoisted(()=>({from:vi.fn(),upload:vi.fn(),error:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{storage:{from:mocks.from}}}));
 vi.mock('sonner',()=>({toast:{error:mocks.error}}));
+vi.mock('@/components/course-learning/PublicCoursePdfPreview',()=>({PublicCoursePdfPreview:({sourceUrl,title}:{sourceUrl:string;title:string})=><div data-testid="public-pdf-port" data-source={sourceUrl} aria-label={title}/> }));
 const api='https://storage.example.test';
 const course='11111111-1111-4111-8111-111111111111';
 const empty={id:'synthetic-file',type:'document',content:'',documentUrl:'',documentName:''} as ContentBlock;
@@ -43,12 +44,12 @@ describe('existing File block accepts original PowerPoint files',()=>{
   expect(update.documentUrl).toBe(api+'/storage/v1/object/public/course-files/'+upload[0]);
   expect(screen.getByRole('link',{name:'Скачать'})).toHaveAttribute('href',update.documentUrl);
   expect(document.querySelector('iframe')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Открыть документ'}));
-  const frame=screen.getByTitle(name);
   if(mode==='native_pdf'){
-   expect(frame).toHaveAttribute('src',update.documentUrl);
-   expect(frame).toHaveAttribute('sandbox','allow-downloads');
+   expect(screen.getByTestId('public-pdf-port')).toHaveAttribute('data-source',update.documentUrl);
+   expect(document.querySelector('iframe')).toBeNull();
   }else{
+   fireEvent.click(screen.getByRole('button',{name:'Открыть документ'}));
+   const frame=screen.getByTitle(name);
    const viewer=new URL(frame.getAttribute('src')!);
    expect(viewer.origin).toBe('https://view.officeapps.live.com');
    expect(viewer.searchParams.get('src')).toBe(update.documentUrl);

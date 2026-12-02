@@ -17,6 +17,7 @@ import { getEmbedSrc } from "./embedSrc";
 import { FormulaRender } from "./FormulaRender";
 import { proxiedAssetUrl } from "@/utils/proxyFetch";
 import { courseDocumentPreview } from "@/lib/courseDocumentPreview";
+import { PublicCoursePdfPreview } from "@/components/course-learning/PublicCoursePdfPreview";
 
 // ── Callout config: maps callout type → icon + colour scheme. Kills 6 duplicate cases.
 type CalloutKind = Extract<BlockType, "callout-info" | "callout-warning" | "callout-tip" | "callout-success" | "callout-danger">;
@@ -149,7 +150,7 @@ function RenderBlock({ block, quizAnswer, quizSubmitted, onQuizAnswer, onQuizSub
             {documentUrl && <a href={documentUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-xs text-indigo-500 hover:underline">Скачать</a>}
           </div>
           <div className="aspect-[4/3]">
-            {preview.previewUrl ? <iframe src={preview.previewUrl} referrerPolicy="no-referrer" sandbox={preview.mode === "native_pdf" ? "allow-downloads" : undefined} title={block.documentName || "Документ"} className="w-full h-full border-0" />
+            {preview.mode === "native_pdf" && preview.sourceUrl ? <PublicCoursePdfPreview sourceUrl={preview.sourceUrl} title={block.documentName || "Документ"} /> : preview.previewUrl ? <iframe src={preview.previewUrl} referrerPolicy="no-referrer" sandbox={preview.mode === "native_pdf" ? "allow-downloads" : undefined} title={block.documentName || "Документ"} className="w-full h-full border-0" />
               : <div className="flex items-center justify-center h-full p-6 text-sm text-muted-foreground">{documentUrl ? "Откройте документ по ссылке «Скачать»." : "Ссылка на файл недоступна"}</div>}
           </div>
         </div>
