@@ -1,6 +1,7 @@
 import { deleteUnusedCourses } from "@/api/courseDeletion";
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
+import { useAuth } from "@/hooks/useAuth";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,6 +32,9 @@ import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RostechnadzorWorkspace } from "../rtn/RostechnadzorWorkspace";
 import { parseRtnWorkspaceNavigation, withRtnWorkspaceNavigation } from "@/lib/rtnWorkspaceNavigation";
+import { rtnCoursePresentation } from "@/lib/managedRtnVisibility";
+
+const ManagedRtnReadOnlyPanel = React.lazy(() => import("../rtn/ManagedRtnReadOnlyPanel").then(module => ({ default: module.ManagedRtnReadOnlyPanel })));
 
 const FIRST_COURSE_SKIP_KEY_PREFIX = "org-first-course-choice-skipped-";
 
@@ -43,9 +47,15 @@ interface CoursesTabProps {
 
 export const CoursesTab = React.memo(function CoursesTab({ organizationId, onCourseClick, onOpenCourseDetails, onCoursesDeleted }: CoursesTabProps) {
   const navigate = useNavigate();
+  const { user: actor, userRole, loading: authLoading } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rtnNavigation = parseRtnWorkspaceNavigation(searchParams);
-  const courseWorkspace = rtnNavigation.workspace;
+  // Menu visibility never grants authority: all reads and admin mutations retain server checks.
+  const rtnPresentation = rtnCoursePresentation({ organizationId, actorId: actor?.id, actorRole: userRole, authLoading });
+  const showRtnWorkspace = rtnPresentation === "admin" || rtnPresentation === "legacy";
+  const courseWorkspace = showRtnWorkspace && !rtnNavigation.invalidTarget ? rtnNavigation.workspace : "mine";
+  const managedHistoryOpen = rtnPresentation === "managed" && !!actor?.id
+    && rtnNavigation.workspace === "rtn" && !rtnNavigation.invalidTarget;
   const setCourseWorkspace = (workspace: string) => {
     if (workspace !== "mine" && workspace !== "rtn") return;
     setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace }));
@@ -452,11 +462,14 @@ export const CoursesTab = React.memo(function CoursesTab({ organizationId, onCou
     <CourseCountsStateContext.Provider value={countsState}>
     <Tabs value={courseWorkspace} onValueChange={setCourseWorkspace} className="min-w-0 space-y-4 lg:space-y-6">
       <TabsList className="h-auto max-w-full justify-start rounded-none border-b border-border bg-transparent p-0" aria-label="Раздел курсов">
-        <TabsTrigger value="mine" className="rounded-none border-b-2 border-transparent px-3 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:px-5">Мои курсы</TabsTrigger>
-        <TabsTrigger value="rtn" className="rounded-none border-b-2 border-transparent px-3 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:px-5">Ростехнадзор</TabsTrigger>
+        <TabsTrigger value="mine" onClick={() => { if (managedHistoryOpen) setCourseWorkspace("mine"); }} className="rounded-none border-b-2 border-transparent px-3 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:px-5">Мои курсы</TabsTrigger>
+        {showRtnWorkspace && <TabsTrigger value="rtn" className="rounded-none border-b-2 border-transparent px-3 py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:px-5">Ростехнадзор</TabsTrigger>}
       </TabsList>
       {rtnNavigation.invalidTarget && courseWorkspace === "mine" && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Ссылка на раздел курсов некорректна. Открыт обычный список курсов; выберите нужный раздел заново.</p>}
       <TabsContent value="mine" forceMount hidden={courseWorkspace !== "mine"} className="space-y-4 lg:space-y-6">
+      {managedHistoryOpen && <React.Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Загружаем историю подготовки…</p>}><ManagedRtnReadOnlyPanel key={`${actor.id}:${organizationId}`} organizationId={organizationId} actorId={actor.id} navigation={rtnNavigation} onNavigate={target => setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace: "rtn", ...target }))} onBack={() => setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace: "mine" }))} /></React.Suspense>}
+      <div hidden={managedHistoryOpen} className="space-y-4 lg:space-y-6">
+      {rtnPresentation === "managed" && <Button variant="outline" className="min-h-10 h-auto max-w-full whitespace-normal" onClick={() => setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace: "rtn", view: "training" }))}>История подготовки</Button>}
       <input ref={coverInputRef} type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
 
       {overviewErrorBanner && (
@@ -652,10 +665,11 @@ export const CoursesTab = React.memo(function CoursesTab({ organizationId, onCou
       </>
       )}
 
+      </div>
       </TabsContent>
-      <TabsContent value="rtn" className="min-w-0">
-        <RostechnadzorWorkspace organizationId={organizationId} actorId={dashboard.user?.id ?? null} isAdminView={isAdminView} onUsageChanged={() => void refetchLimits()} navigation={rtnNavigation} onNavigate={target => setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace: "rtn", ...target }))} />
-      </TabsContent>
+      {showRtnWorkspace && !rtnNavigation.invalidTarget && <TabsContent value="rtn" className="min-w-0">
+        <RostechnadzorWorkspace organizationId={organizationId} actorId={actor?.id ?? null} isAdminView={rtnPresentation === "admin"} onUsageChanged={() => void refetchLimits()} navigation={rtnNavigation} onNavigate={target => setSearchParams(current => withRtnWorkspaceNavigation(current, { workspace: "rtn", ...target }))} />
+      </TabsContent>}
       <CategoryDialog open={showCategoryDialog} onOpenChange={setShowCategoryDialog} editingCategory={editingCategory} name={newCategoryName} setName={setNewCategoryName} color={newCategoryColor} setColor={setNewCategoryColor} isCreating={isCreatingCategory} onSubmit={handleCreateCategory} />
       <CreateCourseDialog open={showCreateCourseDialog} onOpenChange={setShowCreateCourseDialog} title={newCourseTitle} setTitle={setNewCourseTitle} description={newCourseDescription} setDescription={setNewCourseDescription} categoryId={newCourseCategoryId} setCategoryId={setNewCourseCategoryId} categories={categories} showInlineNewCategory={showInlineNewCategory} setShowInlineNewCategory={setShowInlineNewCategory} inlineNewCategoryName={inlineNewCategoryName} setInlineNewCategoryName={setInlineNewCategoryName} inlineNewCategoryColor={inlineNewCategoryColor} setInlineNewCategoryColor={setInlineNewCategoryColor} isCreating={isCreatingCourse} onSubmit={handleCreateCourse} />
       <MoveCourseDialog open={showMoveCourseDialog} onOpenChange={setShowMoveCourseDialog} movingCourse={movingCourse} targetCategoryId={targetCategoryId} setTargetCategoryId={setTargetCategoryId} categories={categories} isMoving={isMovingCourse} onSubmit={handleMoveCourse} />
