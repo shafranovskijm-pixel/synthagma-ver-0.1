@@ -1,0 +1,1 @@
+SET TimeZone='UTC';SELECT fixture.assert_true('28 authenticated learner cannot erase completed fact via epoch0 lifecycle rollback',(SELECT to_jsonb(e)=(SELECT payload FROM fixture.completed_before_rollback)FROM public.enrollments e));

@@ -96,6 +96,14 @@ jobs:
           --maxWorkers=1 --reporter=json
           --outputFile=outputs/learning-progress-reset-frontend/test-results.json
           2>&1 | tee outputs/learning-progress-reset-frontend/tests.stdout.txt
+      - name: PB4 practice review validation and existing review confirmation
+        run: >-
+          node node_modules/vitest/vitest.mjs run
+          src/components/organization/__tests__/HomeworkReviewDialog.test.tsx
+          src/components/organization/__tests__/HomeworkReviewDialog.pb4Practice.test.tsx
+          --maxWorkers=1 --reporter=json
+          --outputFile=outputs/learning-progress-reset-frontend/pb4-practice-review-tests.json
+          2>&1 | tee outputs/learning-progress-reset-frontend/pb4-practice-review-tests.txt
       - name: Group loading, caller RLS and persistent payment reminder regressions
         run: >-
           node node_modules/vitest/vitest.mjs run

@@ -14,6 +14,8 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 
 interface Submission {
   id: string;
+  course_id?: string;
+  lesson_id?: string;
   content: string | null;
   attachments: any[];
   status: string;
@@ -39,13 +41,36 @@ const statusConfig: Record<string, { label: string; color: string }> = {
   approved: { label: "Выполнено", color: "bg-green-500/10 text-green-600 border-green-500/20" },
   rejected: { label: "Незачёт", color: "bg-destructive/10 text-destructive border-destructive/20" } };
 
+const PB4_COURSE_ID = "2c333f8c-4eb5-4a24-8e49-67b5ffd35072";
+const PB4_PRACTICE_LESSON_IDS = new Set([
+  "b70cf0b1-c6c3-40e9-a68f-e9ffea19c7b3",
+  "fdf016ab-9286-4d58-94ec-989dd4e68e82",
+  "6f1ac542-8b8c-42bc-9852-a5502104f1a3",
+  "dff409ed-5e47-40c3-bef3-c76850edfafe",
+]);
+
 export function HomeworkReviewDialog({ submission, open, onOpenChange, onUpdated }: Props) {
   const [comment, setComment] = useState(submission.reviewer_comment || "");
   const [score, setScore] = useState<string>(submission.score?.toString() || "");
   const [newStatus, setNewStatus] = useState(submission.status === "pending" ? "approved" : submission.status);
   const [saving, setSaving] = useState(false);
 
+  const requiresPracticeEvidence = submission.course_id === PB4_COURSE_ID
+    && PB4_PRACTICE_LESSON_IDS.has(submission.lesson_id || "")
+    && newStatus === "approved";
+
   const handleSubmit = async () => {
+    if (requiresPracticeEvidence) {
+      const numericScore = Number(score);
+      if (!score.trim() || !Number.isInteger(numericScore) || numericScore < 0 || numericScore > 100) {
+        toast.error("Укажите целый балл от 0 до 100 для зачёта практики.");
+        return;
+      }
+      if (!comment.trim()) {
+        toast.error("Добавьте комментарий о фактически проверенной практике.");
+        return;
+      }
+    }
     setSaving(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -60,7 +85,7 @@ export function HomeworkReviewDialog({ submission, open, onOpenChange, onUpdated
         .update({
           status: newStatus,
           reviewer_comment: comment.trim() || null,
-          score: score ? parseInt(score) : null,
+          score: requiresPracticeEvidence ? Number(score) : score ? parseInt(score) : null,
           reviewer_id: reviewerId,
           reviewed_at: new Date().toISOString() })
         .eq("id", submission.id)
@@ -134,14 +159,21 @@ export function HomeworkReviewDialog({ submission, open, onOpenChange, onUpdated
           {/* Review form */}
           <div className="space-y-4 border-t border-border pt-4">
             <div className="space-y-2">
-              <Label>Комментарий преподавателя</Label>
+              <Label>{requiresPracticeEvidence ? "Комментарий преподавателя (обязательно для зачёта практики)" : "Комментарий преподавателя"}</Label>
               <Textarea
+                required={requiresPracticeEvidence}
                 value={comment}
                 onChange={e => setComment(e.target.value)}
                 placeholder="Напишите комментарий к работе ученика..."
                 className="rounded-xl min-h-[100px]"
               />
             </div>
+
+            {requiresPracticeEvidence && (
+              <p className="text-xs text-muted-foreground">
+                Преподаватель подтверждает фактическое выполнение практики и описывает проверенный результат в комментарии.
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -156,9 +188,10 @@ export function HomeworkReviewDialog({ submission, open, onOpenChange, onUpdated
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Балл (необязательно)</Label>
+                <Label>{requiresPracticeEvidence ? "Балл (обязательно, 0–100)" : "Балл (необязательно)"}</Label>
                 <Input
                   type="number"
+                  required={requiresPracticeEvidence}
                   min={0}
                   max={100}
                   value={score}
