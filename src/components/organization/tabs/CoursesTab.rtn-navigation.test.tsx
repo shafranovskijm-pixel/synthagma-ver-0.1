@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoursesTab } from "./CoursesTab";
 
 const courseApi = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), remove: vi.fn(), refetch: vi.fn() }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "actor-a" }, userRole: "admin", loading: false }) }));
 vi.mock("@/api/courseDeletion", () => ({ deleteUnusedCourses: courseApi.remove }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), functions: { invoke: vi.fn() } } }));
 vi.mock("@/contexts/OrgDashboardContext", () => ({ useOrgDashboard: () => ({
@@ -85,7 +86,9 @@ describe("CoursesTab RTN URL integration", () => {
 
   it("does not reuse an invalid target and leaves ordinary course handlers untouched", () => {
     mount("/organization?tab=courses&courseWorkspace=rtn&rtnView=changes&rtnEventId=not-a-uuid");
-    expect(JSON.parse(screen.getByTestId("rtn-state").textContent!)).toMatchObject({ view: "training", bankId: null, eventId: null, invalidTarget: true });
+    expect(screen.queryByTestId("rtn-state")).not.toBeInTheDocument();
+    expect(screen.getByText(/Ссылка на раздел курсов некорректна/)).toHaveAttribute("role", "status");
+    expect(screen.getByText("Обычный список курсов")).toBeVisible();
     expect(courseApi.create).not.toHaveBeenCalled();
     expect(courseApi.update).not.toHaveBeenCalled();
     expect(courseApi.remove).not.toHaveBeenCalled();

@@ -136,6 +136,16 @@ jobs:
           --maxWorkers=1 --reporter=json
           --outputFile=outputs/learning-progress-reset-frontend/driving-opt-in-tests.json
           2>&1 | tee outputs/learning-progress-reset-frontend/driving-opt-in-tests.txt
+      - name: Managed Technoservice courses and preserved RTN history
+        run: >-
+          node node_modules/vitest/vitest.mjs run
+          src/components/organization/tabs/CoursesTab.rtn-navigation.test.tsx
+          src/components/organization/tabs/CoursesTab.managed-rtn.test.tsx
+          src/components/organization/rtn/ManagedRtnReadOnlyPanel.test.tsx
+          src/components/organization/rtn/ManagedRtnReadOnlyPanel.sources.peer.test.tsx
+          --maxWorkers=1 --reporter=json
+          --outputFile=outputs/learning-progress-reset-frontend/managed-rtn-courses-tests.json
+          2>&1 | tee outputs/learning-progress-reset-frontend/managed-rtn-courses-tests.txt
       - name: Build production application
         run: npm run build 2>&1 | tee outputs/learning-progress-reset-frontend/build.stdout.txt
       - name: Private homework file SQL boundary checks with synthetic authority adapters
