@@ -154,6 +154,16 @@ jobs:
           --maxWorkers=1 --reporter=json
           --outputFile=outputs/learning-progress-reset-frontend/managed-rtn-courses-tests.json
           2>&1 | tee outputs/learning-progress-reset-frontend/managed-rtn-courses-tests.txt
+      - name: PDF original upload and in-app preview regressions
+        run: >-
+          node node_modules/vitest/vitest.mjs run
+          src/lib/__tests__/publicCoursePdfPreview.test.ts
+          src/components/course-learning/__tests__/PublicCoursePdfPreview.test.tsx
+          src/components/course-builder/block-editor/blocks/media/__tests__/DocumentBlock.pdf-memory.test.tsx
+          src/components/course-learning/__tests__/FilePreviewDialog.file-delivery.test.tsx
+          --maxWorkers=1 --reporter=json
+          --outputFile=outputs/learning-progress-reset-frontend/pdf-memory-preview-tests.json
+          2>&1 | tee outputs/learning-progress-reset-frontend/pdf-memory-preview-tests.txt
       - name: Build production application
         run: npm run build 2>&1 | tee outputs/learning-progress-reset-frontend/build.stdout.txt
       - name: Private homework file SQL boundary checks with synthetic authority adapters

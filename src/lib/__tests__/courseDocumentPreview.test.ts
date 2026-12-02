@@ -46,16 +46,27 @@ describe('UC027 real course component binds classified preview rather than raw e
   expect(fixture.read.mock.calls.some(call=>call[0].purpose==='download')).toBe(true);
   expect((click.mock.contexts[0] as HTMLAnchorElement).href).toBe(signed);
  });
- it('student dialog uses the original PDF URL and provides fresh-authority fallback after frame failure, resetting for a new source',async()=>{
-  const view=render(createElement(FilePreviewDialog,boundProps));const frame=await screen.findByTitle('Synthetic.pdf');
-  expect(frame.getAttribute('src')).toBe(signed);expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');expect(frame.getAttribute('sandbox')).toBe('');
-  fireEvent.error(frame);expect(document.querySelector('iframe')).toBeNull();expect(screen.getByRole('button',{name:'Открыть файл'}).getAttribute('href')).toBeNull();
+ it('student dialog holds signed PDF outside the memory viewer and reauthorizes each original fallback after source change',async()=>{
+  const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('PRIVATE_PDF_MUST_NOT_BE_FETCHED'));
+  const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+  const view=render(createElement(FilePreviewDialog,boundProps));
+  await waitFor(()=>expect(screen.getByRole('status')).toHaveTextContent('Предпросмотр доступен для PDF из хранилища курсов'));
+  expect(view.container.querySelector('iframe,object,embed')).toBeNull();expect(view.container.innerHTML).not.toMatch(/officeapps|docs.google/);expect(fetch).not.toHaveBeenCalled();
+  const download=screen.getByRole('button',{name:'Скачать'});expect(download.getAttribute('href')).toBeNull();fireEvent.click(download);
+  await waitFor(()=>expect(click).toHaveBeenCalledTimes(1));expect((click.mock.contexts[0] as HTMLAnchorElement).href).toBe(signed);
+  expect(fixture.read.mock.calls.some(call=>call[0].purpose==='download')).toBe(true);expect(fixture.refresh).toHaveBeenCalledTimes(1);
   view.rerender(createElement(FilePreviewDialog,{...boundProps,reference:{...selected,legacyUrl:signed+'&v=2'}}));
-  await waitFor(()=>expect(screen.getByTitle('Synthetic.pdf').getAttribute('src')).toBe(signed+'&v=2'));
+  await waitFor(()=>expect(screen.getByRole('status')).toHaveTextContent('Предпросмотр доступен для PDF из хранилища курсов'));
+  expect(view.container.querySelector('iframe,object,embed')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Скачать'}));
+  await waitFor(()=>expect(click).toHaveBeenCalledTimes(2));expect((click.mock.contexts[1] as HTMLAnchorElement).href).toBe(signed+'&v=2');
+  expect(fixture.refresh).toHaveBeenCalledTimes(2);expect(fetch).not.toHaveBeenCalled();
  });
- it('builder also leaves a private Word locator as a direct file link and renders no external viewer',()=>{
+ it('builder keeps original private Word and PDF actions without native or external preview, fetch or content rewrite',()=>{
+  const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('PRIVATE_PDF_MUST_NOT_BE_FETCHED'));const onUpdate=vi.fn();
   const block={id:'synthetic-doc',type:'document',documentUrl:signed,documentName:'Synthetic.docx'}as Parameters<typeof DocumentBlock>[0]['block'];
-  const view=render(createElement(DocumentBlock,{block,onUpdate:vi.fn()}));expect(document.querySelector('iframe')).toBeNull();expect(screen.getByRole('link',{name:'Скачать'}).getAttribute('href')).toBe(signed);
-  view.rerender(createElement(DocumentBlock,{block:{...block,documentName:'Synthetic.pdf'},onUpdate:vi.fn()}));expect(screen.getByTitle('Synthetic.pdf').getAttribute('sandbox')).toBe('allow-downloads');expect(screen.getByRole('link',{name:'Скачать'}).getAttribute('href')).toBe(signed);
+  const view=render(createElement(DocumentBlock,{block,onUpdate}));expect(document.querySelector('iframe')).toBeNull();expect(screen.getByRole('link',{name:'Скачать'}).getAttribute('href')).toBe(signed);
+  view.rerender(createElement(DocumentBlock,{block:{...block,documentName:'Synthetic.pdf'},onUpdate}));
+  expect(screen.getByRole('status')).toHaveTextContent('Предпросмотр доступен для PDF из хранилища курсов');expect(screen.getByRole('link',{name:'Скачать'}).getAttribute('href')).toBe(signed);
+  expect(view.container.querySelector('iframe,object,embed')).toBeNull();expect(view.container.innerHTML).not.toMatch(/officeapps|docs.google/);expect(fetch).not.toHaveBeenCalled();expect(onUpdate).not.toHaveBeenCalled();
  });
 });

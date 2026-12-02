@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PublicCoursePdfPreview } from "@/components/course-learning/PublicCoursePdfPreview";
 import { LazyMediaPreview } from "@/components/course-builder/LazyMediaPreview";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -49,11 +50,11 @@ export function DocumentBlock({ block, onUpdate, courseId }: { block: ContentBlo
               <Button variant="ghost" size="sm" className="h-7 text-destructive" onClick={() => onUpdate({ documentUrl: "", documentName: "" })}><Trash2 className="w-4 h-4" /></Button>
             </div>
           </div>
-          <LazyMediaPreview type="document" className="aspect-[4/3]">
+          {preview.mode === "native_pdf" && preview.sourceUrl ? <div className="aspect-[4/3]"><PublicCoursePdfPreview sourceUrl={preview.sourceUrl} title={documentName || "Документ"} /></div> : <LazyMediaPreview type="document" className="aspect-[4/3]">
             <div className="aspect-[4/3]">
               {preview.previewUrl ? <iframe src={preview.previewUrl} referrerPolicy="no-referrer" sandbox={preview.mode === "native_pdf" ? "allow-downloads" : undefined} className="w-full h-full border-0" title={documentName || "Документ"} /> : <div className="h-full flex items-center justify-center p-6 text-sm text-muted-foreground">Откройте документ в новой вкладке или скачайте его.</div>}
             </div>
-          </LazyMediaPreview>
+          </LazyMediaPreview>}
         </div>
       ) : (
         <div className="bg-muted rounded-xl p-6 space-y-4">
