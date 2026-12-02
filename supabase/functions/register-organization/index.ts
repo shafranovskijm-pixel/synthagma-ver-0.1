@@ -21,6 +21,7 @@ const RegisterOrganizationSchema = z.object({
   subscription_plan: z.enum(['free', 'start', 'standard', 'professional', 'maximum']).optional().nullable(),
   promo_code: z.string().optional().nullable(),
   ref_code: z.string().optional().nullable(),
+  is_driving_school: z.boolean().optional().default(false),
 });
 
 Deno.serve(async (req) => {
@@ -36,7 +37,7 @@ Deno.serve(async (req) => {
     const {
       email, password, full_name,
       org_name, phone, inn, kpp, ogrn, legal_address, director_name,
-      subscription_plan, promo_code, ref_code,
+      subscription_plan, promo_code, ref_code, is_driving_school,
     } = parsed.data;
     const userAgent = req.headers.get('user-agent') || null;
 
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
             tariff_type: 'free',
             is_paid: false,
             ai_enabled: false,
+            is_driving_school,
             promo_code: promo_code || null,
           } as any)
           .select('id')

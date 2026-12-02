@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { OrganizationDrivingSchoolPreference } from '@/components/organization/OrganizationDrivingSchoolPreference';
 import { useUrlQueryState } from "@/hooks/useUrlNavigation";
 import { supabase } from "@/integrations/supabase/client";
 import { proxiedAssetUrl } from "@/utils/proxyFetch";
@@ -524,6 +525,7 @@ export function OrgProfileTab({ organizationId, initialSubTab }: ProfileTabProps
               </CardContent>
             </Card>
 
+            <OrganizationDrivingSchoolPreference organizationId={organizationId} canEdit={canWriteTheme} />
             <Card className="rounded-2xl">
               <CardHeader><CardTitle className="text-base">Личный пароль</CardTitle></CardHeader>
               <CardContent className="space-y-3">

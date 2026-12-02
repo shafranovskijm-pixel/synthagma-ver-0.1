@@ -1,0 +1,45 @@
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+const h=vi.hoisted(()=>({read:vi.fn(),save:vi.fn(),success:vi.fn()}));
+vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'same-owner'}})}));
+// Organization context changes while the authenticated actor stays the same.
+vi.mock('@/lib/documents/outputFence',()=>({captureDocumentOutputFence:()=>()=>{}}));
+vi.mock('@/lib/driving-school/module-preference',()=>({DRIVING_PREFERENCE_EVENT:'driving-school-preference-updated',readDrivingModulePreference:h.read,saveDrivingModulePreference:h.save}));
+vi.mock('sonner',()=>({toast:{success:h.success}}));
+import {OrganizationDrivingSchoolPreference} from '@/components/organization/OrganizationDrivingSchoolPreference';
+beforeEach(()=>{h.read.mockReset();h.save.mockReset();h.success.mockReset();});
+afterEach(cleanup);
+it('does not accept an old save after organization A → B → A context cycle',async()=>{
+ const base=(org:string,enabled=false)=>({installed:true,organization_id:org,connected:true,can_manage:true,enabled,preference_explicit:true,can_configure:true});
+ h.read.mockImplementation(async(org:string)=>base(org));
+ let oldSave!:(value:unknown)=>void;
+ h.save.mockImplementation(()=>new Promise(resolve=>oldSave=resolve));
+ const page=render(<OrganizationDrivingSchoolPreference organizationId="org-a" canEdit/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox')).not.toBeDisabled());
+ fireEvent.click(screen.getByRole('checkbox'));
+ fireEvent.click(screen.getByRole('button',{name:'Сохранить тип организации'}));
+ await waitFor(()=>expect(h.save).toHaveBeenCalledExactlyOnceWith('org-a',true));
+ page.rerender(<OrganizationDrivingSchoolPreference organizationId="org-b" canEdit/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox')).not.toBeDisabled());
+ page.rerender(<OrganizationDrivingSchoolPreference organizationId="org-a" canEdit/>);
+ await waitFor(()=>expect(h.read).toHaveBeenCalledTimes(3));
+ await waitFor(()=>expect(screen.getByRole('checkbox')).not.toBeDisabled());
+ expect(screen.getByRole('checkbox')).not.toBeChecked();
+ await act(async()=>oldSave(base('org-a',true)));
+ expect(h.success).not.toHaveBeenCalled();
+ expect(screen.getByRole('checkbox')).not.toBeChecked();
+});
+it('suppresses a pending save success after canEdit is revoked for the same actor and organization',async()=>{
+ const status={installed:true,organization_id:'org-a',connected:true,can_manage:true,enabled:false,preference_explicit:true,can_configure:true};
+ h.read.mockResolvedValue(status);
+ let oldSave!:(value:unknown)=>void;
+ h.save.mockImplementation(()=>new Promise(resolve=>oldSave=resolve));
+ const page=render(<OrganizationDrivingSchoolPreference organizationId="org-a" canEdit/>);
+ await waitFor(()=>expect(screen.getByRole('checkbox')).not.toBeDisabled());
+ fireEvent.click(screen.getByRole('checkbox'));
+ fireEvent.click(screen.getByRole('button',{name:'Сохранить тип организации'}));
+ page.rerender(<OrganizationDrivingSchoolPreference organizationId="org-a" canEdit={false}/>);
+ expect(screen.getByRole('checkbox')).toBeDisabled();
+ await act(async()=>oldSave({...status,enabled:true}));
+ expect(h.success).not.toHaveBeenCalled();
+});

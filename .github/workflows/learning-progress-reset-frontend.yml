@@ -124,6 +124,18 @@ jobs:
           --maxWorkers=1 --testTimeout=30000 --reporter=json
           --outputFile=outputs/learning-progress-reset-frontend/admin-counts-invoice-tariffs-tests.json
           2>&1 | tee outputs/learning-progress-reset-frontend/admin-counts-invoice-tariffs-tests.txt
+      - name: Explicit driving-school choice and registration regressions
+        run: >-
+          node node_modules/vitest/vitest.mjs run
+          src/lib/driving-school/__tests__/module-preference.test.ts
+          src/hooks/__tests__/useDrivingSchoolEntry.optIn.test.tsx
+          src/components/organization/__tests__/OrganizationDrivingSchoolPreference.test.tsx
+          src/pages/__tests__/DrivingSchoolPage.optIn.test.tsx
+          src/hooks/__tests__/useRegisterOrganization.drivingOptIn.test.tsx
+          src/components/organization/__tests__/OrganizationDrivingSchoolPreference.contextCycle.test.tsx
+          --maxWorkers=1 --reporter=json
+          --outputFile=outputs/learning-progress-reset-frontend/driving-opt-in-tests.json
+          2>&1 | tee outputs/learning-progress-reset-frontend/driving-opt-in-tests.txt
       - name: Build production application
         run: npm run build 2>&1 | tee outputs/learning-progress-reset-frontend/build.stdout.txt
       - name: Private homework file SQL boundary checks with synthetic authority adapters
