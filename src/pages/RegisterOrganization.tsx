@@ -103,6 +103,10 @@ const RegisterOrganization = () => {
               <Label htmlFor="contactName">Контактное лицо *</Label>
               <div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" /><Input id="contactName" type="text" placeholder="Иван Иванов" className="pl-10 h-12 rounded-xl" value={h.contactName} onChange={(e) => h.setContactName(e.target.value)} disabled={h.isLoading} /></div>
             </div>
+            <label htmlFor="register-driving-school" className="flex items-start gap-3 rounded-xl border p-3">
+              <input id="register-driving-school" type="checkbox" className="mt-1 h-4 w-4" checked={h.isDrivingSchool} onChange={event => h.setIsDrivingSchool(event.target.checked)} disabled={h.isLoading} />
+              <span><span className="font-medium">Моя организация — автошкола</span><span className="block text-sm text-muted-foreground mt-1">Добавить контур автошколы: расписание, практика и учёт. Выбор можно изменить в профиле организации.</span></span>
+            </label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2"><Label htmlFor="kpp">КПП</Label><Input id="kpp" type="text" placeholder="123456789" className="h-12 rounded-xl" value={h.kpp} onChange={(e) => h.setKpp(e.target.value.replace(/\D/g, '').slice(0, 9))} disabled={h.isLoading} /></div>
               <div className="space-y-2"><Label htmlFor="ogrn">ОГРН</Label><Input id="ogrn" type="text" placeholder="1234567890123" className="h-12 rounded-xl" value={h.ogrn} onChange={(e) => h.setOgrn(e.target.value.replace(/\D/g, '').slice(0, 15))} disabled={h.isLoading} /></div>

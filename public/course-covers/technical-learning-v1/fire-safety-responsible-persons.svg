@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="fire-safety-responsible-persons-title fire-safety-responsible-persons-desc">
+<title id="fire-safety-responsible-persons-title">Пожарная безопасность для ответственных на объектах с массовым пребыванием людей и установленных категорий опасности</title>
+<desc id="fire-safety-responsible-persons-desc">Векторная тематическая обложка: FireExtinguisher. Без официальной символики и заявлений об аттестации.</desc>
+<metadata>ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+</metadata>
+<defs>
+ <linearGradient id="fire-safety-responsible-persons-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#172527"/><stop offset="1" stop-color="#101e21"/></linearGradient>
+ <radialGradient id="fire-safety-responsible-persons-light"><stop stop-color="#e8b25e" stop-opacity=".18"/><stop offset="1" stop-color="#e8b25e" stop-opacity="0"/></radialGradient>
+ <linearGradient id="fire-safety-responsible-persons-line"><stop stop-color="#e8b25e" stop-opacity="0"/><stop offset=".3" stop-color="#e8b25e" stop-opacity=".6"/><stop offset=".7" stop-color="#e8b25e" stop-opacity=".6"/><stop offset="1" stop-color="#e8b25e" stop-opacity="0"/></linearGradient>
+ <pattern id="fire-safety-responsible-persons-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" fill="none" stroke="#e6ede7" stroke-opacity=".035" stroke-width="1"/></pattern>
+</defs>
+<rect width="1200" height="600" fill="url(#fire-safety-responsible-persons-bg)"/>
+<rect width="1200" height="600" fill="url(#fire-safety-responsible-persons-grid)"/>
+<ellipse cx="600" cy="300" rx="460" ry="340" fill="url(#fire-safety-responsible-persons-light)"/>
+<g fill="none" stroke="#e8b25e">
+ <path d="M-100 155H260L330 85H550M650 515H880L950 445H1300" stroke-opacity=".13" stroke-width="2"/>
+ <path d="M-80 185H275L345 115H500M700 485H865L935 415H1280" stroke-opacity=".06" stroke-width="2"/>
+ <circle cx="600" cy="300" r="232" stroke-opacity=".05"/>
+ <circle cx="600" cy="300" r="181" stroke-opacity=".1"/>
+ <path d="M150 300H1050" stroke="url(#fire-safety-responsible-persons-line)" stroke-width="2"/>
+ <path d="M385 300H420M780 300H815" stroke-width="3" stroke-opacity=".6"/>
+</g>
+<g fill="#15282b" stroke="#e8b25e">
+ <rect x="238" y="238" width="124" height="124" rx="30" stroke-opacity=".25"/>
+ <rect x="838" y="238" width="124" height="124" rx="30" stroke-opacity=".25"/>
+ <circle cx="600" cy="300" r="127" fill="#3a3327" stroke-opacity=".25"/>
+ <circle cx="600" cy="300" r="117" fill="none" stroke-opacity=".10"/>
+</g>
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="#f3d6a1" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield" x="267" y="267"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="#f3d6a1" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flame" x="867" y="267"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 24 24" fill="none" stroke="#e8b25e" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-fire-extinguisher" x="520" y="220"><path d="M15 6.5V3a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.5"></path><path d="M9 18h8"></path><path d="M18 3h-3"></path><path d="M11 3a6 6 0 0 0-6 6v11"></path><path d="M5 13h4"></path><path d="M17 10a4 4 0 0 0-8 0v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2Z"></path></svg>
+<g fill="#e8b25e"><circle cx="420" cy="300" r="4"/><circle cx="780" cy="300" r="4"/>
+ <circle cx="92" cy="300" r="2" opacity=".25"/><circle cx="1108" cy="300" r="2" opacity=".25"/></g>
+<path d="M74 74h24M74 74v24M1126 526h-24M1126 526v-24" fill="none" stroke="#e8b25e" stroke-width="2" stroke-opacity=".27"/>
+</svg>

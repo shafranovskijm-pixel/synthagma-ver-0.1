@@ -24,6 +24,7 @@ export function useRegisterOrganization() {
   const planInfo = SUBSCRIPTION_PLANS[selectedPlan];
 
   const [orgName, setOrgName] = useState("");
+  const [isDrivingSchool, setIsDrivingSchool] = useState(false);
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -147,6 +148,8 @@ export function useRegisterOrganization() {
 
     try {
       const refCodeForReg = getRefCode();
+      const postRegistrationTarget = isDrivingSchool ? DRIVING_ORGANIZATION_PATH
+        : registrationTarget === DRIVING_ORGANIZATION_PATH ? '/organization' : registrationTarget;
       const { data: regData, error: regError } = await supabase.functions.invoke('register-organization', {
         body: {
           email, password, full_name: contactName,
@@ -156,6 +159,7 @@ export function useRegisterOrganization() {
           subscription_plan: selectedPlan,
           promo_code: promoApplied ? promoCode.trim().toUpperCase() : null,
           ref_code: refCodeForReg || null,
+          is_driving_school: isDrivingSchool,
         },
       });
       if (regError) throw regError;
@@ -186,7 +190,7 @@ export function useRegisterOrganization() {
           description: "Аккаунт создан. Войдите вручную по email и паролю.",
         });
         window.removeEventListener('beforeunload', unloadHandler);
-        navigate(registrationTarget === "/organization" ? "/login" : loginWithNext(registrationTarget), { replace: true, state: { email } });
+        navigate(postRegistrationTarget === "/organization" ? "/login" : loginWithNext(postRegistrationTarget), { replace: true, state: { email } });
         return;
       }
 
@@ -230,7 +234,7 @@ export function useRegisterOrganization() {
         toast.success("Успешно!", { description: "Организация зарегистрирована. Добро пожаловать!" });
       }
       window.removeEventListener('beforeunload', unloadHandler);
-      navigate(registrationTarget, { replace: true });
+      navigate(postRegistrationTarget, { replace: true });
     } catch (error: any) {
       let errorMessage = error.message;
       if (error.message?.includes("already registered")) errorMessage = "Пользователь с таким email уже зарегистрирован";
@@ -245,7 +249,7 @@ export function useRegisterOrganization() {
 
   return {
     selectedPlan, planInfo, loading, loginTarget,
-    orgName, setOrgName, contactName, setContactName, email, setEmail,
+    orgName, setOrgName, isDrivingSchool, setIsDrivingSchool, contactName, setContactName, email, setEmail,
     phone, setPhone, inn, setInn, kpp, setKpp, ogrn, setOgrn,
     address, setAddress, directorName, setDirectorName,
     password, setPassword, confirmPassword, setConfirmPassword,
