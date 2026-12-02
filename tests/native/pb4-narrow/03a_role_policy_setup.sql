@@ -1,0 +1,1 @@
+GRANT INSERT,SELECT ON public.enrollments TO authenticated;ALTER TABLE public.enrollments ENABLE ROW LEVEL SECURITY;CREATE POLICY fixture_own_insert ON public.enrollments FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid());CREATE POLICY fixture_own_read ON public.enrollments FOR SELECT TO authenticated USING(user_id=auth.uid());
