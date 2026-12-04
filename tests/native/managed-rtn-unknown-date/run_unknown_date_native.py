@@ -53,7 +53,7 @@ END;$negative$;
         psql((ROOT/plan['cases_path']).read_text(encoding='utf-8'),'04_unknown_date_cases')
         names_text=psql("SELECT coalesce(jsonb_agg(name ORDER BY name),'[]')FROM lab.results WHERE name LIKE'unknown.%';",'99_results')
         names=json.loads(names_text.strip().splitlines()[-1])
-        if names!=plan['expected_cases'] or len(set(names))!=len(names): raise RuntimeError('Unknown-date case set differs from reviewed plan')
+        if sorted(names)!=sorted(plan['expected_cases']) or len(set(names))!=len(names): raise RuntimeError('Unknown-date case set differs from reviewed plan')
         for label,path in [('SOURCE_PLAN.json',plan_path),('SOURCE_FOLLOWUP.sql',ROOT/plan['followup_migration_path']),('SOURCE_CASES.sql',ROOT/plan['cases_path'])]: (OUT/label).write_bytes(path.read_bytes())
         actual.update(status='PASS',checks=len(names),case_names=names,followup_migration_sha256=plan['followup_migration_sha256']);save()
         print(json.dumps({'status':'PASS','core_checks':actual['core_checks'],'new_unknown_date_checks':len(names)}))
