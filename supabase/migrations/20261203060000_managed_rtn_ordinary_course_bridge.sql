@@ -501,7 +501,9 @@ DECLARE cfg managed_rtn_course_private.course_configs;org uuid;BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text,42007));PERFORM pg_advisory_xact_lock(hashtextextended(org::text,42));
  SELECT * INTO cfg FROM managed_rtn_course_private.course_configs WHERE test_lesson_id=NEW.lesson_id AND replacement_required;
  IF cfg.course_id IS NULL THEN RETURN NEW;END IF;
- IF TG_TABLE_NAME='test_attempts'AND EXISTS(SELECT 1 FROM public.test_attempt_sessions s WHERE s.id=NEW.session_id AND s.user_id=NEW.user_id AND s.lesson_id=NEW.lesson_id AND s.started_at<cfg.created_at)THEN RETURN NEW;END IF;
+ IF TG_TABLE_NAME='test_attempts'THEN
+  IF EXISTS(SELECT 1 FROM public.test_attempt_sessions s WHERE s.id=NEW.session_id AND s.user_id=NEW.user_id AND s.lesson_id=NEW.lesson_id AND s.started_at<cfg.created_at)THEN RETURN NEW;END IF;
+ END IF;
  RAISE EXCEPTION 'managed_rtn_replaces_new_scalar_test' USING ERRCODE='55000';END;$f$;
 CREATE TRIGGER a_managed_rtn_replaces_scalar_start BEFORE INSERT ON public.test_attempt_sessions FOR EACH ROW EXECUTE FUNCTION managed_rtn_course_private.guard_scalar_start();
 CREATE TRIGGER a_managed_rtn_replaces_scalar_result BEFORE INSERT ON public.test_attempts FOR EACH ROW EXECUTE FUNCTION managed_rtn_course_private.guard_scalar_start();

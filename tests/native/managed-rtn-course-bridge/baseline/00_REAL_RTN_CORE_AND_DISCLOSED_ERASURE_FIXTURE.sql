@@ -68,9 +68,15 @@ GRANT SELECT,INSERT,UPDATE ON lab.context TO authenticated,service_role;
 CREATE FUNCTION lab.check(p_name text,p_ok boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN IF p_ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',p_name;END IF;INSERT INTO lab.results VALUES(p_name);END;$$;
 CREATE FUNCTION lab.denied(p_name text,p_sql text,p_state text DEFAULT '42501') RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
-DECLARE actual text;BEGIN
- BEGIN EXECUTE p_sql;EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS actual=RETURNED_SQLSTATE;END;
- IF actual IS DISTINCT FROM p_state THEN RAISE EXCEPTION 'FAIL: % expected % received %',p_name,p_state,coalesce(actual,'SUCCESS');END IF;
+DECLARE actual text;original_message text;original_detail text;original_context text;BEGIN
+ BEGIN EXECUTE p_sql;EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS actual=RETURNED_SQLSTATE,original_message=MESSAGE_TEXT,original_detail=PG_EXCEPTION_DETAIL,original_context=PG_EXCEPTION_CONTEXT;
+ END;
+ IF actual IS DISTINCT FROM p_state THEN
+  RAISE EXCEPTION 'FAIL: % expected % received %',p_name,p_state,coalesce(actual,'SUCCESS')
+   USING DETAIL='original SQLERRM: '||coalesce(left(original_message,1500),'<none>')||E'\noriginal DETAIL: '||coalesce(left(original_detail,1000),''),
+    HINT='original CONTEXT: '||coalesce(left(original_context,2000),'');
+ END IF;
  PERFORM lab.check(p_name,true);
 END;$$;
 CREATE FUNCTION lab.ctx(p_name text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$SELECT value FROM lab.context WHERE name=p_name$$;

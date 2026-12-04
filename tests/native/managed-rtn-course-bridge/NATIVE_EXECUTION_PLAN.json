@@ -1,7 +1,7 @@
 {
   "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
   "database": "managed_bridge_ci",
-  "baseline_manifest_sha256": "4967ec4971380c7b0b3aba12eb31521bfbe9b71a86097511bbe7e1eabad4aacd",
+  "baseline_manifest_sha256": "cec7270def0c5b2a16aa1a836fbc2f9b10941bd475e058b805da6540f563a79f",
   "baseline_scope": [
     "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
     "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
@@ -19,7 +19,7 @@
   "steps": [
     {
       "path": "baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
-      "sha256": "f1f366f0b87dced12777c7f327f09af2d36060ae060e2ee056ce0378281cd665",
+      "sha256": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a",
       "transactional": false
     },
     {
@@ -59,7 +59,7 @@
     },
     {
       "path": "../../../supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql",
-      "sha256": "637bbecbe0c0d4d056350eceb0a0cb08e08c3f54fca9031c9f9e1fb7ac39e96e",
+      "sha256": "785edac661922c9f04de982b8c996bfb7a609c420079d537e528b2737a89d5e4",
       "transactional": false
     },
     {

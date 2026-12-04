@@ -7,7 +7,7 @@ TEST = Path(__file__).resolve().parent
 OUT = ROOT / 'outputs' / 'managed-rtn-course-bridge-native'
 OUT.mkdir(parents=True, exist_ok=True)
 MIGRATION = ROOT / 'supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql'
-EXPECTED_MIGRATION = '637bbecbe0c0d4d056350eceb0a0cb08e08c3f54fca9031c9f9e1fb7ac39e96e'
+EXPECTED_MIGRATION = '785edac661922c9f04de982b8c996bfb7a609c420079d537e528b2737a89d5e4'
 
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():

@@ -6,7 +6,7 @@
   "sql_steps": [
     {
       "path": "00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
-      "sha256": "f1f366f0b87dced12777c7f327f09af2d36060ae060e2ee056ce0378281cd665",
+      "sha256": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a",
       "transactional": false
     },
     {
@@ -503,5 +503,22 @@
     "fix": "Qualify s.enabled/s.organization_id in both enabled-local metadata functions; rename guard_attempt SQL relation aliases a/b to ax/bx to avoid its typed row variables. No predicate, variable_conflict, guard or return-shape change.",
     "all35_other_functions_exact": true,
     "old6_precondition_exact": true
+  },
+  "uninstalled_scalar_trigger_table_branch_fix_dec4": {
+    "old_sql_sha256": "637bbecbe0c0d4d056350eceb0a0cb08e08c3f54fca9031c9f9e1fb7ac39e96e",
+    "new_sql_sha256": "785edac661922c9f04de982b8c996bfb7a609c420079d537e528b2737a89d5e4",
+    "function": "managed_rtn_course_private.guard_scalar_start",
+    "reason": "Actual shared trigger referenced NEW.session_id while attached to test_attempt_sessions which correctly has no such column. Separate PLpgSQL table branch prevents planning the results-only expression for a sessions row.",
+    "exact_old_exists_predicate_retained": true,
+    "all37_other_function_bodies_exact": true,
+    "old6_preconditions_exact": true
+  },
+  "lab_denied_bounded_error_diagnostics_dec4": {
+    "test_only": true,
+    "expected_sqlstate_comparison_and_success_predicate_unchanged": true,
+    "sqlerrm_max_chars": 1500,
+    "detail_max_chars": 1000,
+    "context_max_chars": 2000,
+    "no_product_migration_edited_in_baseline00": true
   }
 }
