@@ -21,7 +21,7 @@ DECLARE r record;rows_json jsonb;result jsonb:='{}';BEGIN
   result:=result||jsonb_build_object(r.relname,jsonb_build_object('count',jsonb_array_length(rows_json),'md5',md5(rows_json::text)));
  END LOOP;
  FOR r IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='rtn_private' AND c.relkind='S' ORDER BY c.relname LOOP
-  EXECUTE format('SELECT to_jsonb(s) FROM rtn_private.%I s',r.relname) INTO rows_json;
+  EXECUTE format('SELECT jsonb_build_object(''last_value'',last_value,''log_cnt'',log_cnt,''is_called'',is_called) FROM rtn_private.%I',r.relname) INTO rows_json;
   result:=result||jsonb_build_object('sequence:'||r.relname,rows_json);
  END LOOP;RETURN result;END;$digests$;
 CREATE FUNCTION lab.b93_snapshot() RETURNS jsonb LANGUAGE sql STABLE AS $snapshot$
