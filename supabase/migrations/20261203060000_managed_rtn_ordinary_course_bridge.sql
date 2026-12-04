@@ -206,7 +206,7 @@ CREATE TRIGGER managed_binding_no_truncate BEFORE TRUNCATE ON managed_rtn_course
 CREATE TRIGGER managed_links_no_truncate BEFORE TRUNCATE ON managed_rtn_course_private.assignment_links FOR EACH STATEMENT EXECUTE FUNCTION rtn_private.reject_mutation();
 CREATE FUNCTION managed_rtn_course_private.guard_attempt() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $f$
 DECLARE l managed_rtn_course_private.assignment_links;b managed_rtn_course_private.binding_revisions;e public.enrollments;a rtn_private.assignments;k rtn_private.key_sets;BEGIN
- IF current_setting('transaction_isolation')IS DISTINCT FROM'read committed'AND EXISTS(SELECT 1 FROM rtn_private.assignments a JOIN rtn_private.banks b ON b.id=a.bank_id WHERE a.id=NEW.assignment_id AND a.organization_id='cdd87239-1b04-47c9-8cd6-7ad57af4c54b'AND b.domain='industrial-safety')THEN RAISE EXCEPTION 'managed_read_committed_required' USING ERRCODE='25000';END IF;
+ IF current_setting('transaction_isolation')IS DISTINCT FROM'read committed'AND EXISTS(SELECT 1 FROM rtn_private.assignments ax JOIN rtn_private.banks bx ON bx.id=ax.bank_id WHERE ax.id=NEW.assignment_id AND ax.organization_id='cdd87239-1b04-47c9-8cd6-7ad57af4c54b'AND bx.domain='industrial-safety')THEN RAISE EXCEPTION 'managed_read_committed_required' USING ERRCODE='25000';END IF;
  SELECT * INTO l FROM managed_rtn_course_private.assignment_links WHERE assignment_id=NEW.assignment_id;
  IF TG_OP='UPDATE' AND ROW(NEW.managed_binding_revision_id,NEW.managed_enrollment_id,NEW.managed_learning_epoch) IS DISTINCT FROM ROW(OLD.managed_binding_revision_id,OLD.managed_enrollment_id,OLD.managed_learning_epoch)
  THEN RAISE EXCEPTION 'managed_attempt_context_immutable' USING ERRCODE='42501';END IF;
@@ -313,7 +313,7 @@ DECLARE org uuid;e public.enrollments;b managed_rtn_course_private.binding_revis
  SELECT * INTO e FROM public.enrollments WHERE course_id=p_course_id AND user_id=auth.uid();
  IF e.id IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE user_id=e.user_id AND organization_id=org AND archived_at IS NULL AND blocked_at IS NULL)THEN RAISE EXCEPTION 'managed_current_enrollment_required' USING ERRCODE='42501';END IF;
  SELECT * INTO cfg FROM managed_rtn_course_private.course_configs WHERE course_id=p_course_id;
- enabled:=coalesce((SELECT enabled FROM managed_rtn_course_private.organization_services WHERE organization_id=org),false);
+ enabled:=coalesce((SELECT s.enabled FROM managed_rtn_course_private.organization_services s WHERE s.organization_id=org),false);
  j:=jsonb_build_object('organization_id',org,'course_id',p_course_id,'enrollment',jsonb_build_object('id',e.id,'learning_epoch',e.learning_progress_epoch::text,'access_allowed',true),'service_enabled',enabled,'configured',cfg.course_id IS NOT NULL,'replacement_required',coalesce(cfg.replacement_required,false),'test_lesson_id',cfg.test_lesson_id,'course_published',published,'unit',NULL);
  IF cfg.course_id IS NULL THEN RETURN j;END IF;
  PERFORM managed_rtn_course_private.assert_scope(p_course_id);
@@ -345,7 +345,7 @@ DECLARE org uuid;cfg managed_rtn_course_private.course_configs;b managed_rtn_cou
  IF org IS DISTINCT FROM'cdd87239-1b04-47c9-8cd6-7ad57af4c54b'::uuid THEN RAISE EXCEPTION 'managed_course_not_supported' USING ERRCODE='42501';END IF;
  PERFORM rtn_private.assert_staff(org,'courses.read');PERFORM rtn_private.assert_staff(org,'students.read');
  SELECT * INTO cfg FROM managed_rtn_course_private.course_configs WHERE course_id=p_course_id;
- enabled:=coalesce((SELECT enabled FROM managed_rtn_course_private.organization_services WHERE organization_id=org),false);
+ enabled:=coalesce((SELECT s.enabled FROM managed_rtn_course_private.organization_services s WHERE s.organization_id=org),false);
  SELECT r.* INTO b FROM managed_rtn_course_private.course_heads h JOIN managed_rtn_course_private.binding_revisions r ON r.id=h.binding_revision_id WHERE h.course_id=p_course_id;
  can_assign:=cfg.course_id IS NOT NULL AND published AND public.can_access_course(p_course_id,'courses.write')IS TRUE AND public.can_access_course(p_course_id,'students.write')IS TRUE AND enabled AND b.id IS NOT NULL AND managed_rtn_course_private.source_current(b.id)IS TRUE AND rtn_private.entitled(org,b.bank_id)IS TRUE AND rtn_private.normative_current(b.key_set_id,clock_timestamp())IS TRUE;
  SELECT coalesce(jsonb_agg(jsonb_build_object('enrollment_id',e.id,'assignment_id',a.id,'learning_epoch',e.learning_progress_epoch::text,'can_prepare',coalesce(can_assign,false)AND managed_rtn_course_private.enrollment_eligible(e.id,p_course_id),'reason',CASE WHEN NOT coalesce(can_assign,false)THEN'managed_assignment_not_available'WHEN NOT managed_rtn_course_private.enrollment_eligible(e.id,p_course_id)THEN'enrollment_not_available'END)ORDER BY e.id),'[]')INTO items

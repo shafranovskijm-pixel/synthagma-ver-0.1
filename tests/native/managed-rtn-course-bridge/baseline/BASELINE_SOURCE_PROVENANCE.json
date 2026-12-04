@@ -491,5 +491,17 @@
     "key_deadline_and_limits_generated_by": "real rtn_private.normative_bounds",
     "editorial_calendar_offset_days": 2,
     "reason": "Respect actual source URL CHECK and both nonempty normative_limits and cutoff<=editorial midnight CHECKs without altering any guard or58assertion"
+  },
+  "uninstalled_runtime_alias_correction_dec4": {
+    "old_sql_sha256": "09e12004c4d30e1ab6ae97bde121ae3573060d3d8a4c85b2c052cac28e27df53",
+    "new_sql_sha256": "637bbecbe0c0d4d056350eceb0a0cb08e08c3f54fca9031c9f9e1fb7ac39e96e",
+    "changed_functions": [
+      "managed_rtn_course_private.guard_attempt",
+      "public.get_managed_rtn_course_unit",
+      "public.get_managed_rtn_course_management"
+    ],
+    "fix": "Qualify s.enabled/s.organization_id in both enabled-local metadata functions; rename guard_attempt SQL relation aliases a/b to ax/bx to avoid its typed row variables. No predicate, variable_conflict, guard or return-shape change.",
+    "all35_other_functions_exact": true,
+    "old6_precondition_exact": true
   }
 }
