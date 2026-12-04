@@ -23,7 +23,7 @@
     "existing_source_sha256": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8"
   },
   "baseline_order": "Exact bridge fixed14: erasure then normative-review then scheduler, then remaining11; no old migration body change. Fixture is not a deployed-schema snapshot.",
-  "case_template_sha256": "d214e454afd0ed963baeebf8b8817219b792420a7370b529d2946f6d1526b9d9",
+  "case_template_sha256": "c375367cd7db4a57a9625f9d76d3c5b6ac550d1f476428bf0d4b15c0ace28988",
   "expected_cases": [
     "b93.final.old_rows_queue_backoff_functions_acl_exact",
     "b93.fixture.old3_sources_banks",

@@ -74,10 +74,17 @@ INSERT INTO rtn_private.sources(id,code,title,page_url,document_url,trusted_anch
  ('b9300000-0000-4000-8000-00000000004'||n)::uuid,'synthetic-positive-'||n,'SYNTHETIC rule probe','https://www.gosnadzor.ru/service/list/b93-fixture/','https://www.gosnadzor.ru/upload/b93-fixture-probe.pdf',rule,parser
  FROM(VALUES('1','a1','industrial-pdf'),('2','energy-xlsx','energy-xlsx'),('3','b1-1','industrial-pdf'),('4','b9-3','industrial-pdf'))t(n,rule,parser);
 INSERT INTO rtn_private.banks(id,source_id,code,title,domain) VALUES('b9300000-0000-4000-8000-000000000054','b9300000-0000-4000-8000-000000000044','B.9.3','SYNTHETIC B93 bank probe','industrial-safety');
-SELECT lab.check('b93.positive.all4_rules',(SELECT count(*)=4 FROM rtn_private.sources WHERE code LIKE 'synthetic-positive-%'));
-SELECT lab.check('b93.positive.new_bank',(SELECT count(*)=1 FROM rtn_private.banks WHERE code='B.9.3'));
+-- Capture the actual pre-rollback conditions in psql variables, not transactional rows.
+SELECT (SELECT count(*)=4 FROM rtn_private.sources WHERE code LIKE 'synthetic-positive-%') AS b93_positive_all4_rules,
+ (SELECT count(*)=1 FROM rtn_private.banks WHERE code='B.9.3') AS b93_positive_new_bank
+\gset
+SELECT jsonb_build_object('phase','positive_results_before_rollback','all4_rules',:'b93_positive_all4_rules'::boolean,'new_bank',:'b93_positive_new_bank'::boolean);
 ROLLBACK TO SAVEPOINT b93_rule_positives;
 RELEASE SAVEPOINT b93_rule_positives;
+SELECT lab.check('b93.positive.all4_rules',:'b93_positive_all4_rules'::boolean);
+SELECT lab.check('b93.positive.new_bank',:'b93_positive_new_bank'::boolean);
+\unset b93_positive_all4_rules
+\unset b93_positive_new_bank
 SELECT lab.check('b93.positive.rollback_exact',lab.b93_snapshot()=lab.ctx('b93.snapshot'));
 /*__POSTINSTALL_NEGATIVES__*/
 SELECT lab.check('b93.final.old_rows_queue_backoff_functions_acl_exact',lab.b93_snapshot()=lab.ctx('b93.snapshot'));

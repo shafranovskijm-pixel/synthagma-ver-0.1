@@ -99,7 +99,7 @@ jobs:
       - name: Actual RTN baseline then only new B93 CHECK cases
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: python tests/native/rtn-b93-manual-source/run_native.py --expected-plan-sha 79ff2ce7791b08ec2750d8a757febe9b330fa0c327a87af7530f4c9017fcdd7a
+        run: python tests/native/rtn-b93-manual-source/run_native.py --expected-plan-sha c0899d45b9d9dd3505432f88914f7474e8c74acd313d96cdf4ee30abae238de2
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
