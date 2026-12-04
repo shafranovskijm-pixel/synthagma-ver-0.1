@@ -528,5 +528,16 @@
     "fix": "Only new managed attempt INSERT explicitly stamps started_at=clock_timestamp() after enrollment/actor/assignment locks. Keep original table default and legacy/resume code unchanged.",
     "guard_attempt_exact": true,
     "all37_other_functions_exact": true
+  },
+  "uninstalled_acl_fingerprint_guard_fix_dec4": {
+    "old_sql_sha256": "6294eedbbffcbb09ca47378b36877cdd852dfa35c6f19b5d8b5e88e5a451712d",
+    "new_sql_sha256": "1334e9e62a4a9b88a8d0f5e9546689c1562804c791e44fd3a8b6bcb5487d08df",
+    "scope": "Only lpr_submit old ACL descriptor/check representation in pre/post migration guards changes to independently captured MD5; all five other direct ACL descriptors and all 38 function bodies remain exact.",
+    "acl_md5": "3e7f00ababa6f861d4dd1898e482d078",
+    "full_inverse_exact": true,
+    "all38_function_bodies_exact": true,
+    "old14_migrations_and_baseline_sql_unchanged": true,
+    "no_grant_or_role_change": true,
+    "reason": "Official tracked migration tool explicitly allows transparent MD5 comparison for existing reserved-role ACL and refuses literal reserved role names. No encoding or privilege operation."
   }
 }
