@@ -1,0 +1,42 @@
+{
+  "status": "LOCAL_FROZEN_NEW_DIAGNOSTIC_TESTS_PREPARED_NOT_RUN_NOT_CAUSE_FIX",
+  "files": {
+    "tests/native/managed-rtn-after-ddl-diagnostic/run_after_ddl_diagnostic_native.py": {
+      "bytes": 13535,
+      "sha256": "6e0620ec3fd0be4b6ba3724f9baf1c1b84df3c9fc6ab84a25469f699d56b37c2"
+    },
+    "tests/native/managed-rtn-after-ddl-diagnostic/DIAGNOSTIC_R1_TEMPLATE.sql": {
+      "bytes": 72690,
+      "sha256": "88e45135fd5fc7a873883ca33dcab7af24fa28a757487d5315c438d06714f897"
+    },
+    ".github/workflows/managed-rtn-after-ddl-diagnostic-native.yml": {
+      "bytes": 3073,
+      "sha256": "a802335c1caf0519aca652d989a30d3b92159eed0f485af7b215e01b540c066c"
+    },
+    "tests/native/managed-rtn-v3/native/linux-remaining/FROZEN_LINUX_REMAINING_ADAPTER.json": {
+      "bytes": 8469,
+      "sha256": "c98088914e941b5e72fe58730ec27e7a7002ab571a9b9ee840496d1a0099b70f"
+    }
+  },
+  "source_manifest_sha256": "360c7070e78915b6d8c4917de8e6d5de9402271852aea79f0b9639776e633c6d",
+  "template_sha256": "88e45135fd5fc7a873883ca33dcab7af24fa28a757487d5315c438d06714f897",
+  "production_bound_sha256": "2bbdae32d0bb18b30e005977988f770c0fd3bb781ab097bdc95892266429c4d6",
+  "canonical_sha256": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462",
+  "state_sha256": "1b6cee96f2d1f5aae88438099c118cdb077967fb8d9c43d326cf36f5cbafe2e5",
+  "groups": 6,
+  "variants": 15,
+  "group_names": [
+    "diagnostic.new_version_success",
+    "diagnostic.fixed_paths_exact",
+    "diagnostic.shape_duplicate_unknown_failclosed",
+    "diagnostic.reordered_rows_unclassified",
+    "diagnostic.constructor_exception_unclassified",
+    "diagnostic.real_row_drift_rollback"
+  ],
+  "faults": "Only explicit LAB inverse-checked snapshot mutation after actualaftercapture; one constructoraggregate1/0; one actualsame-txsyntheticcoursewrite at acceptedseam. All canonical/state/receipt/guards untouched.",
+  "privacy": "Assert exact backend C/M and no sentinel in M/D/H; rawSQLfixture/contextW not claimed sanitized.",
+  "accepted_helpers": "Unchanged CIcandidate c980/f3ae inherited via PR309 base4be6fa8; accepted bootstrap694 only, no suites/oldpositive/Transport.run.",
+  "route_limits": "Synthetic isolatedLinux17.11 tests only; no actualproductioncause, no provider/net/production acceptance.",
+  "old_suites_executed": 0,
+  "root_only_git_ci": true
+}

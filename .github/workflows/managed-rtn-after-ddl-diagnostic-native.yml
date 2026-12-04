@@ -1,0 +1,63 @@
+name: Managed RTN after-DDL diagnostic native
+on:
+  pull_request:
+    paths:
+      - 'tests/native/managed-rtn-after-ddl-diagnostic/**'
+      - '.github/workflows/managed-rtn-after-ddl-diagnostic-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: managed-rtn-after-ddl-diagnostic-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-file-transport-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      V3_ROOT_DIR: tests/native/managed-rtn-v3/native/linux-remaining
+      DIAGNOSTIC_DIR: tests/native/managed-rtn-after-ddl-diagnostic
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check out reviewed diagnostic-only candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify accepted existing source inputs without SQL
+        run: python "$V3_ROOT_DIR/materialize_existing_inputs.py"
+      - name: Verify new diagnostic freeze without SQL
+        run: python "$DIAGNOSTIC_DIR/run_after_ddl_diagnostic_native.py" --verify-only
+      - name: Install only the accepted hashed parser into ephemeral CI target
+        env:
+          PIP_CONFIG_FILE: /dev/null
+          PIP_INDEX_URL: https://pypi.org/simple
+          PIP_EXTRA_INDEX_URL: ''
+        run: |
+          mkdir -p outputs/managed-rtn-after-ddl-diagnostic-native
+          python -m pip install --disable-pip-version-check --no-input --no-deps --only-binary=:all: --require-hashes --retries 0 --target technoservice-latest-banks-and-methodics-20261203/unknown-date-author-dec4/v2/python-parser --report outputs/managed-rtn-after-ddl-diagnostic-native/pglast-install-report.json -r "$V3_ROOT_DIR/requirements-ci-parser.txt"
+      - name: Root starts and qualifies one synthetic Linux PG17.11 container
+        id: runtime
+        run: python "$V3_ROOT_DIR/root_ci_runtime.py" start
+      - name: Run only six new after-DDL diagnostic case groups
+        env:
+          V3_MARKER: ${{ steps.runtime.outputs.marker }}
+        run: python "$DIAGNOSTIC_DIR/run_after_ddl_diagnostic_native.py" --marker "$V3_MARKER"
+      - name: Root removes only the exact owned synthetic container
+        if: always() && steps.runtime.outputs.marker != ''
+        env:
+          V3_MARKER: ${{ steps.runtime.outputs.marker }}
+        run: python "$V3_ROOT_DIR/root_ci_runtime.py" stop --marker "$V3_MARKER"
+      - name: Upload synthetic diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: managed-rtn-after-ddl-diagnostic-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            outputs/managed-rtn-after-ddl-diagnostic-native/
+            tests/native/managed-rtn-v3/native/linux-remaining/runs/
+          if-no-files-found: warn
+          retention-days: 14
