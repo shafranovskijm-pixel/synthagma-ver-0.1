@@ -1,0 +1,38 @@
+{
+  "status": "LOCAL_FROZEN_SIX_NEW_TRANSPORT_GROUPS_NOT_RUN",
+  "files": {
+    "tests/native/managed-rtn-exact-file/run_transport_native.py": {
+      "bytes": 14710,
+      "sha256": "5dcc52b24bb1e844144afe4bc379a03ca8f32bb42f810460775cb666ba2039a0"
+    },
+    "tests/native/managed-rtn-exact-file/PLAN.json": {
+      "bytes": 2212,
+      "sha256": "6b9bf2d701f823f83df3e65004153459d0e0f194621b4dd057c36aa30c3ab799"
+    },
+    "tests/native/managed-rtn-exact-file/EXACT_FILE_TRACKED_LOADER_TEMPLATE.sql": {
+      "bytes": 1376,
+      "sha256": "3e45b81194deee3e491d539aee6a2ed86ed63986451ef43d2461e42d0a556f0b"
+    },
+    ".github/workflows/managed-rtn-exact-file-native.yml": {
+      "bytes": 2990,
+      "sha256": "40b8db07823247145467e7c0b2aadcfb96f91e74765961f0f612fbe71185c4ce"
+    },
+    "tests/native/managed-rtn-v3/native/linux-remaining/FROZEN_LINUX_REMAINING_ADAPTER.json": {
+      "bytes": 8469,
+      "sha256": "c98088914e941b5e72fe58730ec27e7a7002ab571a9b9ee840496d1a0099b70f"
+    }
+  },
+  "accepted_existing_base": {
+    "pr": 308,
+    "head_prefix": "2e721b2",
+    "freeze_sha256": "c98088914e941b5e72fe58730ec27e7a7002ab571a9b9ee840496d1a0099b70f",
+    "no_existing_source_changes": true
+  },
+  "source_main_baseline": "39888ff128a18cccbc5571b1126fa4967240e227",
+  "new_groups": 6,
+  "explicit_variants": 11,
+  "old_suites_executed": 0,
+  "production_template_sha256": "3e45b81194deee3e491d539aee6a2ed86ed63986451ef43d2461e42d0a556f0b",
+  "runtime_not_launched_by_preparer": true,
+  "root_only_git_and_ci": true
+}
