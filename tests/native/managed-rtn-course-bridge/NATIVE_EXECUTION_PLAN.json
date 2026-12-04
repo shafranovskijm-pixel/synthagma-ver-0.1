@@ -1,7 +1,7 @@
 {
   "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
   "database": "managed_bridge_ci",
-  "baseline_manifest_sha256": "1079f06c1e36add663cec48f72a5006b85cc911626dbca6ecfabb318fc9851ea",
+  "baseline_manifest_sha256": "0c2e9663172820ab1ee5e03781a99e1ad641a1d2b87c2b4d2eb728ff05edd070",
   "baseline_scope": [
     "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
     "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
@@ -13,7 +13,8 @@
     "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL.",
     "The fourteen exact old migration blocks apply account-erasure and normative-review before scheduler; no fabricated readiness flag/column or weakened precondition.",
     "Baseline01 has one small placeholder, expanded in memory from four exact SHA-pinned INSERTs in the existing tracked public B1.1 source fixture; no duplicated original176 corpus, old runner import or network.",
-    "Two fixture-only tables retain their original enrollment_id primary keys, three captured production column types are reconstructed, and exactly two synthetic auth IDs satisfy the existing enrollment foreign key; no runtime guards or58cases changed."
+    "Two fixture-only tables retain their original enrollment_id primary keys, three captured production column types are reconstructed, and exactly two synthetic auth IDs satisfy the existing enrollment foreign key; no runtime guards or58cases changed.",
+    "Synthetic source URLs use the existing allowed service/list prefix; synthetic legacy key cutoff/editorial date/nonempty limits come from the unchanged real normative_bounds helper. All58 assertion expressions are unchanged."
   ],
   "steps": [
     {
@@ -53,7 +54,7 @@
     },
     {
       "path": "07_preinstall_old_rows.sql",
-      "sha256": "6bed35f94cc5550fb5dc172efeae5fea55b44244c1a83f9d13f2d8613ef4ad3d",
+      "sha256": "056a032f40abdd67b9a2cc9cf94a9587fa4051d3580529583b4829bb0c05a6c2",
       "transactional": true
     },
     {
@@ -63,7 +64,7 @@
     },
     {
       "path": "11_bridge_cases.sql",
-      "sha256": "c5209a3a7e201f41e7af2417d6ca2c9ef04ae677110f482e27c15279c7a308e6",
+      "sha256": "479cdf2b1b2d1c75c79bab1c2f51878c0b8bf1fa4353046d04205b473998b30a",
       "transactional": true
     }
   ],

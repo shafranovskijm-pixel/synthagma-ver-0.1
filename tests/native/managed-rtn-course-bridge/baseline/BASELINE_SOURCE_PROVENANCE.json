@@ -484,5 +484,12 @@
       "public.can_access_lesson in the unused ordinary scalar history helper is not a bridge access grant",
       "public.has_company_access/company_staff_role in the unused company-capacity branch remains outside this synthetic bridge acceptance; no permissive adapter was invented"
     ]
+  },
+  "synthetic_fixture_data_corrections_dec4": {
+    "source_page_url": "https://www.gosnadzor.ru/service/list/native-bridge-fixture/",
+    "existing_official_url_guard_unchanged": true,
+    "key_deadline_and_limits_generated_by": "real rtn_private.normative_bounds",
+    "editorial_calendar_offset_days": 2,
+    "reason": "Respect actual source URL CHECK and both nonempty normative_limits and cutoff<=editorial midnight CHECKs without altering any guard or58assertion"
   }
 }

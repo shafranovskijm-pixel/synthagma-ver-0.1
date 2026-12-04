@@ -2,7 +2,7 @@
 -- Synthetic legacy rows exist BEFORE the bridge's nullable columns/triggers/index are installed.
 SET ROLE postgres;
 INSERT INTO rtn_private.sources(id,code,title,page_url,document_url,trusted_anchor_rule,parser,active)VALUES
- ('cc300000-0000-4000-8000-000000000001','BRIDGE-OLD-SENTINEL','Synthetic historical original','https://www.gosnadzor.ru/industrial/eptb/questions/','https://www.gosnadzor.ru/upload/old-fixture.pdf','a1','industrial-pdf',false);
+ ('cc300000-0000-4000-8000-000000000001','BRIDGE-OLD-SENTINEL','Synthetic historical original','https://www.gosnadzor.ru/service/list/native-bridge-fixture/','https://www.gosnadzor.ru/upload/old-fixture.pdf','a1','industrial-pdf',false);
 INSERT INTO rtn_private.banks(id,source_id,code,title,domain)VALUES
  ('cc400000-0000-4000-8000-000000000001','cc300000-0000-4000-8000-000000000001','B.OLD-SENTINEL','Synthetic historical bank','industrial-safety');
 INSERT INTO rtn_private.source_revisions(id,source_id,sha256,original_path,media_type,byte_size,document_url)VALUES
