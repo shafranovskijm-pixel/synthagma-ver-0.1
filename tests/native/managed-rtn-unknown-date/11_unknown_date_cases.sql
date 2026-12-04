@@ -25,6 +25,8 @@ SELECT lab.check('unknown.no_minimum.eligible_releases',jsonb_array_length(publi
 SELECT lab.keep('unknown.binding',public.admin_set_managed_rtn_course_binding('3ab2db6a-d705-4ce2-bae0-3074023a6eec','cb800000-0000-4000-8000-000000000002','Synthetic unknown-date partial scope 2 of 3'));
 SELECT lab.check('unknown.binding.explicit_null_passport',lab.ctx('unknown.binding')#>'{binding,dates,official_edition_on}'='null'::jsonb AND lab.ctx('unknown.binding')#>>'{binding,dates,official_date_kind}'='unknown_date');
 SET ROLE postgres;
+-- Minimal synthetic auth FK seed in the disposable CI database only; no credentials or access changes.
+INSERT INTO auth.users(id)SELECT '81000000-0000-4000-8000-000000000303'::uuid WHERE current_database()='managed_bridge_ci';
 INSERT INTO public.profiles(id,user_id,organization_id,full_name)VALUES('71000000-0000-4000-8000-000000000303','81000000-0000-4000-8000-000000000303','cdd87239-1b04-47c9-8cd6-7ad57af4c54b','Synthetic unknown-date learner');
 INSERT INTO public.user_roles(user_id,role)VALUES('81000000-0000-4000-8000-000000000303','student');
 INSERT INTO public.enrollments(id,course_id,user_id,status,progress,started_at,learning_progress_epoch)VALUES('cb200000-0000-4000-8000-000000000303','3ab2db6a-d705-4ce2-bae0-3074023a6eec','81000000-0000-4000-8000-000000000303','active',0,clock_timestamp()-interval'1day',1);

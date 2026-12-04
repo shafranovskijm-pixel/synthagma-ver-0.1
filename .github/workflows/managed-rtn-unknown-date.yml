@@ -75,7 +75,7 @@ jobs:
       - name: Run exact old core, then the 38 NEW unknown-date checks
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: python tests/native/managed-rtn-unknown-date/run_unknown_date_native.py --expected-plan-sha aa5f868bc07a244d32d0e2f65037e0bad78484c6453702aec1aaa39df65c607e
+        run: python tests/native/managed-rtn-unknown-date/run_unknown_date_native.py --expected-plan-sha 1b6a3e377815eb47dac0905357a177865b3849f669a0fbd7aea1bbed4061923e
       - name: Preserve exact source and native proof
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
