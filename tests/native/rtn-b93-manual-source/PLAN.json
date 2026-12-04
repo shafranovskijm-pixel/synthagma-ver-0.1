@@ -1,0 +1,51 @@
+{
+  "status": "PREPARED_NEW_B93_NATIVE_CASES_NOT_EXECUTED",
+  "schema": "rtn-b93-native-plan-v1",
+  "migration_sha256": "ac7817887ed4718d683c5ee1c9efaca49ca6c261e8b8bd95efccd4e35256f0d8",
+  "baseline": [
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "sha256": "f1f366f0b87dced12777c7f327f09af2d36060ae060e2ee056ce0378281cd665",
+      "transactional": false,
+      "render_captured_b11_prerequisite": false
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "sha256": "ab667ec2134359c07e5151101183b3f02d8d1719f8a32bc4be409ec0c1690594",
+      "transactional": false,
+      "render_captured_b11_prerequisite": true
+    }
+  ],
+  "baseline_renderer": {
+    "path": "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py",
+    "sha256": "3a7a764eb98e529dc9ab92da5ae10f1d72485ec07d7c91187e08da827f351378",
+    "existing_source_path": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
+    "existing_source_sha256": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8"
+  },
+  "baseline_order": "Exact bridge fixed14: erasure then normative-review then scheduler, then remaining11; no old migration body change. Fixture is not a deployed-schema snapshot.",
+  "case_template_sha256": "dbd852087bfb2e4f0be6e35ad828fb8d098d370289f903d8fb6667114d5bdeb5",
+  "expected_cases": [
+    "b93.final.old_rows_queue_backoff_functions_acl_exact",
+    "b93.fixture.old3_sources_banks",
+    "b93.fixture.old_queue_backoff",
+    "b93.install.only_check_changed",
+    "b93.negative.all_old_state_exact",
+    "b93.negative.atomic_postalter_rollback",
+    "b93.negative.b93_before",
+    "b93.negative.existing_bank",
+    "b93.negative.existing_source",
+    "b93.negative.replay_preimage",
+    "b93.negative.unexpected_acl",
+    "b93.negative.unknown_after",
+    "b93.negative.unknown_before",
+    "b93.negative.wrong_old_preimage",
+    "b93.negative.wrong_role",
+    "b93.positive.all4_rules",
+    "b93.positive.new_bank",
+    "b93.positive.rollback_exact"
+  ],
+  "source_questions_or_keys": false,
+  "execution_scope": "New CHECK-only cases; existing qualified B11 baseline prerequisite retained plus synthetic A1/Energy produces3sources/3banks/5checkruns. Actualcore+fixed14baseline; original176 prerequisite rendered only in memory from existing tracked source. No bridge runtime migration/cases, B93 imports or source211 review.",
+  "outer_rollback_proof_required": true,
+  "old_full_rows_queue_backoff_functions_acl_catalog_exact_required": true
+}
