@@ -67,7 +67,7 @@ SELECT lab.check('unknown.known.future_effective_denied',jsonb_array_length(publ
 SET ROLE postgres;
 SELECT lab.denied('unknown.evidence.update_still_denied',format('UPDATE managed_rtn_course_private.source_evidence SET official_edition_on=current_date WHERE id=%L',lab.ctx('unknown.proof')->>'id'),'42501');
 SELECT lab.denied('unknown.evidence.delete_still_denied',format('DELETE FROM managed_rtn_course_private.source_evidence WHERE id=%L',lab.ctx('unknown.proof')->>'id'),'42501');
-SELECT lab.denied('unknown.evidence.truncate_still_denied','TRUNCATE managed_rtn_course_private.source_evidence');
+SELECT lab.denied('unknown.evidence.truncate_still_denied','TRUNCATE managed_rtn_course_private.source_evidence CASCADE');
 SELECT lab.check('unknown.history.old_evidence_rows_exact',(SELECT jsonb_agg(to_jsonb(e)ORDER BY id)FROM managed_rtn_course_private.source_evidence e WHERE id IN(SELECT(x->>'id')::uuid FROM jsonb_array_elements(lab.ctx('unknown.old_evidence'))x))=lab.ctx('unknown.old_evidence'));
 SELECT lab.check('unknown.history.old_binding_rows_exact',(SELECT jsonb_agg(to_jsonb(e)ORDER BY id)FROM managed_rtn_course_private.binding_revisions e WHERE id IN(SELECT(x->>'id')::uuid FROM jsonb_array_elements(lab.ctx('unknown.old_bindings'))x))=lab.ctx('unknown.old_bindings'));
 SELECT lab.check('unknown.history.old_attempt_rows_exact',(SELECT jsonb_agg(to_jsonb(e)ORDER BY id)FROM rtn_private.attempts e WHERE id IN(SELECT(x->>'id')::uuid FROM jsonb_array_elements(lab.ctx('unknown.old_attempts'))x))=lab.ctx('unknown.old_attempts'));
