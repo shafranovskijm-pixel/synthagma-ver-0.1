@@ -65,7 +65,7 @@
     {
       "path": "11_bridge_cases.sql",
       "sha256": "479cdf2b1b2d1c75c79bab1c2f51878c0b8bf1fa4353046d04205b473998b30a",
-      "transactional": true
+      "transactional": false
     }
   ],
   "expected_cases": [
