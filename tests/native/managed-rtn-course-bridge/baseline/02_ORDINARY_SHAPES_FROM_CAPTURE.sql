@@ -3,14 +3,14 @@ SET ROLE postgres;
 CREATE TABLE IF NOT EXISTS public.lab_staff(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 ALTER TABLE public.lab_staff ADD COLUMN IF NOT EXISTS user_id uuid;
 ALTER TABLE public.lab_staff ADD COLUMN IF NOT EXISTS organization_id uuid;
-CREATE TABLE IF NOT EXISTS public.lab_withdrawn(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
-ALTER TABLE public.lab_withdrawn ADD COLUMN IF NOT EXISTS enrollment_id uuid PRIMARY KEY;
+CREATE TABLE IF NOT EXISTS public.lab_withdrawn(enrollment_id uuid PRIMARY KEY);
+ALTER TABLE public.lab_withdrawn ADD COLUMN IF NOT EXISTS enrollment_id uuid;
 CREATE TABLE IF NOT EXISTS public.courses(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES organizations(id);
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS title text;
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS is_published boolean DEFAULT true;
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS description text;
-ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS duration integer;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS duration text;
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS skip_video_identification boolean DEFAULT true;
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS cover_image_url text;
 ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS landing_content jsonb DEFAULT '{}';
@@ -111,8 +111,8 @@ ALTER TABLE public.final_test_photo_challenges ADD COLUMN IF NOT EXISTS complete
 ALTER TABLE public.final_test_photo_challenges ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 CREATE TABLE IF NOT EXISTS public.platform_course_learning_policies(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 ALTER TABLE public.platform_course_learning_policies ADD COLUMN IF NOT EXISTS course_id uuid;
-CREATE TABLE IF NOT EXISTS public.platform_course_learning_bindings(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
-ALTER TABLE public.platform_course_learning_bindings ADD COLUMN IF NOT EXISTS enrollment_id uuid PRIMARY KEY;
+CREATE TABLE IF NOT EXISTS public.platform_course_learning_bindings(enrollment_id uuid PRIMARY KEY);
+ALTER TABLE public.platform_course_learning_bindings ADD COLUMN IF NOT EXISTS enrollment_id uuid;
 CREATE TABLE IF NOT EXISTS public.labor_safety_profiles(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 ALTER TABLE public.labor_safety_profiles ADD COLUMN IF NOT EXISTS user_id uuid;
 ALTER TABLE public.labor_safety_profiles ADD COLUMN IF NOT EXISTS organization_id uuid;
@@ -227,6 +227,18 @@ ALTER TABLE public.lesson_progress ADD COLUMN IF NOT EXISTS video_position real 
 ALTER TABLE public.lesson_progress ALTER COLUMN video_position SET DEFAULT 0;
 ALTER TABLE public.lesson_progress ADD COLUMN IF NOT EXISTS video_duration real DEFAULT 0;
 ALTER TABLE public.lesson_progress ALTER COLUMN video_duration SET DEFAULT 0;
+-- Match the already captured real column types despite the older quota fixture's numeric adapters.
+ALTER TABLE public.enrollments ALTER COLUMN progress TYPE integer USING progress::integer;
+ALTER TABLE public.enrollments ALTER COLUMN time_spent TYPE integer USING time_spent::integer;
+-- New bridge subjects are synthetic auth IDs, required by the existing real enrollment quota/FK path.
+-- No credentials, roles, JWTs or live accounts are created by this isolated fixture.
+INSERT INTO auth.users(id)VALUES('81000000-0000-4000-8000-000000000301'),('81000000-0000-4000-8000-000000000302');
+DO $shape_identity$BEGIN
+ IF current_database()<>'managed_bridge_ci' THEN RAISE EXCEPTION 'BRIDGE_SHAPE_FIXTURE_DATABASE_REQUIRED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.lab_withdrawn'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (enrollment_id)')
+ OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.platform_course_learning_bindings'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (enrollment_id)')
+ THEN RAISE EXCEPTION 'BRIDGE_SHAPE_FIXTURE_EXACT_PRIMARY_KEY_REQUIRED';END IF;
+END;$shape_identity$;
 ALTER TABLE public.lesson_progress ENABLE ROW LEVEL SECURITY;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.lessons,public.lesson_progress,public.test_questions,public.test_attempt_sessions,public.test_attempt_start_requests,public.test_attempts TO authenticated;
 CREATE POLICY bridge_lab_own_lp ON public.lesson_progress FOR ALL TO authenticated USING(user_id=auth.uid())WITH CHECK(user_id=auth.uid());

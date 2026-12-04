@@ -1,7 +1,7 @@
 {
   "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
   "database": "managed_bridge_ci",
-  "baseline_manifest_sha256": "bd4d00a7963e6b72448a2b1922c18f26db3906b643f41682db80e2f89a4a5fea",
+  "baseline_manifest_sha256": "1079f06c1e36add663cec48f72a5006b85cc911626dbca6ecfabb318fc9851ea",
   "baseline_scope": [
     "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
     "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
@@ -12,7 +12,8 @@
     "check_function_bodies is temporarily false only while loading forward references, restored before new bridge precondition.",
     "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL.",
     "The fourteen exact old migration blocks apply account-erasure and normative-review before scheduler; no fabricated readiness flag/column or weakened precondition.",
-    "Baseline01 has one small placeholder, expanded in memory from four exact SHA-pinned INSERTs in the existing tracked public B1.1 source fixture; no duplicated original176 corpus, old runner import or network."
+    "Baseline01 has one small placeholder, expanded in memory from four exact SHA-pinned INSERTs in the existing tracked public B1.1 source fixture; no duplicated original176 corpus, old runner import or network.",
+    "Two fixture-only tables retain their original enrollment_id primary keys, three captured production column types are reconstructed, and exactly two synthetic auth IDs satisfy the existing enrollment foreign key; no runtime guards or58cases changed."
   ],
   "steps": [
     {
@@ -27,7 +28,7 @@
     },
     {
       "path": "baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
-      "sha256": "52a895c82f548ae86e5723f5dc81da6c10d6bc0ac974d3ff9581d94c12b1d383",
+      "sha256": "d4ab7a270509c1a174e6d85c9594b8ade091b3392a4756a0d7c9799bb262b0c8",
       "transactional": true
     },
     {

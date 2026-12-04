@@ -16,7 +16,7 @@
     },
     {
       "path": "02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
-      "sha256": "52a895c82f548ae86e5723f5dc81da6c10d6bc0ac974d3ff9581d94c12b1d383",
+      "sha256": "d4ab7a270509c1a174e6d85c9594b8ade091b3392a4756a0d7c9799bb262b0c8",
       "transactional": true
     },
     {
@@ -460,5 +460,29 @@
     "no_http_or_old_runner_import_or_test_execution": true,
     "scope": "Four already tracked public source/bank/sourceRevision/raw176 normalization INSERTs only; no learner/auth/keys/results; last_success_at stays NULL",
     "source_byte_representation": "Exact Git blob LF bytes225225; Windows CRLF checkout is not an additional accepted source hash"
+  },
+  "ordinary_shape_fixture_corrections_dec4": {
+    "fixture_source": "supabase/tests/learning_progress_reset/lab-setup.sql",
+    "fixture_source_sha256": "8c4f1e665194ad937cfac8605d2b4ed720203e1fde6fc75eb16b1a2f85e67b35",
+    "exact_enrollment_pk_tables": [
+      "public.lab_withdrawn",
+      "public.platform_course_learning_bindings"
+    ],
+    "captured_type_corrections": {
+      "public.courses.duration": "text",
+      "public.enrollments.progress": "integer",
+      "public.enrollments.time_spent": "integer"
+    },
+    "synthetic_auth_ids_seeded_for_existing_fk": [
+      "81000000-0000-4000-8000-000000000301",
+      "81000000-0000-4000-8000-000000000302"
+    ],
+    "no_roles_credentials_or_auth_claims_created": true,
+    "02_to06_duplicate_function_argument_or_return_type_conflicts": 0,
+    "03_to06_all_file_bytes_unchanged": true,
+    "unrelated_dormant_dependency_limits": [
+      "public.can_access_lesson in the unused ordinary scalar history helper is not a bridge access grant",
+      "public.has_company_access/company_staff_role in the unused company-capacity branch remains outside this synthetic bridge acceptance; no permissive adapter was invented"
+    ]
   }
 }
