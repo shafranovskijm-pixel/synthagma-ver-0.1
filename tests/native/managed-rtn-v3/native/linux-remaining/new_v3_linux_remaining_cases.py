@@ -28,7 +28,13 @@ class Lab:
   self.ap=json.loads((A/'STATIC_AND_SERVER_CAPTURE_PLAN.json').read_text())
   self.f=OwnedLinuxPg17(H,self.plan,marker_path)
   self.results=[];self.serial=1;self.success=None
-  if resume_existing:self.serial=max([1]+self.f.json("SELECT coalesce(jsonb_agg(substring(datname FROM 10)::integer),'[]')FROM pg_database WHERE datname~'^v3_case_n[0-9]+$';",'postgres',label='resume_case_inventory'))
+  # SETUP may already have committed n02. Inventory owned DBs on every attach.
+  owned_cases=self.f.json("SELECT coalesce(jsonb_agg(jsonb_build_object('database',datname,'run_marker',shobj_description(oid,'pg_database'))ORDER BY datname),'[]')FROM pg_database WHERE datname~'^v3_case_n[0-9]+$';",'postgres',label='owned_case_database_inventory')
+  for existing in owned_cases:
+   db=existing['database']
+   assert re.fullmatch(r'v3_case_n[0-9]+',db)and existing['run_marker']=='v3-synthetic:'+self.f.run_id,'EXISTING_CASE_DATABASE_RUN_OWNERSHIP_FENCE'
+   self.f.allowed.add(db);connection=self.f.connect_fenced(db,40);connection.close()
+  self.serial=max([1]+[int(existing['database'][9:])for existing in owned_cases])
   sys.path.insert(0,str(A));import verify_v3_postread
   self.v=verify_v3_postread
   self.ledger=self.f.json("SELECT jsonb_build_object('count',count(*),'md5',md5(coalesce(string_agg(md5(to_jsonb(m)::text),''ORDER BY version),'')))FROM supabase_migrations.schema_migrations m;",label='new_lab_ledger')
