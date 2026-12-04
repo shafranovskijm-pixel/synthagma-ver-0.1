@@ -52,7 +52,6 @@ jobs:
       PGDATABASE: managed_bridge_ci
       PGUSER: postgres
       PGPASSWORD: managed_bridge_ci_only
-      PG_CONTAINER: ${{ job.services.postgres.id }}
       PYTHONUNBUFFERED: '1'
     steps:
       - name: Check out reviewed candidate
@@ -64,6 +63,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run only the 58 NEW bridge native checks
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           mkdir -p outputs/managed-rtn-course-bridge-native
           git rev-parse HEAD > outputs/managed-rtn-course-bridge-native/head.txt

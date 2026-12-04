@@ -8,6 +8,7 @@ vi.mock("@/hooks/useSwipeGesture", () => ({ useSwipeGesture: () => ({ current: n
 vi.mock("@/hooks/usePostpaidLessonActivity", () => ({ usePostpaidLessonActivity: () => {} }));
 vi.mock("@/hooks/usePlatformHomeworkTaskProof", () => ({ usePlatformHomeworkTaskProof: () => ({ scope: null, proof: null }) }));
 vi.mock("@/hooks/useCourseLearning", () => ({ getOptionText: (value: any) => value.text || String(value), useCourseLearning: () => ({
+  managedRtnBridge: { discovery: false, blockOrdinaryTest: false, passport: null, checking: false, error: null },
   user: { id: "actor" }, navigate: vi.fn(), isMobile: mocks.mobile, contentRef: { current: null }, course: { id: mocks.course, organization_id: "actual-course-org", title: "Курс", allow_materials_download: mocks.download, landing_content: { electronic_library: { enabled: true } } },
   lessons: Array.from({ length: mocks.lessonCount }, (_, i) => ({ id: i ? `lesson-${i}` : "lesson", type: mocks.kind, title: i ? `Урок ${i + 1}` : "Урок" })), currentLesson: { id: mocks.current ? `lesson-${mocks.current}` : "lesson", course_id: mocks.course, type: mocks.kind, title: "Урок", content: mocks.content }, currentLessonIndex: mocks.current, lessonProgress: [], loading: false,
   testQuestions: mocks.image ? [{ id: "question", question: "Вопрос", options: ["Ответ"], image_url: "/private/question.png" }] : [], allBankQuestions: [], testAttemptId: "attempt", testSubmitted: false, testScore: null, testPassingScore: 70,
