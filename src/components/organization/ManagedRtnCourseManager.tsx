@@ -19,13 +19,14 @@ export function ManagedRtnCourseManager(props: ManagedRtnCourseManagerProps) {
 }
 function Manager({ courseId, organizationId, courseStudents }: ManagedRtnCourseManagerProps) {
   const { user, userRole } = useAuth();
+  const canReadManagement = !!user && !!userRole && userRole !== "student";
   const scope = { courseId, organizationId };
   const key = JSON.stringify([user?.id, userRole, organizationId, courseId]);
   const authority = useRef(key), mounted = useRef(true); authority.current = key;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const current = () => mounted.current && authority.current === key;
-  const query = useQuery({ queryKey: ["managed-rtn-management", key], queryFn: () => getManagedRtnCourseManagement(scope), enabled: !!user && userRole !== "student", retry: false, staleTime: 0, gcTime: 0 });
-  const data = !query.isError ? query.data : undefined;
+  const query = useQuery({ queryKey: ["managed-rtn-management", key], queryFn: () => getManagedRtnCourseManagement(scope), enabled: canReadManagement, retry: false, staleTime: 0, gcTime: 0 });
+  const data = canReadManagement && !query.isError ? query.data : undefined;
   const setup = useQuery({ queryKey: ["managed-rtn-setup", key], queryFn: () => getManagedRtnCourseSetup(scope), enabled: !!data?.can_configure, retry: false, staleTime: 0, gcTime: 0 });
   const [selected, setSelected] = useState<string[]>([]), [test, setTest] = useState(""), [parent, setParent] = useState("");
   const [release, setRelease] = useState(""), [label, setLabel] = useState("");
@@ -44,6 +45,8 @@ function Manager({ courseId, organizationId, courseStudents }: ManagedRtnCourseM
   const chosen = s?.eligible_releases.find(x => x.binding.release_id === release);
   const disabled = busy || query.isFetching;
   const studentNames = new Map(courseStudents.filter(s => s.enrollment_id && s.name.trim()).map(s => [s.enrollment_id, s.name.trim()]));
+  const currentEpochs = new Map(data?.enrollments.map(e => [e.enrollment_id, e.learning_epoch]) ?? []);
+  if (!canReadManagement) return null;
   return <section className="mb-6 min-w-0 space-y-4 rounded-xl border p-4" aria-label="Подключённый банк Ростехнадзора">
     <h3 className="font-semibold">Банк Ростехнадзора в курсе</h3>
     <p className="text-sm text-muted-foreground">Подключение меняет новые попытки выбранного теста. Прежние вопросы, результаты, зачисления и практика сохраняются. Учебные ответы и объяснения разработаны СИНТАГМОЙ.</p>
@@ -54,7 +57,24 @@ function Manager({ courseId, organizationId, courseStudents }: ManagedRtnCourseM
       {data.binding && <ManagedRtnBankPassport passport={data.binding} />}
       {data.configured && !data.binding && <p role="status">Ожидается проверенная учебная редакция. Новые попытки прежнего теста выключены.</p>}
       <fieldset disabled={disabled || !data.can_assign} className="space-y-2"><legend className="font-medium">Подготовить тест зачисленным слушателям</legend>{data.enrollments.length === 0 && <p className="text-sm">Зачисленных слушателей нет. Новые зачисления здесь не создаются.</p>}{data.enrollments.map((e, index) => <label key={e.enrollment_id} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={selected.includes(e.enrollment_id)} disabled={!e.can_prepare || !studentNames.has(e.enrollment_id)} onChange={ev => setSelected(v => ev.target.checked ? [...v, e.enrollment_id] : v.filter(id => id !== e.enrollment_id))} /><span>{studentNames.get(e.enrollment_id) || `Слушатель ${index + 1} · имя пока не загружено`}{e.assignment_id ? " · тест уже подготовлен" : ""}{!e.can_prepare ? " · сейчас недоступно" : ""}</span></label>)}<Button disabled={!data.can_assign || !data.binding || !selected.length} onClick={() => void run(() => assignManagedRtnCourse(scope, selected, data.binding!.binding.id))}>Подготовить выбранным ({selected.length})</Button></fieldset>
-      <p className="text-sm text-muted-foreground">Сохранённых попыток подключённого банка: {data.attempts.length}. История обычных тестов остаётся в отчёте ниже.</p>
+      <section className="space-y-2" aria-label="Результаты подключённого теста">
+        <h4 className="font-medium">Результаты теста по банку Ростехнадзора</h4>
+        <p className="text-sm text-muted-foreground">Сохранённых попыток подключённого банка: {data.attempts.length}. История обычных тестов остаётся в отчёте ниже.</p>
+        {data.attempts.length > 0 && <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm" aria-label="Результаты теста по банку Ростехнадзора">
+          <thead><tr className="border-b"><th className="p-2">Слушатель</th><th className="p-2">Отправлено (местное время)</th><th className="p-2">Верных ответов</th><th className="p-2">Оценка</th><th className="p-2">Статус</th><th className="p-2">Прохождение</th></tr></thead>
+          <tbody>{data.attempts.map(attempt => {
+            const isCurrent = attempt.is_current_learning_context && currentEpochs.get(attempt.enrollment_id) === attempt.learning_epoch;
+            return <tr key={attempt.attempt_id} className="border-b align-top">
+              <td className="p-2">{studentNames.get(attempt.enrollment_id) || "Имя слушателя пока не загружено"}</td>
+              <td className="p-2">{attempt.submitted_at ? <time dateTime={attempt.submitted_at}>{new Date(attempt.submitted_at).toLocaleString("ru-RU")}</time> : "Ещё не отправлен"}</td>
+              <td className="p-2">{attempt.correct ?? "—"} / {attempt.total}</td>
+              <td className="p-2">{attempt.score === null ? "—" : String(attempt.score) + "%"}</td>
+              <td className="p-2">{attempt.status === "active" ? "В работе" : attempt.passed ? "Пройден" : "Не пройден"}</td>
+              <td className="p-2">{isCurrent ? "Текущее прохождение" : "Предыдущее прохождение"}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
+      </section>
     </>}
     {data?.can_configure && <details className="space-y-3"><summary className="cursor-pointer font-medium">Настройки администратора</summary>
       {setup.isError && <p role="alert">{setup.error instanceof Error ? setup.error.message : "Не удалось проверить настройки."}</p>}

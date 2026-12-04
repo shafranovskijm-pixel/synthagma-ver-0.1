@@ -414,7 +414,7 @@ export function CourseDetailsContent({
                   <EnrollmentHistory courseId={course.id} organizationId={organizationId || ""} courseName={course.title} />
                 </Suspense>
               )}
-              {activeTab === "tests" && <><ManagedRtnCourseManager courseId={course.id} organizationId={organizationId || ""} courseStudents={courseStudents} /><CourseTestReport courseId={course.id} courseName={course.title} organizationId={organizationId || ""} /></>}
+              {activeTab === "tests" && <><ManagedRtnCourseManager courseId={course.id} organizationId={organizationId || ""} courseStudents={h.courseStudents} /><CourseTestReport courseId={course.id} courseName={course.title} organizationId={organizationId || ""} /></>}
               {activeTab === "groups" && <CourseGroupsTab courseId={course.id} organizationId={organizationId || ""} refreshCallbacks={groupsCallbacks} />}
               {activeTab === "achievements" && organizationId && <CourseAchievementsTab courseId={course.id} organizationId={organizationId} />}
               {activeTab === "reminders" && (
@@ -459,7 +459,7 @@ export function CourseDetailsContent({
             <EnrollmentHistory courseId={course.id} organizationId={organizationId || ""} courseName={course.title} />
           </Suspense>
         )}
-        {activeTab === "tests" && <><ManagedRtnCourseManager courseId={course.id} organizationId={organizationId || ""} courseStudents={courseStudents} /><CourseTestReport courseId={course.id} courseName={course.title} organizationId={organizationId || ""} /></>}
+        {activeTab === "tests" && <><ManagedRtnCourseManager courseId={course.id} organizationId={organizationId || ""} courseStudents={h.courseStudents} /><CourseTestReport courseId={course.id} courseName={course.title} organizationId={organizationId || ""} /></>}
         {activeTab === "landing" && (
           <div className="space-y-4">
             <div className="bg-gradient-to-r from-primary/10 to-accent/10 rounded-xl p-4 border border-primary/20 cursor-pointer hover:shadow-md transition-all" onClick={() => h.navigate(`/course/${course.id}/landing-editor`)}>
