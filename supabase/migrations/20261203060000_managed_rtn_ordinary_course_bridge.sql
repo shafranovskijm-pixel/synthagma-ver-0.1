@@ -289,8 +289,8 @@ DECLARE a rtn_private.assignments;l managed_rtn_course_private.assignment_links;
   b:=managed_rtn_course_private.assert_new_binding(l.course_id);
   IF b.bank_id IS DISTINCT FROM a.bank_id THEN RAISE EXCEPTION 'managed_binding_assignment_changed' USING ERRCODE='40001';END IF;
   SELECT * INTO STRICT k FROM rtn_private.key_sets WHERE id=b.key_set_id;
-  INSERT INTO rtn_private.attempts(organization_id,assignment_id,student_user_id,release_id,title_snapshot,code_snapshot,question_snapshot,key_snapshot,total,managed_binding_revision_id,managed_enrollment_id,managed_learning_epoch)
-  VALUES(a.organization_id,a.id,a.student_user_id,b.release_id,k.display_title,(SELECT code FROM rtn_private.banks WHERE id=a.bank_id),rtn_private.public_questions(k.questions),k.questions,jsonb_array_length(k.questions),b.id,e.id,e.learning_progress_epoch)RETURNING*INTO t;
+  INSERT INTO rtn_private.attempts(organization_id,assignment_id,student_user_id,release_id,title_snapshot,code_snapshot,question_snapshot,key_snapshot,total,started_at,managed_binding_revision_id,managed_enrollment_id,managed_learning_epoch)
+  VALUES(a.organization_id,a.id,a.student_user_id,b.release_id,k.display_title,(SELECT code FROM rtn_private.banks WHERE id=a.bank_id),rtn_private.public_questions(k.questions),k.questions,jsonb_array_length(k.questions),clock_timestamp(),b.id,e.id,e.learning_progress_epoch)RETURNING*INTO t;
   UPDATE rtn_private.assignments SET status='in_progress'WHERE id=a.id;
  END IF;
  PERFORM rtn_private.record_activity(a.id,t.id,t.release_id,'attempt_start');

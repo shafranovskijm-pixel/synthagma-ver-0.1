@@ -520,5 +520,13 @@
     "detail_max_chars": 1000,
     "context_max_chars": 2000,
     "no_product_migration_edited_in_baseline00": true
+  },
+  "uninstalled_managed_start_wallclock_fix_dec4": {
+    "old_sql_sha256": "785edac661922c9f04de982b8c996bfb7a609c420079d537e528b2737a89d5e4",
+    "new_sql_sha256": "6294eedbbffcbb09ca47378b36877cdd852dfa35c6f19b5d8b5e88e5a451712d",
+    "changed_function": "managed_rtn_course_private.start_attempt",
+    "fix": "Only new managed attempt INSERT explicitly stamps started_at=clock_timestamp() after enrollment/actor/assignment locks. Keep original table default and legacy/resume code unchanged.",
+    "guard_attempt_exact": true,
+    "all37_other_functions_exact": true
   }
 }
