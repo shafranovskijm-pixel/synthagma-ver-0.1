@@ -1,7 +1,7 @@
 {
   "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
   "database": "managed_bridge_ci",
-  "baseline_manifest_sha256": "a930a8195bf15d12f5c186d10b513b61703601ce73676f45764a3549673b1852",
+  "baseline_manifest_sha256": "609b1c66283bce09e79dce2311dc2000c3480cc51e8479eac4066f8b20085cce",
   "baseline_scope": [
     "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
     "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
@@ -11,7 +11,8 @@
     "Real ordinary helper bodies are extracted from qualified-main SQL; uncaptured helper ACLs are not claimed as a full production ACL clone. Exact captured25+3 ACLs are reconstructed.",
     "check_function_bodies is temporarily false only while loading forward references, restored before new bridge precondition.",
     "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL.",
-    "The fourteen exact old migration blocks apply account-erasure and normative-review before scheduler; no fabricated readiness flag/column or weakened precondition."
+    "The fourteen exact old migration blocks apply account-erasure and normative-review before scheduler; no fabricated readiness flag/column or weakened precondition.",
+    "Baseline01 has one small placeholder, expanded in memory from four exact SHA-pinned INSERTs in the existing tracked public B1.1 source fixture; no duplicated original176 corpus, old runner import or network."
   ],
   "steps": [
     {
@@ -21,7 +22,7 @@
     },
     {
       "path": "baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
-      "sha256": "5237317ba985cc43e212a21a6e8fdfe09ec0815b355a9179b49de6a3eb131b32",
+      "sha256": "ab667ec2134359c07e5151101183b3f02d8d1719f8a32bc4be409ec0c1690594",
       "transactional": false
     },
     {
@@ -128,5 +129,11 @@
   "expected_case_count": 58,
   "local_execution_limit": "PG17 Windows binaries return 0xC0000005 even on --version; no local server/data directory initialized. Use designated fresh PostgreSQL17.11 CI service only.",
   "historical_baseline_prepared_manifest_sha256": "0a0374faba52cdbc6bd222a1ff3eecd0cc11c3284da486be28c5d92031d38d0f",
-  "baseline_manifest_path": "baseline/BASELINE_SOURCE_PROVENANCE.json"
+  "baseline_manifest_path": "baseline/BASELINE_SOURCE_PROVENANCE.json",
+  "captured_b11_fixture": {
+    "renderer_path": "render_captured_b11_fixture.py",
+    "renderer_sha256": "631ad163422aac76c87d64df2c64959be25dd9cffbae7c453c655410a26aa4e4",
+    "source_path": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
+    "source_sha256": "f21fb6b6fb74ece8b5c774a93cc2a01b25774e563d82fcc1c28f3c81a0655f53"
+  }
 }

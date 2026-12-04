@@ -1,6 +1,6 @@
 """NEW disposable bridge tests only; never connects to an arbitrary PostgreSQL host."""
 from pathlib import Path
-import argparse, hashlib, json, os, re, subprocess, sys, time
+import argparse, hashlib, json, os, re, runpy, subprocess, sys, time
 
 ROOT = Path(__file__).resolve().parents[3]
 TEST = Path(__file__).resolve().parent
@@ -25,7 +25,7 @@ def main():
     if sha(plan_path) != args.expected_plan_sha or sha(MIGRATION) != EXPECTED_MIGRATION:
         raise RuntimeError('Reviewed native plan or exact new migration changed')
     plan = json.loads(plan_path.read_text(encoding='utf-8'))
-    actual = {'status': 'RUNNING', 'migration_sha256': sha(MIGRATION), 'plan_sha256': sha(plan_path), 'steps': [], 'synthetic_only': True}
+    actual = {'status': 'RUNNING', 'migration_sha256': sha(MIGRATION), 'plan_sha256': sha(plan_path), 'steps': [], 'synthetic_auth_and_learner_data_only': True, 'captured_public_original_prerequisites': True}
     def save(): (OUT / 'ACTUAL_NATIVE_RECEIPT.json').write_text(json.dumps(actual, ensure_ascii=False, indent=2), encoding='utf-8')
     def psql(sql, label, transactional=False, expected_failure_state=None):
         command = ['docker', 'exec', '-i', '-e', 'PGPASSWORD=' + os.environ.get('PGPASSWORD', ''), container,
@@ -45,10 +45,24 @@ def main():
             raise RuntimeError(label + ' failed: ' + result.stderr[-5000:])
         return result.stdout
     try:
+        fixture_plan = plan['captured_b11_fixture']
+        renderer_path = TEST / 'render_captured_b11_fixture.py'
+        if fixture_plan['renderer_path'] != renderer_path.name or sha(renderer_path) != fixture_plan['renderer_sha256']:
+            raise RuntimeError('Reviewed captured B1.1 renderer changed')
+        renderer = runpy.run_path(str(renderer_path))
+        if fixture_plan['source_path'] != renderer['SOURCE_PATH'] or fixture_plan['source_sha256'] != renderer['SOURCE_SHA256']:
+            raise RuntimeError('Only the pinned already tracked B1.1 source is allowed')
+        baseline_path = TEST / 'baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql'
+        baseline_step = next(s for s in plan['steps'] if s['path'] == 'baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql')
+        if sha(baseline_path) != baseline_step['sha256']:
+            raise RuntimeError('Reviewed baseline01 placeholder source changed')
+        expanded_baseline, fixture_receipt = renderer['expand_captured_b11_fixture'](baseline_path.read_text(encoding='utf-8-sig'), ROOT)
+        actual['captured_baseline_fixture_inputs'] = fixture_receipt
+        save()
         version = psql("SELECT version();\nSELECT current_database();\n", '00_server_version')
         if not re.search(r'PostgreSQL 17\.', version) or 'managed_bridge_ci' not in version:
             raise RuntimeError('PostgreSQL17 disposable service not confirmed')
-        source_manifest = []
+        source_manifest = [{'path': str(renderer_path.relative_to(ROOT)), 'sha256': sha(renderer_path), 'kind': 'pinned_new_renderer'}, {'path': fixture_receipt['source_path'], 'sha256': fixture_receipt['source_sha256'], 'kind': 'already_tracked_captured_source_four_inserts_only'}]
         for index, step in enumerate(plan['steps'], 1):
             path = (TEST / step['path']).resolve()
             if (not path.is_relative_to(TEST) and path != MIGRATION.resolve()) or not path.is_file() or sha(path) != step['sha256']:
@@ -66,7 +80,11 @@ END;$mismatch$;
 """
                 psql(mismatch + path.read_text(encoding='utf-8-sig'), '07_negative_preimage_rollback', expected_failure_state='40001')
                 psql("SELECT lab.check('bridge.install.mismatch_rolled_back',to_regnamespace('managed_rtn_course_private') IS NULL AND (SELECT md5(pg_get_functiondef(oid))='37fe4b7fc4231c532367c5dab793abd4' FROM pg_proc WHERE oid='public.start_rtn_attempt(uuid)'::regprocedure));", '07_preimage_restored')
-            psql(path.read_text(encoding='utf-8-sig'), f'{index:02d}_' + path.stem, step['transactional'])
+            sql = expanded_baseline if path == baseline_path.resolve() else path.read_text(encoding='utf-8-sig')
+            if path == baseline_path.resolve():
+                source_manifest[-1]['executed_sql_utf8_lf_sha256'] = fixture_receipt['executed_sql_utf8_lf_sha256']
+                (OUT / 'EXACT_EXECUTED_SOURCE_MANIFEST.json').write_text(json.dumps(source_manifest, indent=2), encoding='utf-8')
+            psql(sql, f'{index:02d}_' + path.stem, step['transactional'])
         (OUT / 'EXACT_EXECUTED_SOURCE_MANIFEST.json').write_text(json.dumps(source_manifest, indent=2), encoding='utf-8')
         names_text = psql("SELECT coalesce(jsonb_agg(name ORDER BY name),'[]') FROM lab.results WHERE name LIKE 'bridge.%';", '99_results')
         names = json.loads(names_text.strip().splitlines()[-1])

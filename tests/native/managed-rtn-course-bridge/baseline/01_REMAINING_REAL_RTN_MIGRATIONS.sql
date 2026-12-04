@@ -3268,6 +3268,19 @@ END;$b11_closed_rule$;
 
 COMMIT;
 
+-- BEGIN NEW ISOLATED BASELINE B11 CAPTURED PREREQUISITE FIXTURE
+-- Public original source/bank/revision rows only, copied exactly from the qualified old native fixture.
+-- Required by the unchanged historical on-demand migration guard; not a new registration on the live service.
+-- Intentionally AFTER the B1.1 CHECK-only migration (which requires absence) and BEFORE answers' row snapshots.
+BEGIN;
+DO $fixture_only$BEGIN
+ IF current_database()<>'managed_bridge_ci' OR current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+ THEN RAISE EXCEPTION 'B11_CAPTURED_FIXTURE_ONLY_DISPOSABLE_PG17';END IF;
+END;$fixture_only$;
+-- MANAGED_BRIDGE_CAPTURED_B11_PREREQUISITES_PLACEHOLDER
+COMMIT;
+-- END NEW ISOLATED BASELINE B11 CAPTURED PREREQUISITE FIXTURE
+
 -- EXACT QUALIFIED MAIN SOURCE: 20261130120000_rtn_on_demand_answers.sql
 BEGIN;
 -- NEW additive on-demand answer preparation, org-owned public-content technical jobs.

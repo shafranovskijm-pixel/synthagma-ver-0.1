@@ -521,6 +521,7 @@ describe('CourseLearning text-homework integration and existing test controls', 
   const preparePage = (courseId = context.courseId) => {
     const lesson = { id: context.lessonId, course_id: courseId, type: 'homework', title: 'Практическое задание', content: 'Ответьте текстом' };
     pageScenario.state = {
+      managedRtnBridge: { discovery: false, blockOrdinaryTest: false, passport: null, checking: false, error: null },
       user: { id: context.userId }, navigate: vi.fn(), isMobile: false, contentRef: { current: null },
       course: { id: courseId, organization_id: context.organizationId, title: 'Тестовый курс', landing_content: null },
       lessons: [lesson], currentLesson: lesson, currentLessonIndex: 0,
