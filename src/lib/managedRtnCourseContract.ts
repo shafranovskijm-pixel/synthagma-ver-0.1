@@ -1,4 +1,4 @@
-import { isManagedRtnDate } from "./managedRtnCoursePassport";
+import { isManagedRtnDate, isManagedRtnOfficialDateEvidence } from "./managedRtnCoursePassport";
 import type { ManagedAttemptSummary, ManagedBindingPassport, ManagedReleasePassport, ManagedRtnContext, ManagedRtnCredit, ManagedRtnLearnerMetadata, ManagedRtnManagement, ManagedRtnSetup, ManagedRtnStudentLink } from "@/types/rtn-course-bridge";
 import type { RtnStudentAssignment } from "@/types/rostechnadzor";
 
@@ -54,7 +54,7 @@ function parsePassport(value: unknown, eligible: boolean): ManagedReleasePasspor
     || typeof b.is_current !== "boolean" || b.mode !== "replace_new_test"
     || !isManagedRtnUuid(bank.id) || bank.id !== b.bank_id || !isManagedRtnUuid(bank.parent_bank_id) || !text(bank.code) || !text(bank.title)
     || !["official_approved_on", "source_received_at", "learning_effective_from", "published_at"].every(k => date(d[k]))
-    || !isManagedRtnDate(d.official_edition_on) || !["approved_on", "effective_from", "edition_on"].includes(String(d.official_date_kind))
+    || !isManagedRtnOfficialDateEvidence(d.official_edition_on, d.official_date_kind)
     || !isManagedRtnDate(s.verified_at) || typeof s.primary_evidence_url !== "string" || !/^https:\/\/[^\s]+$/.test(s.primary_evidence_url)
     || typeof s.page_url !== "string" || typeof s.document_url !== "string"
     || !["last_checked_at", "last_success_at", "next_check_after"].every(k => date(s[k]))
