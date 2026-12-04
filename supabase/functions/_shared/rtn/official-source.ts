@@ -1,7 +1,7 @@
 import { createHttpFailureError } from './http-failure-diagnostics.ts';
 
 /** Public official documents only. No caller-controlled host, redirect, or storage path. */
-export type SourceRule = 'a1' | 'b1-1' | 'energy-xlsx';
+export type SourceRule = 'a1' | 'b1-1' | 'b9-3' | 'energy-xlsx';
 export type SourceDescriptor = {
   id: string;
   page_url: string;
@@ -113,6 +113,10 @@ export function discoverDocument(html: string, pageUrl: string, rule: SourceRule
       && /^Б\s*\.\s*1\s*\.\s*1(?:\.\s*|\s+)Эксплуатация\s+химически\s+опасных\s+производственных\s+объектов$/iu.test(label)
       && /\/Б\.1\.1(?:\.\s*|\s+)Эксплуатация химически опасных производственных объектов\.pdf$/iu.test(path)
       && new URL(url).pathname.startsWith(new URL('.', pageUrl).pathname)) matches.add(url);
+    if (rule === 'b9-3'
+      && /^Б\s*\.\s*9\s*\.\s*3(?:\.\s*|\s+)Эксплуатация\s+опасных\s+производственных\s+объектов,\s+на\s+которых\s+используются\s+подъемные\s+сооружения$/iu.test(label)
+      && /\/Б\.9\.3(?:\.\s*|\s+)Эксплуатация опасных производственных объектов, на которых используются подъемные сооружения\.pdf$/iu.test(path)
+      && new URL(url).pathname.startsWith(new URL('.', pageUrl).pathname)) matches.add(url);
     if (rule === 'energy-xlsx' && /\.xlsx$/i.test(path) && /(?:перечень|вопрос|тест)/iu.test(label) && /(?:excel|xlsx)/iu.test(label)) matches.add(url);
   }
   if (matches.size !== 1) throw new Error(matches.size ? 'OFFICIAL_AMBIGUOUS_DOCUMENT' : 'OFFICIAL_DOCUMENT_LINK_MISSING');
@@ -149,6 +153,15 @@ export function discoverB11Section(html: string, catalogUrl: string): string {
     /^Требования\s+промышленной\s+безопасности\s+в\s+химической,\s+нефтехимической\s+и\s+нефтегазоперерабатывающей\s+промышленности$/iu.test(x.label),
   ).map(x => x.url))];
   if (links.length !== 1) throw new Error('OFFICIAL_B11_SECTION_AMBIGUOUS');
+  return links[0];
+}
+
+/** One B9 category anchor; nearby B9 codes and unrelated NPA lists are excluded. */
+export function discoverB93Section(html: string, catalogUrl: string): string {
+  const links = [...new Set(officialLinks(html, catalogUrl).filter(x =>
+    /^Требования\s+промышленной\s+безопасности\s+к\s+подъемным\s+сооружениям$/iu.test(x.label),
+  ).map(x => x.url))];
+  if (links.length !== 1) throw new Error('OFFICIAL_B93_SECTION_AMBIGUOUS');
   return links[0];
 }
 

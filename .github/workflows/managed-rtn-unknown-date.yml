@@ -1,0 +1,88 @@
+name: Managed RTN unknown official date
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/managed-rtn-unknown-date.yml'
+      - 'supabase/migrations/20261204080000_managed_rtn_unknown_official_date.sql'
+      - 'tests/native/managed-rtn-unknown-date/**'
+      - 'src/lib/managedRtnCoursePassport.ts'
+      - 'src/lib/managedRtnCourseContract.ts'
+      - 'src/api/rtn-course-bridge.ts'
+      - 'src/components/organization/ManagedRtnCourseManager.tsx'
+      - 'src/lib/__tests__/managedRtnUnknownOfficialDate.test.ts'
+      - 'src/api/__tests__/rtn-course-bridge.source-evidence.test.ts'
+      - 'src/components/organization/__tests__/ManagedRtnCourseManager.source-evidence.test.tsx'
+permissions:
+  contents: read
+concurrency:
+  group: managed-rtn-unknown-date-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  unknown-date-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck real frontend
+        run: npx tsc --project tsconfig.app.json --noEmit
+      - name: Test actual date contract, API and administrative form
+        run: |
+          mkdir -p outputs/managed-rtn-unknown-date-contract
+          npx vitest run src/lib/__tests__/managedRtnCourseContract.test.ts src/lib/__tests__/managedRtnCoursePassport.test.ts src/lib/__tests__/managedRtnUnknownOfficialDate.test.ts src/api/__tests__/rtn-course-bridge.source-evidence.test.ts src/components/organization/__tests__/ManagedRtnCourseManager.source-evidence.test.tsx --reporter=json --outputFile=outputs/managed-rtn-unknown-date-contract/results.json
+      - name: Preserve contract proof
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: managed-rtn-unknown-date-contract-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/managed-rtn-unknown-date-contract/
+          if-no-files-found: warn
+          retention-days: 14
+  unknown-date-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.11-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: managed_bridge_ci_only
+          POSTGRES_DB: managed_bridge_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d managed_bridge_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      BRIDGE_ALLOW_ISOLATED_NATIVE_FIXTURE: '1'
+      PGHOST: '127.0.0.1'
+      PGDATABASE: managed_bridge_ci
+      PGUSER: postgres
+      PGPASSWORD: managed_bridge_ci_only
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Run exact old core, then the 38 NEW unknown-date checks
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python tests/native/managed-rtn-unknown-date/run_unknown_date_native.py --expected-plan-sha 9489b990cf49d0d5b5e60fb45b9c72a84659751dc4df4b6f43c9ad8718f7cde8
+      - name: Preserve exact source and native proof
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: managed-rtn-unknown-date-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            outputs/managed-rtn-unknown-date-native/
+            outputs/managed-rtn-course-bridge-native/
+          if-no-files-found: error
+          retention-days: 14

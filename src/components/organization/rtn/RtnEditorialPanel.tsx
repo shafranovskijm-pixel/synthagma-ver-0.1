@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
-import { getRtnEditorial, openRtnPaidRollout, publishRtnModule, registerRtnB11Source, reviewRtnModule, rtnEditorialWorker, type RtnRolloutRequest } from '@/api/rtn-editorial';
+import { getRtnEditorial, openRtnPaidRollout, publishRtnModule, registerRtnB11Source, registerRtnB93Source, reviewRtnModule, rtnEditorialWorker, type RtnRolloutRequest } from '@/api/rtn-editorial';
 import { RtnOfficialFileUpload } from './RtnOfficialFileUpload';
 import { RtnPrivateSourcePreparation } from './RtnPrivateSourcePreparation';
 
@@ -41,11 +41,15 @@ function RtnEditorialContent({ actorId, organizationId }: { actorId: string; org
   const query = useQuery({ queryKey: ['rtn-editorial', actorId], queryFn: getRtnEditorial, enabled: open, retry: false, staleTime: 0 });
   async function refresh() { await client.invalidateQueries({ queryKey: ['rtn-editorial'] }); await client.invalidateQueries({ queryKey: ['rtn-workspace'] }); }
   const mutation = useMutation({
-    mutationFn: async (action: 'bootstrap' | 'save' | 'publish' | 'rollout' | 'register-b11') => {
+    mutationFn: async (action: 'bootstrap' | 'save' | 'publish' | 'rollout' | 'register-b11' | 'register-b93') => {
       setNotice('');
       if (action === 'register-b11') {
         await registerRtnB11Source();
         return 'Источник Б.1.1 зарегистрирован. Загрузите официальный оригинал, чтобы сохранить вопросы. Учебные ответы проходят отдельную проверку.';
+      }
+      if (action === 'register-b93') {
+        await registerRtnB93Source();
+        return 'Источник Б.9.3 зарегистрирован. Загрузите официальный оригинал. Формулировки и учебные ответы сохраняются и проверяются отдельно.';
       }
       if (action === 'rollout') {
         const gate = query.data?.rollout;
@@ -119,7 +123,7 @@ function RtnEditorialContent({ actorId, organizationId }: { actorId: string; org
       {query.error && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{errorText(query.error)}</p><Button variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}>Повторить загрузку редакций</Button></div>}
       {data && !query.error && <>
         <RtnPrivateSourcePreparation workspace={data} organizationId={organizationId} onChanged={refresh} />
-        <div className="flex flex-wrap gap-2"><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" disabled={busy} onClick={() => mutation.mutate('bootstrap')}>Проверить подключение источников</Button><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" disabled={busy || data.sources.some(source => source.code === 'rtn-industrial-b1-1-public')} onClick={() => mutation.mutate('register-b11')}>{data.sources.some(source => source.code === 'rtn-industrial-b1-1-public') ? 'Б.1.1 зарегистрирован' : 'Подключить Б.1.1'}</Button><Button variant="ghost" disabled={busy} onClick={async () => { const result = await query.refetch(); if (!result.error) setRolloutRequest(null); }}>Обновить данные</Button></div>
+        <div className="flex flex-wrap gap-2"><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" disabled={busy} onClick={() => mutation.mutate('bootstrap')}>Проверить подключение источников</Button><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" disabled={busy || data.sources.some(source => source.code === 'rtn-industrial-b1-1-public')} onClick={() => mutation.mutate('register-b11')}>{data.sources.some(source => source.code === 'rtn-industrial-b1-1-public') ? 'Б.1.1 зарегистрирован' : 'Подключить Б.1.1'}</Button><Button className="max-sm:h-auto max-sm:min-h-10 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-left" variant="outline" title="Б.9.3 — эксплуатация опасных производственных объектов, на которых используются подъемные сооружения" disabled={busy || data.sources.some(source => source.code === 'rtn-industrial-b9-3-public')} onClick={() => mutation.mutate('register-b93')}>{data.sources.some(source => source.code === 'rtn-industrial-b9-3-public') ? 'Б.9.3 зарегистрирован' : 'Подключить Б.9.3'}</Button><Button variant="ghost" disabled={busy} onClick={async () => { const result = await query.refetch(); if (!result.error) setRolloutRequest(null); }}>Обновить данные</Button></div>
         {data.rollout && <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Этап запуска Ростехнадзора">
           <h3 className="text-sm font-semibold">{data.rollout.stage === 'paid' ? 'Включено в действующий доступ организаций' : 'Пилот: Техносервис и технические QA-организации'}</h3>
           <p className="text-xs text-muted-foreground">Учёт месячных лимитов: {data.rollout.quota_integration_ready ? 'подключён' : 'проходит проверку'}. Обработка удаления персональных данных: {data.rollout.privacy_integration_ready ? 'подключена' : 'проходит проверку'}.</p>
