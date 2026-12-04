@@ -166,12 +166,12 @@ function descriptor(sources: unknown[], id: string): SourceDescriptor {
   const source = found[0];
   if (source.parser !== 'industrial-pdf' && source.parser !== 'energy-xlsx'
     || (source.parser === 'industrial-pdf'
-      ? source.trusted_anchor_rule !== 'a1' && source.trusted_anchor_rule !== 'b1-1'
+      ? source.trusted_anchor_rule !== 'a1' && source.trusted_anchor_rule !== 'b1-1' && source.trusted_anchor_rule !== 'b9-3'
       : source.trusted_anchor_rule !== 'energy-xlsx')
     || typeof source.page_url !== 'string' || typeof source.document_url !== 'string'
     || source.last_sha256 !== null && (typeof source.last_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(source.last_sha256))) unavailable();
   return { id, page_url: source.page_url, document_url: source.document_url, parser: source.parser,
-    trusted_anchor_rule: source.parser === 'industrial-pdf' ? source.trusted_anchor_rule === 'b1-1' ? 'b1-1' : 'a1' : 'energy-xlsx', last_sha256: source.last_sha256 };
+    trusted_anchor_rule: source.parser === 'industrial-pdf' ? source.trusted_anchor_rule === 'b9-3' ? 'b9-3' : source.trusted_anchor_rule === 'b1-1' ? 'b1-1' : 'a1' : 'energy-xlsx', last_sha256: source.last_sha256 };
 }
 
 async function verifiedPrivateHash(stream: ReadableStream<Uint8Array>, expected: number, signal: AbortSignal): Promise<string> {

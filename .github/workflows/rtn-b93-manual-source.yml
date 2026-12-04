@@ -1,0 +1,109 @@
+name: B93 manual source closed-rule checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rtn-b93-manual-source.yml'
+      - 'tests/native/rtn-b93-manual-source/**'
+      - 'tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql'
+      - 'tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql'
+      - 'tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py'
+      - 'supabase/tests/rtn-answers-on-demand/standalone-template.sql'
+      - 'supabase/migrations/20261204070000_rtn_b93_manual_source_rule.sql'
+      - 'supabase/functions/_shared/rtn/**'
+      - 'supabase/functions/rtn-source-check/**'
+      - 'supabase/functions/rtn-source-upload/**'
+      - 'supabase/functions/rtn-source-cron/**'
+      - 'src/api/rtn-editorial.ts'
+      - 'src/api/rtn-b93-registration.test.ts'
+      - 'src/api/rtn-b11-registration.test.ts'
+      - 'src/components/organization/rtn/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vitest.config.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rtn-b93-addon-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  focused-node22:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Actual B93 frontend edge and existing B11 regressions
+        run: |
+          mkdir -p outputs/rtn-b93-manual-source-node22
+          node --version > outputs/rtn-b93-manual-source-node22/node.txt
+          node node_modules/vitest/vitest.mjs run src/api/rtn-b93-registration.test.ts src/components/organization/rtn/RtnEditorialB93Registration.test.tsx supabase/functions/_shared/rtn/b93-source.test.ts supabase/functions/_shared/rtn/b93-registration.test.ts supabase/functions/_shared/rtn/b93-worker-upload.test.ts src/api/rtn-b11-registration.test.ts supabase/functions/_shared/rtn/b11-registration.test.ts supabase/functions/_shared/rtn/b11-worker-upload.test.ts --maxWorkers=1 --reporter=json --outputFile=outputs/rtn-b93-manual-source-node22/focused-tests.json
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rtn-b93-node22-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/rtn-b93-manual-source-node22/
+          if-no-files-found: warn
+          retention-days: 14
+  edge-types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: '2.1.4'
+      - name: Actual three source entrypoints keep their existing runtime contract
+        run: |
+          deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-source-check/index.ts
+          deno check --config supabase/functions/rtn-source-check/deno.json --no-lock supabase/functions/rtn-source-upload/index.ts
+          deno check --config supabase/functions/rtn-source-cron/deno.json --no-lock supabase/functions/rtn-source-cron/index.ts
+  check-native17:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.11-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_b93_fixture_only
+          POSTGRES_DB: managed_bridge_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d managed_bridge_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      B93_ALLOW_ISOLATED_NATIVE_FIXTURE: '1'
+      PGHOST: '127.0.0.1'
+      PGDATABASE: managed_bridge_ci
+      PGUSER: postgres
+      PGPASSWORD: synthetic_b93_fixture_only
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Actual RTN baseline then only new B93 CHECK cases
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python tests/native/rtn-b93-manual-source/run_native.py --expected-plan-sha c0899d45b9d9dd3505432f88914f7474e8c74acd313d96cdf4ee30abae238de2
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rtn-b93-check-native17-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/rtn-b93-manual-source-native/
+          if-no-files-found: error
+          retention-days: 14
