@@ -2,7 +2,7 @@ import { httpFailureDiagnostic } from './http-failure-diagnostics.ts';
 
 const STAGES = [
   'read_claim', 'service_catalog_fetch', 'service_catalog_hash', 'service_catalog_decode', 'service_catalog_discover',
-  'question_catalog_fetch', 'question_catalog_hash', 'question_catalog_decode', 'a1_section_discover', 'b11_section_discover',
+  'question_catalog_fetch', 'question_catalog_hash', 'question_catalog_decode', 'a1_section_discover', 'b11_section_discover', 'b93_section_discover',
   'question_page_fetch', 'question_page_decode', 'question_page_hash', 'document_discover',
   'approval_title_discover', 'approval_title_fetch', 'approval_title_validate', 'approval_title_store',
   'document_fetch', 'document_validate', 'document_hash', 'document_store', 'normalization', 'prepare_completion',

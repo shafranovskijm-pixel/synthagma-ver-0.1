@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { isManagedRtnEpoch, isManagedRtnUuid, ManagedRtnResponseError, parseManagedRtnCredit, parseManagedRtnLearner, parseManagedRtnManagement, parseManagedRtnPassport, parseManagedRtnSetup } from "@/lib/managedRtnCourseContract";
 import type { ManagedBindingPassport } from "@/types/rtn-course-bridge";
+import { isManagedRtnOfficialDateEvidence, type ManagedRtnKnownDateKind } from "@/lib/managedRtnCoursePassport";
 
 export interface ManagedCourseScope { courseId: string; organizationId: string }
 export interface ManagedLearningScope extends ManagedCourseScope { enrollmentId: string; epoch: string }
@@ -91,12 +92,16 @@ export async function configureManagedRtnCourse(scope: ManagedCourseScope, testL
   const r = data as Record<string, unknown>;
   if (!r || r.course_id !== scope.courseId || r.organization_id !== scope.organizationId || r.configured !== true || r.replacement_required !== true || r.test_lesson_id !== testLessonId || r.parent_bank_id !== parentBankId) throw new ManagedRtnResponseError();
 }
-export async function recordManagedRtnSourceEvidence(input: { parentBankId: string; sourceRevisionId: string; sha256: string; officialDate: string; dateKind: string; url: string; note: string; accepted: boolean }) {
-  if (![input.parentBankId, input.sourceRevisionId].every(isManagedRtnUuid) || !/^[a-f\d]{64}$/i.test(input.sha256) || !/^\d{4}-\d{2}-\d{2}$/.test(input.officialDate)
-    || !["approved_on", "effective_from", "edition_on"].includes(input.dateKind) || !/^https:\/\/[^\s]+$/.test(input.url) || input.note.trim().length < 20) throw new ManagedRtnResponseError();
+export type ManagedRtnSourceEvidenceInput = { parentBankId: string; sourceRevisionId: string; sha256: string; url: string; note: string; accepted: boolean } & (
+  | { officialDate: string; dateKind: ManagedRtnKnownDateKind }
+  | { officialDate: null; dateKind: "unknown_date" }
+);
+export async function recordManagedRtnSourceEvidence(input: ManagedRtnSourceEvidenceInput) {
+  if (![input.parentBankId, input.sourceRevisionId].every(isManagedRtnUuid) || !/^[a-f\d]{64}$/i.test(input.sha256)
+    || !isManagedRtnOfficialDateEvidence(input.officialDate, input.dateKind) || !/^https:\/\/[^\s]+$/.test(input.url) || input.note.trim().length < 20 || input.note.trim().length > 4000 || typeof input.accepted !== "boolean") throw new ManagedRtnResponseError();
   const data = await call("admin_record_managed_rtn_source_evidence", { p_parent_bank_id: input.parentBankId, p_source_revision_id: input.sourceRevisionId, p_source_sha256: input.sha256, p_official_edition_on: input.officialDate, p_official_date_kind: input.dateKind, p_primary_evidence_url: input.url, p_review_note: input.note, p_accepted: input.accepted });
   const r = data as Record<string, unknown>;
-  if (!r || !isManagedRtnUuid(r.id) || r.source_revision_id !== input.sourceRevisionId || r.source_sha256 !== input.sha256 || r.verdict !== (input.accepted ? "accepted" : "withdrawn")) throw new ManagedRtnResponseError();
+  if (!r || !isManagedRtnUuid(r.id) || r.source_revision_id !== input.sourceRevisionId || r.source_sha256 !== input.sha256 || r.verdict !== (input.accepted ? "accepted" : "withdrawn") || r.official_date_kind !== input.dateKind || r.official_edition_on !== input.officialDate) throw new ManagedRtnResponseError();
 }
 export async function setManagedRtnSourcePolicy(organizationId: string, minimumDate: string | null) {
   if (!isManagedRtnUuid(organizationId) || !(minimumDate === null || /^\d{4}-\d{2}-\d{2}$/.test(minimumDate))) throw new ManagedRtnResponseError();
