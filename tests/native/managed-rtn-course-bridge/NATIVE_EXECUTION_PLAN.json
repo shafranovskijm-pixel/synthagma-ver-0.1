@@ -1,7 +1,7 @@
 {
   "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
   "database": "managed_bridge_ci",
-  "baseline_manifest_sha256": "0a0374faba52cdbc6bd222a1ff3eecd0cc11c3284da486be28c5d92031d38d0f",
+  "baseline_manifest_sha256": "a930a8195bf15d12f5c186d10b513b61703601ce73676f45764a3549673b1852",
   "baseline_scope": [
     "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
     "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
@@ -10,7 +10,8 @@
     "PLP hash fallback md5 is for unused fixture adapter only; not production cryptographic archive acceptance.",
     "Real ordinary helper bodies are extracted from qualified-main SQL; uncaptured helper ACLs are not claimed as a full production ACL clone. Exact captured25+3 ACLs are reconstructed.",
     "check_function_bodies is temporarily false only while loading forward references, restored before new bridge precondition.",
-    "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL."
+    "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL.",
+    "The fourteen exact old migration blocks apply account-erasure and normative-review before scheduler; no fabricated readiness flag/column or weakened precondition."
   ],
   "steps": [
     {
@@ -20,7 +21,7 @@
     },
     {
       "path": "baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
-      "sha256": "4c7f60208702fb99709eeb50c16b7832d8d0675cc5e05590f690890a1944ea02",
+      "sha256": "5237317ba985cc43e212a21a6e8fdfe09ec0815b355a9179b49de6a3eb131b32",
       "transactional": false
     },
     {
@@ -125,5 +126,7 @@
     "bridge.withdrawal_does_not_rewrite_historical_date"
   ],
   "expected_case_count": 58,
-  "local_execution_limit": "PG17 Windows binaries return 0xC0000005 even on --version; no local server/data directory initialized. Use designated fresh PostgreSQL17.11 CI service only."
+  "local_execution_limit": "PG17 Windows binaries return 0xC0000005 even on --version; no local server/data directory initialized. Use designated fresh PostgreSQL17.11 CI service only.",
+  "historical_baseline_prepared_manifest_sha256": "0a0374faba52cdbc6bd222a1ff3eecd0cc11c3284da486be28c5d92031d38d0f",
+  "baseline_manifest_path": "baseline/BASELINE_SOURCE_PROVENANCE.json"
 }

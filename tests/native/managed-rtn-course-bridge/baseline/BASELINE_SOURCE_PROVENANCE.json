@@ -11,7 +11,7 @@
     },
     {
       "path": "01_REMAINING_REAL_RTN_MIGRATIONS.sql",
-      "sha256": "4c7f60208702fb99709eeb50c16b7832d8d0675cc5e05590f690890a1944ea02",
+      "sha256": "5237317ba985cc43e212a21a6e8fdfe09ec0815b355a9179b49de6a3eb131b32",
       "transactional": false
     },
     {
@@ -416,5 +416,29 @@
       "sha256": "09e12004c4d30e1ab6ae97bde121ae3573060d3d8a4c85b2c052cac28e27df53",
       "bytes": 95035
     }
-  ]
+  ],
+  "assembly_order_correction_dec4": {
+    "reason": "Scheduler readiness depends on real account-erasure privacy flag and normative-review editorial column; chronological filenames do not express this prerequisite order",
+    "ordered_exact_old_migration_names": [
+      "20261114123000_rtn_account_erasure.sql",
+      "20261114124000_rtn_normative_review_admission.sql",
+      "20261114121000_rtn_source_scheduler.sql",
+      "20261120130000_rtn_global_updates.sql",
+      "20261120140000_rtn_personal_notifications.sql",
+      "20261120150000_rtn_news_ingestion.sql",
+      "20261120160000_rtn_source_failure_backoff.sql",
+      "20261122100000_rtn_question_review_policy_v2.sql",
+      "20261122133000_rtn_manual_source_backoff.sql",
+      "20261123100000_rtn_manual_source_import.sql",
+      "20261128103000_rtn_reviewed_question_annotations.sql",
+      "20261129150000_rtn_private_energy_normalization_and_pilot.sql",
+      "20261130100000_rtn_b11_source_rule.sql",
+      "20261130120000_rtn_on_demand_answers.sql"
+    ],
+    "all14_migration_block_bytes_unchanged": true,
+    "source_preimage_sha256": "4c7f60208702fb99709eeb50c16b7832d8d0675cc5e05590f690890a1944ea02",
+    "production_migrations_edited": false,
+    "scheduler_guard_unchanged": true,
+    "old_generator_notice": "Earlier prepare_baseline_sources_only.py remains historical; this assembly requires the reproducible fix_native_baseline_order_dec4.py correction and current pins"
+  }
 }

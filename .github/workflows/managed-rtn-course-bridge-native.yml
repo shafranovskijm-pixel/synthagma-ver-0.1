@@ -68,7 +68,7 @@ jobs:
         run: |
           mkdir -p outputs/managed-rtn-course-bridge-native
           git rev-parse HEAD > outputs/managed-rtn-course-bridge-native/head.txt
-          python tests/native/managed-rtn-course-bridge/run_bridge_native.py --expected-plan-sha ee6da5010b19e8e3965c2d7812148f160888197ce2a568d67d8a7c019102f50f
+          python tests/native/managed-rtn-course-bridge/run_bridge_native.py --expected-plan-sha 4b35adb8ad4002469bee1a28db305dfc2c38a81c1dc45318baf1fe3ddbf7e9b1
       - name: Upload exact source and native proof
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
