@@ -1,0 +1,117 @@
+{
+  "status": "FROZEN_CI_TEST_ONLY_PREPARATION_NOT_RUN",
+  "created_at_utc": "2026-12-04T14:09:57.186658+00:00",
+  "original_local_adapter_freeze_sha256": "e8333ae4fb002791b345975160f33c1b431c26297e26981789beb76a367f1468",
+  "author_manifest_sha256": "88e23f4bc79d92f4934ee857b985517aceb441295e5cde7bc36ebdbb8e3a3ebe",
+  "adapter_files": {
+    "bootstrap_v3_fixture.py": {
+      "bytes": 6360,
+      "sha256": "112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4"
+    },
+    "materialize_existing_inputs.py": {
+      "bytes": 1761,
+      "sha256": "3b7eb0b04ed7c89fac8494f0e7a523f5bb14d349a48495509ee92827e1a07ea3"
+    },
+    "new_v3_linux_remaining_cases.py": {
+      "bytes": 32713,
+      "sha256": "35e903eb70b8cce9af703558d0f055b8f7fdc8da0651a7ba835e6070fe9935fe"
+    },
+    "owned_linux_pg17.py": {
+      "bytes": 10008,
+      "sha256": "5ba1f8aab459662a60533cd776287c280af0ec9a3a5bf99da84fef7a17e460f2"
+    },
+    "owned_linux_wire.py": {
+      "bytes": 5894,
+      "sha256": "dfcf8a76bf56d91ba88534c06ceb9f1f433a55eb440d5e763622fb6268b83869"
+    },
+    "requirements-ci-parser.txt": {
+      "bytes": 93,
+      "sha256": "ccdbe6f58f6a0d17206359ad67855d20abffd26da5c4a3d675031bba35ac136a"
+    },
+    "root_ci_runtime.py": {
+      "bytes": 14802,
+      "sha256": "147042c2bd2600855ddf8eb83a282b4e89821b6d498e26e60692c69d2f89f1e0"
+    },
+    "setup_linux_fixture.py": {
+      "bytes": 3089,
+      "sha256": "21881c74a06a3afdc9a9201ecb7a7549c83bd784612be3aa326762985d36fab1"
+    }
+  },
+  "unchanged_inputs": {
+    "tests/native/managed-rtn-v3/README_CI_REMAINING.txt": "d7b2932ed4c9898ceba697b1b7b2e27ddb6935dc6934768e1558083a74f34133",
+    "tests/native/unknown-date-gate-v2/bind_unknown_gate_v2.py": "48789d92012bb6ef2d8d9c4d252f810b74036a01b284d7e8d80e0f73a2499217",
+    "tests/native/unknown-date-gate-v2/EXACT_UNKNOWN_DATE_MIGRATION.sql": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462",
+    "tests/native/unknown-date-gate-v2/prepare_unknown_gate_v2.py": "87e218fdf20691c5111468a9c1db0e838c97158e42dc99437cae3473bcc92a9a",
+    "tests/native/unknown-date-gate-v2/verify_unknown_postread.py": "682b64283bb93946ab08bf3188133a75bd187d7428ab861144347769c583f956",
+    "tests/native/managed-rtn-v3/author/bind_v3.py": "0b8e9f04658f637689f7abcb9b89808651b6e9d24d924e00d85b34279125396a",
+    "tests/native/managed-rtn-v3/author/EXACT_CANONICAL_695_NOT_EXECUTED.sql": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462",
+    "tests/native/managed-rtn-v3/author/FROZEN_V3_AUTHOR_PACKAGE.json": "88e23f4bc79d92f4934ee857b985517aceb441295e5cde7bc36ebdbb8e3a3ebe",
+    "tests/native/managed-rtn-v3/author/PAIR_FALSE_DEPARSE_EXPECTED_PENDING_NATIVE.txt": "6dd8509999cd0ee1d5350bf1379436e2deeb6f1e3292db84b2ed79c62d6acf09",
+    "tests/native/managed-rtn-v3/author/READONLY_COMMITTED_695_POSTREAD_V3.sql": "5cb557a13d135167d83129523e7feb61f4b36354b870659b9f12e672b4374935",
+    "tests/native/managed-rtn-v3/author/READONLY_STATIC_QUALIFICATION_V3.sql": "f0d5585c6bd8228c302f43a2eaa1d7ef34b0598bc16965eff2389f754913573a",
+    "tests/native/managed-rtn-v3/author/SINGLE_STATEMENT_STATE83_AND_CATALOG14.sql": "1b6cee96f2d1f5aae88438099c118cdb077967fb8d9c43d326cf36f5cbafe2e5",
+    "tests/native/managed-rtn-v3/author/STATIC_AND_SERVER_CAPTURE_PLAN.json": "447439565c9d3c7a8e28868cb0b3df45513a6e3a9ab66dfb0db8502e9253b846",
+    "tests/native/managed-rtn-v3/author/STATIC_BOUND_SINGLE_DO_V3_TEMPLATE.sql": "d18b1336a328f866799f82ab830fc4bbbe6b37322ad635ff00a03f5615a3771a",
+    "tests/native/managed-rtn-v3/author/verify_v3_postread.py": "334f3b054121a93926903a7fb4847613e94374bfbef32591e86ca9380bd97885",
+    "tests/native/managed-rtn-v3/native/CI_SOURCE_PROFILE.json": "a860b1c25dd4dd4cbfb0b29089e20be135f764154fb49def0c92cbb6b6325f65",
+    "tests/native/managed-rtn-v3/native/NATIVE_WINDOWS_PARTIAL_AND_HANDOFF.json": "751a843dfbbf2705be1d79ea5366496134fb390397418bd4c6bd9ad78d5db719",
+    "tests/native/managed-rtn-v3/native/V3_NEW_NATIVE_VALIDATION_PLAN_R2.json": "5119a7eded1a16d93687dfc04cdde53ee2094f5eceaec29bef71bb20b1dcab5c",
+    "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a",
+    "tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql": "ab667ec2134359c07e5151101183b3f02d8d1719f8a32bc4be409ec0c1690594",
+    "tests/native/managed-rtn-course-bridge/baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql": "d4ab7a270509c1a174e6d85c9594b8ade091b3392a4756a0d7c9799bb262b0c8",
+    "tests/native/managed-rtn-course-bridge/baseline/03_REAL_ORDINARY_HELPER_BODIES.sql": "e956f635c42b01b8ba0b4f75c6e022612b2c7e82aa1c1cfd12f6cbc55f688cd0",
+    "tests/native/managed-rtn-course-bridge/baseline/04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql": "d7f293d3011e45198926d1c6c3479da24f893dc9c6ada2b6555bad92e224887e",
+    "tests/native/managed-rtn-course-bridge/baseline/05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql": "c9109adbd7ff52d7a9e9da833fb95dc0ca7475a042c0c29ff9e79feed5f4030a",
+    "tests/native/managed-rtn-course-bridge/baseline/06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql": "11411be93715252e27befa126326ef9e7c4218919ea6340c1088c25a7f0bb92c",
+    "tests/native/managed-rtn-course-bridge/07_preinstall_old_rows.sql": "056a032f40abdd67b9a2cc9cf94a9587fa4051d3580529583b4829bb0c05a6c2",
+    "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py": "3a7a764eb98e529dc9ab92da5ae10f1d72485ec07d7c91187e08da827f351378",
+    "supabase/tests/rtn-answers-on-demand/standalone-template.sql": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8",
+    "supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql": "d8cf376c563465f8ae283916f88460f55aacff9a67f4c277ada5db62bd926165",
+    "supabase/migrations/20261204070000_rtn_b93_manual_source_rule.sql": "ac7817887ed4718d683c5ee1c9efaca49ca6c261e8b8bd95efccd4e35256f0d8",
+    "supabase/migrations/20261204080000_managed_rtn_unknown_official_date.sql": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462"
+  },
+  "windows_seven_proofs_externally_retained": true,
+  "linux_selected_remaining31": [
+    "v3.static.core38_planner_security_metadata_changed",
+    "v3.static.role_membership_changed",
+    "v3.static.policy_changed",
+    "v3.static.trigger_changed",
+    "v3.static.inventory_same_count_changed",
+    "v3.static.attribute_changed",
+    "v3.fresh.auth_rows_before_start",
+    "v3.fresh.corpus_rows_before_start",
+    "v3.fresh.sequence_before_start",
+    "v3.fresh.source_retry_before_start",
+    "v3.fresh.physical_statistics_before_start",
+    "v3.rollback.same_transaction_data_side_effect",
+    "v3.rollback.concurrent_corpus_write",
+    "v3.rollback.concurrent_auth_write",
+    "v3.scope.concurrent_other_org_public_change_ignored",
+    "v3.rollback.canonical_internal_error",
+    "v3.rollback.final_after_ledger_failure",
+    "v3.rollback.receipt_corrupted_on_insert",
+    "v3.clock.old_external_approval_time_irrelevant",
+    "v3.clock.actual_server_times_and_freshness",
+    "v3.clock.expiry_before_ddl_fault_branch",
+    "v3.clock.expiry_after_ledger_fault_branch",
+    "v3.success.replay_rejected",
+    "v3.receipt.wrong_canonical_or_cardinality",
+    "v3.receipt.multiline_or_trailing_sql",
+    "v3.receipt.unknown_prefix",
+    "v3.receipt.pii_or_raw_text_key",
+    "v3.receipt.corrupt_phase_counts_hashes",
+    "v3.receipt.invalid_times",
+    "v3.receipt.duplicate_json_keys",
+    "v3.receipt.executed_query_digest_mismatch"
+  ],
+  "runtime": "root-created postgres:17.11-bookworm",
+  "dependency": "ephemeral CI only pglast==7.25 pinned Linuxcp312wheel",
+  "all38_executed_on_linux": false,
+  "runtime_execution_by_preparer": 0,
+  "host_packages_installed": 0,
+  "disclosed_setup_outside_lesson_seed_count": 1,
+  "same_pending_outside_case_exact_changed_rows": {
+    "courses": 1,
+    "lessons": 1
+  }
+}
