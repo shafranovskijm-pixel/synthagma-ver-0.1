@@ -4,7 +4,7 @@ import hashlib
 import re
 
 SOURCE_PATH = 'supabase/tests/rtn-answers-on-demand/standalone-template.sql'
-SOURCE_SHA256 = 'f21fb6b6fb74ece8b5c774a93cc2a01b25774e563d82fcc1c28f3c81a0655f53'
+SOURCE_SHA256 = '6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8'
 PLACEHOLDER = '-- MANAGED_BRIDGE_CAPTURED_B11_PREREQUISITES_PLACEHOLDER'
 TABLE_STATEMENT_SHA256 = (
     ('sources', '3e50b6d453e11ddf44e35640b87914d8485c4e76fe31f76dde51abd403f86603'),

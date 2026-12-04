@@ -443,9 +443,9 @@
   },
   "captured_b11_prerequisite_renderer_dec4": {
     "renderer_path": "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py",
-    "renderer_sha256": "631ad163422aac76c87d64df2c64959be25dd9cffbae7c453c655410a26aa4e4",
+    "renderer_sha256": "3a7a764eb98e529dc9ab92da5ae10f1d72485ec07d7c91187e08da827f351378",
     "existing_source_path": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
-    "existing_source_sha256": "f21fb6b6fb74ece8b5c774a93cc2a01b25774e563d82fcc1c28f3c81a0655f53",
+    "existing_source_sha256": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8",
     "statement_sha256_lf": [
       "3e50b6d453e11ddf44e35640b87914d8485c4e76fe31f76dde51abd403f86603",
       "0b10b87931d1fb5d01c0803872b12982bc87c814a796750d510c6b129768530b",
@@ -458,6 +458,7 @@
     "all14_original_migration_bodies_unchanged": true,
     "placement": "After B11 CHECK-only migration and before on-demand migration row snapshots/guard",
     "no_http_or_old_runner_import_or_test_execution": true,
-    "scope": "Four already tracked public source/bank/sourceRevision/raw176 normalization INSERTs only; no learner/auth/keys/results; last_success_at stays NULL"
+    "scope": "Four already tracked public source/bank/sourceRevision/raw176 normalization INSERTs only; no learner/auth/keys/results; last_success_at stays NULL",
+    "source_byte_representation": "Exact Git blob LF bytes225225; Windows CRLF checkout is not an additional accepted source hash"
   }
 }
