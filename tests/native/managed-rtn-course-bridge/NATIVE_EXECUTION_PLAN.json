@@ -1,0 +1,129 @@
+{
+  "status": "PREPARED_NEW_NATIVE_CASES_NOT_EXECUTED",
+  "database": "managed_bridge_ci",
+  "baseline_manifest_sha256": "0a0374faba52cdbc6bd222a1ff3eecd0cc11c3284da486be28c5d92031d38d0f",
+  "baseline_scope": [
+    "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
+    "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
+    "Legacy UC erasure domains use existing empty-domain adapters from released native fixture. No whole-product erasure claim.",
+    "Final-test-photo/storage object adapters are synthetic false/true and no actual camera/Storage acceptance.",
+    "PLP hash fallback md5 is for unused fixture adapter only; not production cryptographic archive acceptance.",
+    "Real ordinary helper bodies are extracted from qualified-main SQL; uncaptured helper ACLs are not claimed as a full production ACL clone. Exact captured25+3 ACLs are reconstructed.",
+    "check_function_bodies is temporarily false only while loading forward references, restored before new bridge precondition.",
+    "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL."
+  ],
+  "steps": [
+    {
+      "path": "baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "sha256": "f1f366f0b87dced12777c7f327f09af2d36060ae060e2ee056ce0378281cd665",
+      "transactional": false
+    },
+    {
+      "path": "baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "sha256": "4c7f60208702fb99709eeb50c16b7832d8d0675cc5e05590f690890a1944ea02",
+      "transactional": false
+    },
+    {
+      "path": "baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
+      "sha256": "52a895c82f548ae86e5723f5dc81da6c10d6bc0ac974d3ff9581d94c12b1d383",
+      "transactional": true
+    },
+    {
+      "path": "baseline/03_REAL_ORDINARY_HELPER_BODIES.sql",
+      "sha256": "e956f635c42b01b8ba0b4f75c6e022612b2c7e82aa1c1cfd12f6cbc55f688cd0",
+      "transactional": true
+    },
+    {
+      "path": "baseline/04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql",
+      "sha256": "d7f293d3011e45198926d1c6c3479da24f893dc9c6ada2b6555bad92e224887e",
+      "transactional": true
+    },
+    {
+      "path": "baseline/05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql",
+      "sha256": "c9109adbd7ff52d7a9e9da833fb95dc0ca7475a042c0c29ff9e79feed5f4030a",
+      "transactional": true
+    },
+    {
+      "path": "baseline/06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql",
+      "sha256": "11411be93715252e27befa126326ef9e7c4218919ea6340c1088c25a7f0bb92c",
+      "transactional": true
+    },
+    {
+      "path": "07_preinstall_old_rows.sql",
+      "sha256": "6bed35f94cc5550fb5dc172efeae5fea55b44244c1a83f9d13f2d8613ef4ad3d",
+      "transactional": true
+    },
+    {
+      "path": "../../../supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql",
+      "sha256": "09e12004c4d30e1ab6ae97bde121ae3573060d3d8a4c85b2c052cac28e27df53",
+      "transactional": false
+    },
+    {
+      "path": "11_bridge_cases.sql",
+      "sha256": "c5209a3a7e201f41e7af2417d6ca2c9ef04ae677110f482e27c15279c7a308e6",
+      "transactional": true
+    }
+  ],
+  "expected_cases": [
+    "bridge.LP_OLD_identity_checked_across_org",
+    "bridge.active_keeps_old_release_after_head_switch",
+    "bridge.active_resumes_after_service_and_head_stop",
+    "bridge.assignment_CAS_rejects_stale_binding",
+    "bridge.bank_entitlement_denied_metadata",
+    "bridge.bank_entitlement_denied_old_questions",
+    "bridge.configured_blocks_new_scalar",
+    "bridge.configured_required_persists_without_head",
+    "bridge.credit_retry_idempotent",
+    "bridge.erasure_context_closed",
+    "bridge.explicit_credit_target_exact",
+    "bridge.failed_cannot_credit",
+    "bridge.failed_current_epoch_prevents_manual_completion",
+    "bridge.foreign_staff_denied",
+    "bridge.foreign_student_denied",
+    "bridge.history_still_exact_after_access_changes",
+    "bridge.install.empty_registry",
+    "bridge.install.empty_service",
+    "bridge.install.empty_source_proof",
+    "bridge.install.mismatch_rolled_back",
+    "bridge.install.private_functions_owner_only",
+    "bridge.install.private_tables_sequences_owner_only",
+    "bridge.install.sandbox_cannot_assign",
+    "bridge.install.sandbox_cannot_read_source",
+    "bridge.latest_withdrawal_blocks_new_binding",
+    "bridge.learner_cannot_configure",
+    "bridge.link_delete_without_erasure_context_denied",
+    "bridge.manual_proof_accepted_without_http_success",
+    "bridge.minimum_filters_new_eligibility",
+    "bridge.multianswer_incomplete_is_not_passed",
+    "bridge.new_epoch_uses_new_release",
+    "bridge.no_proof_no_binding",
+    "bridge.nonpersonal_pins_exact_after_erasure",
+    "bridge.old_epoch_cannot_recredit",
+    "bridge.old_epoch_history_read_only",
+    "bridge.old_scalar_results_exact",
+    "bridge.other_course_enrollment_exact",
+    "bridge.other_learner_attempt_exact_after_erasure",
+    "bridge.other_learner_link_exact_after_erasure",
+    "bridge.other_practice_not_faked",
+    "bridge.passed_row_immutable_after_epoch",
+    "bridge.preinstall_old_rows_exact_after_full_flow",
+    "bridge.preinstall_old_rows_projection_exact",
+    "bridge.reading_passed_history_does_not_credit",
+    "bridge.real_erasure_RPC_succeeded",
+    "bridge.real_erasure_removed_new_links",
+    "bridge.real_erasure_removed_subject_attempts",
+    "bridge.real_multianswer_pass",
+    "bridge.reload_history_identifies_passed_current_epoch",
+    "bridge.resume.same_snapshot_and_attempt",
+    "bridge.reviewed_key_row_exact",
+    "bridge.start.assignment_id_is_authoritative",
+    "bridge.start.no_raw_answer_key",
+    "bridge.unconfigured.actual_metadata_allows_ordinary",
+    "bridge.unit.assignment_contract_complete",
+    "bridge.unpublished_blocks_start",
+    "bridge.unpublished_explicit_state",
+    "bridge.withdrawal_does_not_rewrite_historical_date"
+  ],
+  "expected_case_count": 58,
+  "local_execution_limit": "PG17 Windows binaries return 0xC0000005 even on --version; no local server/data directory initialized. Use designated fresh PostgreSQL17.11 CI service only."
+}

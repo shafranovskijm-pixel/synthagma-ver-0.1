@@ -139,6 +139,7 @@ export function canAssignRtnBank(bank: RtnBank): boolean {
 }
 
 export interface RtnStudentAssignment extends RtnReviewPolicySummary {
+  managed_course?: import("./rtn-course-bridge").ManagedRtnStudentLink | null;
   id: string;
   assignment_id: string;
   organization_id: string;
@@ -183,6 +184,7 @@ export interface RtnAttemptDraft {
 }
 
 export interface RtnAttempt {
+  managed_context?: import("./rtn-course-bridge").ManagedRtnContext;
   attempt_id: string;
   assignment_id?: string;
   release_id: string;

@@ -1,0 +1,78 @@
+name: Managed RTN ordinary-course bridge native
+on:
+  pull_request:
+    paths:
+      - 'src/api/rostechnadzor.ts'
+      - 'src/api/rtn-course-bridge.ts'
+      - 'src/components/course-learning/ManagedRtnBankPassport.tsx'
+      - 'src/components/course-learning/ManagedRtnCourseTest.tsx'
+      - 'src/components/organization/CourseDetailsContent.tsx'
+      - 'src/components/organization/ManagedRtnCourseManager.tsx'
+      - 'src/components/student/rtn/rtnTrainingProvider.ts'
+      - 'src/components/student/rtn/StudentRtnCourses.tsx'
+      - 'src/components/student/rtn/useRtnDraftSync.ts'
+      - 'src/hooks/course-learning/useCourseLearningFacade.ts'
+      - 'src/hooks/course-learning/useManagedRtnCourseBridge.ts'
+      - 'src/lib/__tests__/managedRtnCourseContract.test.ts'
+      - 'src/lib/__tests__/managedRtnCourseFixtures.ts'
+      - 'src/lib/__tests__/managedRtnCoursePassport.test.ts'
+      - 'src/lib/__tests__/managedRtnDiscoveryAndProvider.test.ts'
+      - 'src/lib/managedRtnCourseContract.ts'
+      - 'src/lib/managedRtnCourseDiscovery.ts'
+      - 'src/lib/managedRtnCoursePassport.ts'
+      - 'src/lib/managedRtnTrainingProvider.ts'
+      - 'src/pages/CourseLearning.tsx'
+      - 'src/types/rostechnadzor.ts'
+      - 'src/types/rtn-course-bridge.ts'
+      - 'supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql'
+      - '.github/workflows/managed-rtn-course-bridge-native.yml'
+      - 'tests/native/managed-rtn-course-bridge/**'
+permissions:
+  contents: read
+concurrency:
+  group: managed-rtn-course-bridge-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  bridge-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.11-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: managed_bridge_ci_only
+          POSTGRES_DB: managed_bridge_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d managed_bridge_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      BRIDGE_ALLOW_ISOLATED_NATIVE_FIXTURE: '1'
+      PGHOST: '127.0.0.1'
+      PGDATABASE: managed_bridge_ci
+      PGUSER: postgres
+      PGPASSWORD: managed_bridge_ci_only
+      PG_CONTAINER: ${{ job.services.postgres.id }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check out reviewed candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Run only the 58 NEW bridge native checks
+        run: |
+          mkdir -p outputs/managed-rtn-course-bridge-native
+          git rev-parse HEAD > outputs/managed-rtn-course-bridge-native/head.txt
+          python tests/native/managed-rtn-course-bridge/run_bridge_native.py --expected-plan-sha ee6da5010b19e8e3965c2d7812148f160888197ce2a568d67d8a7c019102f50f
+      - name: Upload exact source and native proof
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: managed-rtn-course-bridge-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/managed-rtn-course-bridge-native/
+          if-no-files-found: error
+          retention-days: 14

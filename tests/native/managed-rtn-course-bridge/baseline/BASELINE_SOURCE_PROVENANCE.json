@@ -1,0 +1,420 @@
+{
+  "status": "PREPARED_ONLY_NEW_BASELINE_NOT_EXECUTED_NOT_NATIVE_ACCEPTANCE",
+  "database": "managed_bridge_ci",
+  "qualified_main_commit": "269901dec8e12f4d294fc53ed5575f32f8496ee8",
+  "qualified_main_tree": "beee5c06bfa68c7946e6ede71cafafafda1cfce8",
+  "sql_steps": [
+    {
+      "path": "00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "sha256": "f1f366f0b87dced12777c7f327f09af2d36060ae060e2ee056ce0378281cd665",
+      "transactional": false
+    },
+    {
+      "path": "01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "sha256": "4c7f60208702fb99709eeb50c16b7832d8d0675cc5e05590f690890a1944ea02",
+      "transactional": false
+    },
+    {
+      "path": "02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
+      "sha256": "52a895c82f548ae86e5723f5dc81da6c10d6bc0ac974d3ff9581d94c12b1d383",
+      "transactional": true
+    },
+    {
+      "path": "03_REAL_ORDINARY_HELPER_BODIES.sql",
+      "sha256": "e956f635c42b01b8ba0b4f75c6e022612b2c7e82aa1c1cfd12f6cbc55f688cd0",
+      "transactional": true
+    },
+    {
+      "path": "04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql",
+      "sha256": "d7f293d3011e45198926d1c6c3479da24f893dc9c6ada2b6555bad92e224887e",
+      "transactional": true
+    },
+    {
+      "path": "05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql",
+      "sha256": "c9109adbd7ff52d7a9e9da833fb95dc0ca7475a042c0c29ff9e79feed5f4030a",
+      "transactional": true
+    },
+    {
+      "path": "06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql",
+      "sha256": "11411be93715252e27befa126326ef9e7c4218919ea6340c1088c25a7f0bb92c",
+      "transactional": true
+    }
+  ],
+  "captured_function_pins": [
+    {
+      "signature": "public.get_rtn_assignment(uuid)",
+      "definition_md5": "e232a464f9829347574a4dcf72008e44",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.get_rtn_attempt(uuid)",
+      "definition_md5": "31ad768d48c58456b734f6f3bedc6f1a",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.get_rtn_attempt_draft(uuid)",
+      "definition_md5": "63c9f9dbfe1b9dad67bd5b35c50a731d",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.get_rtn_student_workspace()",
+      "definition_md5": "6af57ee9815f25c379b330c91d558d90",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.get_rtn_workspace(uuid)",
+      "definition_md5": "a6c8be89e9b739562aab66793e56589e",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.record_rtn_material_open(uuid,uuid)",
+      "definition_md5": "e8ecc0ce7c54309dbfe5776d1c65542c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.save_rtn_attempt_draft(uuid,jsonb,bigint)",
+      "definition_md5": "e3cf2f0dd76b1d0e7f35723d3ff4b173",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.start_rtn_attempt(uuid)",
+      "definition_md5": "37fe4b7fc4231c532367c5dab793abd4",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "public.submit_rtn_attempt(uuid,jsonb)",
+      "definition_md5": "0524baaa0aef9956d515b2b442f03ff8",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.assert_bank_normative_current(uuid,timestamp with time zone)",
+      "definition_md5": "07787fe1ef43b0b199a280336c4724e5",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.assert_entitled(uuid,uuid)",
+      "definition_md5": "d537fd1ff35dc92f7fecdf3e122d3335",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.assert_normative_current(uuid,timestamp with time zone)",
+      "definition_md5": "62c65533a412ad590e1c04bef8bce365",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.assert_staff(uuid,text)",
+      "definition_md5": "33aaefb87c1524e5e4e79278d72ed873",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.editorial_deadline(jsonb,timestamp with time zone)",
+      "definition_md5": "6737efba78fd1dce5d633cb3d89c7147",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.normative_bounds(jsonb,jsonb)",
+      "definition_md5": "1f5887a8b50e3446d271e119d582472c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.valid_materials(jsonb)",
+      "definition_md5": "21dcbb915d6dfee80d22b365f3a995d4",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.valid_reviewed_question_annotations(jsonb,jsonb,text)",
+      "definition_md5": "63612ae509fa45d50a37f972bd5a1f09",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "public.complete_own_course_enrollment_at_epoch(uuid,text)",
+      "definition_md5": "18f1b80d13d9b70f32a2f41f4098561f",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.lpr_lock_own_enrollment(uuid,text,boolean)",
+      "definition_md5": "02f82458b1cdb050960b14dfe86996d4",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.lpr_start_test_attempt(uuid,uuid,text,boolean)",
+      "definition_md5": "f243d6f4dde4635f7762d96b45bc2cca",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.lpr_submit_test_attempt(uuid,jsonb,text,boolean)",
+      "definition_md5": "df49d50498f25ba477eae7fc8ee4e908",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.reset_course_learning_progress(uuid,uuid)",
+      "definition_md5": "03894176f51070e9293150e52aabe396",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.save_own_lesson_progress(uuid,uuid,text,boolean,real,real,integer)",
+      "definition_md5": "e5db4f0576d276876c9eb5b7dd2880f1",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.start_test_attempt(uuid,uuid)",
+      "definition_md5": "48fa3971adcb66cb8e6db14e8937f111",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.submit_test_attempt(uuid,jsonb)",
+      "definition_md5": "e2287435cdbf01147a9c903dd57e92ed",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres,sandbox_exec_atxwvjxbqjgkbjlhsdch=X/postgres}"
+    },
+    {
+      "signature": "public.uc_enrollment_is_withdrawn(uuid)",
+      "definition_md5": "36acf51d0afe2fa1306e03167b7485c1",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.erasure_allowed(uuid)",
+      "definition_md5": "e91a2babfcdad4f76548898f48be48b9",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "rtn_private.reserve_monthly_completion(uuid,uuid)",
+      "definition_md5": "fd3b1b34c3b03ab26d76ad5e29471385",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    }
+  ],
+  "critical_course_gate_sources": [
+    {
+      "name": "can_access_course_as_learner",
+      "source_migration": "20261106120000_organization_billing_hold.sql",
+      "ddl_sha256": "97f311087db27b85c92a07915e2897f9a8863bdf7a2031cda9d9841a04f26e02",
+      "stub": false
+    },
+    {
+      "name": "can_access_course",
+      "source_migration": "20260728072432_172e4e18-e52e-495d-b1ff-d3e5d3c04b9d.sql",
+      "ddl_sha256": "8be265f0b0a68f026c80fffb6edce32cbdf2e1043e11c1cff43f40dc04116ba6",
+      "stub": false
+    }
+  ],
+  "disclosed_adapters": [
+    "Synthetic auth.uid/auth.role read lab settings only; no real JWT/Auth.",
+    "Critical can_access_course and can_access_course_as_learner bodies are exact qualified-main sources, including deliberate publication-ignoring learner behavior. Bridge must enforce publication itself.",
+    "Legacy UC erasure domains use existing empty-domain adapters from released native fixture. No whole-product erasure claim.",
+    "Final-test-photo/storage object adapters are synthetic false/true and no actual camera/Storage acceptance.",
+    "PLP hash fallback md5 is for unused fixture adapter only; not production cryptographic archive acceptance.",
+    "Real ordinary helper bodies are extracted from qualified-main SQL; uncaptured helper ACLs are not claimed as a full production ACL clone. Exact captured25+3 ACLs are reconstructed.",
+    "check_function_bodies is temporarily false only while loading forward references, restored before new bridge precondition.",
+    "No old runner module imported or old tests/outputs executed. Pure build_setup AST only generates baseline SQL."
+  ],
+  "limits": [
+    "Executor/CI runner must enforce its designated isolated service and loopback client PGHOST; database name must be managed_bridge_ci and PostgreSQL17. Docker service inet_server_addr may be an internal bridge address, so SQL does not mislabel it a production connection or require server-side127.0.0.1.",
+    "No old PB3/PB4 clusters. Record every new baseline step/error.",
+    "Real RTN rollout/preimage assertions are included unchanged; no promise they pass until actually run. Diagnose a failing old prerequisite from source, never weaken NEW bridge precondition to make fixture pass.",
+    "This preparation does not install the bridge and includes no bridge test cases. Author writes and runs NEW cases separately."
+  ],
+  "sources": [
+    {
+      "name": "ACTUAL_BRIDGE_SERVER_QUALIFICATION_READONLY_20261202.json",
+      "sha256": "bda9b53a643a3edd0179e950d7b90a4d2ccd2c4d7b4ac0dcb64b257413957b2c",
+      "bytes": 242815
+    },
+    {
+      "name": "ACTUAL_ORDINARY_TEST_PROGRESS_FUNCTIONS_READONLY_20261202.json",
+      "sha256": "409c086c99b6b5f7c6988355e8c052865f6fbbb2ab8caed5f46671aa57e79899",
+      "bytes": 52174
+    },
+    {
+      "name": "ACTUAL_BRIDGE_LIFECYCLE_PRIVACY_QUOTA_READONLY_20261202.json",
+      "sha256": "3d3ed880cfb974497da121d6b23b3bdfaf5ea9cce8956f07d5bb6f09775c0856",
+      "bytes": 23846
+    },
+    {
+      "name": "run.py",
+      "sha256": "00a2cc9d68ece3ba305e847e3d350d5abc19f72bf6b36b689f814e1f4e67bc49",
+      "bytes": 14490
+    },
+    {
+      "name": "fixture.sql",
+      "sha256": "cbfef4d82246298128e447f928ead798a33866450318036e475d13d0f1929fbf",
+      "bytes": 9831
+    },
+    {
+      "name": "released-guards.sql",
+      "sha256": "6e27dbd1d1b38a1515140f7daeb65d168ef0504f27e0d306e8a6f932b38b7d08",
+      "bytes": 9854
+    },
+    {
+      "name": "quota-fixture.sql",
+      "sha256": "bb599caf241449d4a374b8aed7d73ff4146feb17db2d1829a246fa1cd42bf05c",
+      "bytes": 2809
+    },
+    {
+      "name": "released-quota-sources.sql",
+      "sha256": "0875229b7b7da245cb8926888fe6f59b914ceb4a187984178de0b3ac52b1be3d",
+      "bytes": 10633
+    },
+    {
+      "name": "fixture.sql",
+      "sha256": "751ce1a81e3d1c75e29b877840c5b25e5b2eeb10e9dba0d73c778dfa52dae95d",
+      "bytes": 4322
+    },
+    {
+      "name": "live-erasure-sources.sql",
+      "sha256": "aa8137af5e3f6570aaf0a7407859c5fddbdef6e3f969cd1a654d4821165259e4",
+      "bytes": 49172
+    },
+    {
+      "name": "20261114120000_rtn_managed_training.sql",
+      "sha256": "2c458016d79c80ec0d339d961692bc7c535098b3786fa039546d440f247ec658",
+      "bytes": 75956
+    },
+    {
+      "name": "20261114122000_rtn_quota_activity_integration.sql",
+      "sha256": "13e1b1fa6e0df50c87a964becc7037e72c205e100cdb7392e547bed0831b9f11",
+      "bytes": 17010
+    },
+    {
+      "name": "20261114121500_rtn_provider_core_whitespace_reconciliation.sql",
+      "sha256": "a73a7fc601a217745367413a03ada5c244a0ce3ff8de6579e5b169c65b6a9376",
+      "bytes": 3805
+    },
+    {
+      "name": "20261114122500_rtn_attempt_drafts.sql",
+      "sha256": "99afca8d6b4f413aa0be5a9abeac8532ba5edc634fecc313bf26f47507a60829",
+      "bytes": 6119
+    },
+    {
+      "name": "20261114121000_rtn_source_scheduler.sql",
+      "sha256": "9f98156f3720f32f09ba564c907a12f415bae93b95e22250ea3bb168858c7d24",
+      "bytes": 997
+    },
+    {
+      "name": "20261114123000_rtn_account_erasure.sql",
+      "sha256": "e0f17f7590d4f9b4f8da4f593c4140b4a67ec819662a524124f9e4e37cf26808",
+      "bytes": 30493
+    },
+    {
+      "name": "20261114124000_rtn_normative_review_admission.sql",
+      "sha256": "d71a13754c39694a0f8a43ca19c449a790dede83ee361bcacbe1009063f1ee6a",
+      "bytes": 18236
+    },
+    {
+      "name": "20261120130000_rtn_global_updates.sql",
+      "sha256": "61bededc236c198fb37eb785784559361ccaa506af47380f4e8ee9f390ded15f",
+      "bytes": 17370
+    },
+    {
+      "name": "20261120140000_rtn_personal_notifications.sql",
+      "sha256": "4ab9fad5896135fde1959c01aae1267f6b8e0d1cf2376bd361c56bb21a91d9e1",
+      "bytes": 22653
+    },
+    {
+      "name": "20261120150000_rtn_news_ingestion.sql",
+      "sha256": "b3512f4fa24933642749b4b9a8de9a918efb9b1b6d5f3ec0fd774f156372665b",
+      "bytes": 37544
+    },
+    {
+      "name": "20261120160000_rtn_source_failure_backoff.sql",
+      "sha256": "ffe1b2e280f9be3e5b9039572c57a651e7e40a6b1333baf7790bb7466bd58a31",
+      "bytes": 4099
+    },
+    {
+      "name": "20261122100000_rtn_question_review_policy_v2.sql",
+      "sha256": "c93ac7836752e61a3954a486e828d417373847dd6c483f479971c4fb3ce165b0",
+      "bytes": 17674
+    },
+    {
+      "name": "20261122133000_rtn_manual_source_backoff.sql",
+      "sha256": "e0cd52524746db3281b885dd23c70c6e0a5dfd16995cebc8daca2ec3a97f387a",
+      "bytes": 6618
+    },
+    {
+      "name": "20261123100000_rtn_manual_source_import.sql",
+      "sha256": "048f3d711696c1f0ca57c3d08f7d641e90df216064198c68102c94776857c66f",
+      "bytes": 16342
+    },
+    {
+      "name": "20261128103000_rtn_reviewed_question_annotations.sql",
+      "sha256": "743168a1284a197794c4c4fb34a421c06f6ce2c16852d1f84d77ed5f09e5474e",
+      "bytes": 13724
+    },
+    {
+      "name": "20261129150000_rtn_private_energy_normalization_and_pilot.sql",
+      "sha256": "045dfc1287afb4a93a7c674c9e93b3649068abb91e1598d536f504f799a507db",
+      "bytes": 76458
+    },
+    {
+      "name": "20261130100000_rtn_b11_source_rule.sql",
+      "sha256": "54880efd1288cbd909199e973db4dad6a4ed3797005008d002a2ba985b5e3707",
+      "bytes": 6052
+    },
+    {
+      "name": "20261130120000_rtn_on_demand_answers.sql",
+      "sha256": "b2633c65f7de12146ba098ad54eeef228bb1370b03ed5eccd3e26a9c3cd8f859",
+      "bytes": 39222
+    },
+    {
+      "name": "lab-setup.sql",
+      "sha256": "8c4f1e665194ad937cfac8605d2b4ed720203e1fde6fc75eb16b1a2f85e67b35",
+      "bytes": 20356
+    },
+    {
+      "name": "20260907120000_test_attempt_sessions.sql",
+      "sha256": "fa6459477f2b199050767145f3104fbfd8e202d4623e151bbcddce433b9d8cac",
+      "bytes": 25624
+    },
+    {
+      "name": "20261030000000_learning_progress_reset_epoch.sql",
+      "sha256": "e3525e3df58657b8cca4b0842a09d55f8b1a53e5ea464f53806186e6e1214a6e",
+      "bytes": 67924
+    },
+    {
+      "name": "20261030010000_learning_progress_history_separation.sql",
+      "sha256": "65b83d6ab825a2a3da5bead03f65f1a0792a19ab472db421c8464cdf20fb213a",
+      "bytes": 19374
+    },
+    {
+      "name": "20261106120000_organization_billing_hold.sql",
+      "sha256": "38a35cd24ff6a57e6b71a0bdfd5be8b501a4847a1c0a4ce83bd63808a61d3782",
+      "bytes": 22205
+    },
+    {
+      "name": "20260728072432_172e4e18-e52e-495d-b1ff-d3e5d3c04b9d.sql",
+      "sha256": "ad3e7cb07bfcf3bfc5fd89ae7011c3a284aa2e269a8bbb3402625b7ab743dbcd",
+      "bytes": 11729
+    },
+    {
+      "name": "20261203060000_managed_rtn_ordinary_course_bridge.sql",
+      "sha256": "09e12004c4d30e1ab6ae97bde121ae3573060d3d8a4c85b2c052cac28e27df53",
+      "bytes": 95035
+    }
+  ]
+}

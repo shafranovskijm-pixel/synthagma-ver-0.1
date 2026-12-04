@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { validManagedRtnContext, validManagedRtnStudentLink } from "@/lib/managedRtnCourseContract";
 import type { RtnAnswers, RtnAssignment, RtnAssignmentDetail, RtnAttempt, RtnAttemptDraft, RtnCheckResult, RtnMaterial, RtnSettings, RtnStudentWorkspace, RtnSubmission, RtnWorkspace } from "@/types/rostechnadzor";
 
 type RtnErrorCode = "forbidden" | "quota" | "conflict" | "network" | "invalid_response" | "unknown";
@@ -178,7 +179,7 @@ export async function getRtnStudentWorkspace(): Promise<RtnStudentWorkspace> {
   if (!record(data) || !record(data.access) || typeof data.access.allowed !== "boolean" || !Array.isArray(data.assignments)
     || !data.assignments.every(item => record(item) && ["id", "assignment_id", "organization_id", "bank_id", "code", "title", "status"].every(key => typeof item[key] === "string") && typeof item.access_allowed === "boolean"
       && typeof item.can_start === "boolean" && ["current", "review_required"].includes(String(item.normative_status))
-      && validPolicySummary(item)
+      && validPolicySummary(item) && validManagedRtnStudentLink(item.managed_course)
       && (item.normative_cutoff_at === null || typeof item.normative_cutoff_at === "string"))) invalidResponse();
   return data as unknown as RtnStudentWorkspace;
 }
@@ -192,6 +193,7 @@ function attempt(data: unknown): RtnAttempt {
       && !Object.prototype.hasOwnProperty.call(question, "display_review") && !Object.prototype.hasOwnProperty.call(question, "context_review")
       && !Object.prototype.hasOwnProperty.call(question, "correct_option_ids") && Array.isArray(question.options) && question.options.length > 0
       && question.options.every(option => record(option) && typeof option.id === "string" && typeof option.text === "string" && !Object.prototype.hasOwnProperty.call(option, "is_correct")))) invalidResponse();
+  if (data.managed_context !== undefined && !validManagedRtnContext(data.managed_context)) invalidResponse();
   if (data.status === "submitted") submission(data);
   if (data.materials !== undefined) materials(data.materials);
   if (data.feedback !== undefined && data.feedback !== null) {

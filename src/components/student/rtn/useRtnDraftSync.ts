@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getRtnAttempt, hydrateRtnAttempt, RtnApiError, saveRtnAttemptDraft } from "@/api/rostechnadzor";
+import { RtnApiError } from "@/api/rostechnadzor";
 import type { RtnAnswers, RtnAttempt } from "@/types/rostechnadzor";
+import { defaultRtnTrainingProvider, type RtnTrainingProvider } from "./rtnTrainingProvider";
 
 // Empty selections are not edits. Stable ordering also makes an uncertain save
 // retry byte-identical while a newer local selection waits behind it.
@@ -10,7 +11,7 @@ export function canonicalDraft(answers: RtnAnswers): RtnAnswers {
 }
 
 export function useRtnDraftSync(input: {
-  initial: RtnAttempt; answers: RtnAnswers; enabled: boolean; finalized: boolean;
+  initial: RtnAttempt; answers: RtnAnswers; enabled: boolean; finalized: boolean; provider?: RtnTrainingProvider;
   onReplace: (attempt: RtnAttempt) => void; onSubmitted: (attempt: RtnAttempt) => void;
 }) {
   const callbacks = useRef(input);
@@ -46,10 +47,10 @@ export function useRtnDraftSync(input: {
     busy.current = true;
     setState("saving");
     try {
-      const saved = await saveRtnAttemptDraft(input.initial.attempt_id, payload.answers, payload.revision);
+      const saved = await (input.provider ?? defaultRtnTrainingProvider).saveDraft(input.initial.attempt_id, payload.answers, payload.revision);
       if (!mounted.current) return;
       if (saved.status === "submitted") {
-        const final = await getRtnAttempt(input.initial.attempt_id);
+        const final = await (input.provider ?? defaultRtnTrainingProvider).getAttempt(input.initial.attempt_id);
         if (!mounted.current) return;
         if (final.status !== "submitted") throw new RtnApiError("invalid_response", "Не удалось подтвердить отправленный результат.");
         pending.current = null;
@@ -95,7 +96,8 @@ export function useRtnDraftSync(input: {
     busy.current = true;
     setState("saving");
     try {
-      const loaded = await hydrateRtnAttempt(await getRtnAttempt(input.initial.attempt_id));
+      const provider = input.provider ?? defaultRtnTrainingProvider;
+      const loaded = await provider.hydrateAttempt(await provider.getAttempt(input.initial.attempt_id));
       if (!mounted.current) return;
       latest.current = canonicalDraft(loaded.answers || {});
       confirmed.current = JSON.stringify(latest.current);
