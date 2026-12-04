@@ -1,3 +1,4 @@
+import { ManagedRtnCourseTest } from "@/components/course-learning/ManagedRtnCourseTest";
 import { CoursePlaybackSessionProvider, useCoursePlaybackSession } from "@/components/video/CoursePlaybackSession";
 import { TestAttemptStatus } from '@/components/course-learning/TestAttemptStatus';
 import { Capacitor } from '@capacitor/core';
@@ -54,7 +55,7 @@ const CourseLearning = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   
   const {
-    user, navigate, isMobile, contentRef,
+    managedRtnBridge, user, navigate, isMobile, contentRef,
     course, lessons, currentLessonIndex, lessonProgress, loading,
     sidebarOpen, setSidebarOpen, isTransitioning,
     testQuestions, testSubmitted, testScore, testPassingScore, testExplanations, allBankQuestions, testMaxAttempts, testAttemptsUsed,
@@ -406,7 +407,8 @@ const CourseLearning = () => {
                 ? <NativeWebMaterial label="Занятие с ИИ-преподавателем" />
                 : <LessonAIAvatar key={`${currentLesson.id}-${learningRun?.enrollmentId}-${learningRun?.epoch}`} lesson={currentLesson as any} onComplete={() => completeCurrentChild(false)} isMobile={!!isMobile} />
             )}
-            {currentLesson?.type === 'test' && (
+            {currentLesson?.type === 'test' && managedRtnBridge.blockOrdinaryTest && <ManagedRtnCourseTest key={managedRtnBridge.scopeKey} bridge={managedRtnBridge} />}
+            {currentLesson?.type === 'test' && !managedRtnBridge.blockOrdinaryTest && (
               <div className="space-y-4 md:space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3 pb-3 md:pb-4 border-b border-border">
                   <div className={cn("rounded-xl bg-sigma-purple/10 flex items-center justify-center shrink-0", isMobile ? "w-8 h-8" : "w-10 h-10")}><ClipboardList className={cn(isMobile ? "w-4 h-4" : "w-5 h-5", "text-sigma-purple")} /></div>
@@ -545,7 +547,7 @@ const CourseLearning = () => {
         {!libraryOpen && isLessonAccessible(currentLessonIndex) && <footer className={cn("border-t border-border bg-card flex justify-between items-center shrink-0", isMobile ? "px-3 py-3" : "px-6 py-4")}>
           <div className="text-sm text-muted-foreground">{isLessonCompleted(currentLesson?.id || '') && <span className="flex items-center gap-2 text-sigma-green font-medium"><CheckCircle2 className="w-4 h-4" />{!isMobile && "Урок завершён"}</span>}</div>
           <div className="flex gap-2 md:gap-3">
-            {currentLesson?.type === 'test' && !!testAttemptId && !testSubmitted && <Button onClick={submitTest} disabled={testMediaHeld || testSubmitting || testQuestionsLoading || !!testQuestionsError || testQuestions.length === 0 || Object.keys(answers).length !== testQuestions.length} className={cn("btn-gradient rounded-xl", isMobile && "text-sm px-3")}>{testSubmitting ? "Отправка…" : testQuestionsLoading ? "Загрузка…" : isMobile ? "Отправить" : "Отправить ответы"}</Button>}
+            {currentLesson?.type === 'test' && !managedRtnBridge.blockOrdinaryTest && !!testAttemptId && !testSubmitted && <Button onClick={submitTest} disabled={testMediaHeld || testSubmitting || testQuestionsLoading || !!testQuestionsError || testQuestions.length === 0 || Object.keys(answers).length !== testQuestions.length} className={cn("btn-gradient rounded-xl", isMobile && "text-sm px-3")}>{testSubmitting ? "Отправка…" : testQuestionsLoading ? "Загрузка…" : isMobile ? "Отправить" : "Отправить ответы"}</Button>}
             {currentLesson?.type !== 'test' && currentLesson?.type !== 'feedback' && currentLesson?.type !== 'homework' && !isLessonCompleted(currentLesson?.id || '') && (() => {
               const VIDEO_FINISH_THRESHOLD = 85; // допускаем 85% — на мобильных последние ~10% часто пропускаются
               const gated = currentLesson?.type === 'video' && hasNativeVideoTracking && videoWatchProgress < VIDEO_FINISH_THRESHOLD;
@@ -571,7 +573,7 @@ const CourseLearning = () => {
               );
             })()}
             {isLessonCompleted(currentLesson?.id || '') && currentLessonIndex < lessons.length - 1 && <Button onClick={goToNextLesson} className={cn("btn-gradient rounded-xl", isMobile && "text-sm px-3")}>{isMobile ? "Далее" : "Следующий урок"}<ChevronRight className="w-4 h-4 ml-1" /></Button>}
-            {currentLesson?.type === 'test' && testPassed && !isLessonCompleted(currentLesson.id) && currentLessonIndex === lessons.length - 1 && (
+            {currentLesson?.type === 'test' && !managedRtnBridge.blockOrdinaryTest && testPassed && !isLessonCompleted(currentLesson.id) && currentLessonIndex === lessons.length - 1 && (
               <Button onClick={retryCourseCompletion} className={cn("btn-gradient rounded-xl", isMobile && "text-sm px-3")}>
                 <Trophy className="w-4 h-4 mr-1" />{isMobile ? "Завершить" : "Завершить курс"}
               </Button>

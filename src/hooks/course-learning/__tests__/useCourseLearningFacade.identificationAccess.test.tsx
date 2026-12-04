@@ -1,4 +1,5 @@
-import {cleanup,renderHook,waitFor} from '@testing-library/react';
+import {cleanup,waitFor} from '@testing-library/react';
+import { renderHookWithQueryClient as renderHook } from "@/test/renderHookWithQueryClient";
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {useCourseLearning} from '../useCourseLearningFacade';
 import {setOfflineAuthActor} from '@/utils/courseCache';

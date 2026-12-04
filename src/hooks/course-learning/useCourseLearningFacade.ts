@@ -24,6 +24,7 @@ import { buildLessonCompletionIndex, isCourseLessonAccessible } from './lessonAc
 import type { Lesson, Course, LessonProgress, CourseMaterialFile } from "./types";
 import { useLessonTTS } from "./useLessonTTS";
 import { useLessonChat } from "./useLessonChat";
+import { useManagedRtnCourseBridge } from "./useManagedRtnCourseBridge";
 import { useLessonTest } from "./useLessonTest";
 import { useLessonVideo } from "./useLessonVideo";
 import { markLessonProgress } from "./markLessonProgress";
@@ -39,7 +40,7 @@ export function parseContentToBlocks(content: string): ContentBlock[] {
 
 export function useCourseLearning() {
   const { courseId } = useParams();
-  const { user, loading: authLoading } = useAuth();
+  const { user, userRole, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -343,8 +344,21 @@ export function useCourseLearning() {
     }
   };
 
+  const managedView = identityRef.current;
+  const managedRtnBridge = useManagedRtnCourseBridge({
+    actorId: user?.id ?? null, actorRole: userRole ?? null, courseId: courseId ?? null,
+    organizationId: privateVisible ? course?.organization_id ?? null : null,
+    enrollmentId: privateVisible && !isAdminView ? learningRun?.enrollmentId ?? null : null,
+    epoch: privateVisible && !isAdminView ? learningRun?.epoch ?? null : null,
+    ordinaryReady: privateVisible && !loading, offline: isOfflineMode,
+    preview: isAdminView || userRole !== "student", libraryOpen: new URLSearchParams(window.location.search).get("view") === "library",
+    viewGeneration: managedView.generation, routeKey: `${courseId}:${currentLesson?.id ?? ""}`,
+    lessonId: currentLesson?.id ?? null, lessonType: currentLesson?.type ?? null,
+    isCurrent: () => identityRef.current === managedView && (isAdminView || !!captureProgress()),
+    refreshProgress: async () => { await pollCourseProgress(); },
+  });
   const testHook = useLessonTest({
-    currentLesson, user, lessons, lessonProgress, completedCount,
+    currentLesson: managedRtnBridge.blockOrdinaryTest ? undefined : currentLesson, user, lessons, lessonProgress, completedCount,
     enrollmentId, courseId, course, setLessonProgress,
     saveLessonTime: () => saveLessonTime(),
     handleCourseCompletion, learningEpoch: isAdminView ? null : learningRun?.epoch ?? null,
@@ -409,7 +423,7 @@ export function useCourseLearning() {
   const goToPrevLesson = () => goToLesson(currentLessonIndex - 1);
 
   const markLessonComplete = async (autoAdvance = true) => {
-    if (!currentLesson || !user) return;
+    if (!currentLesson || !user || managedRtnBridge.blockOrdinaryTest) return;
     if (isAdminView) {
       // Admin preview — just navigate forward without writing progress.
       if (autoAdvance) goToNextLesson();
@@ -840,6 +854,7 @@ export function useCourseLearning() {
     sidebarOpen, setSidebarOpen, isLessonCompleted, isLessonAccessible,
     markLessonComplete, resetCourseProgress,
     retryCourseCompletion: () => handleCourseCompletion(testHook.testScore ?? undefined),
+    managedRtnBridge,
     ...testHook,
     ...(!privateVisible ? { testQuestions: [], allBankQuestions: [], answers: {}, testScore: null, testAttemptId: null, testExplanations: {}, testManualCredit: null } : {}),
     feedbackAnswer, setFeedbackAnswer, feedbackSent, feedbackSending, submitFeedback,

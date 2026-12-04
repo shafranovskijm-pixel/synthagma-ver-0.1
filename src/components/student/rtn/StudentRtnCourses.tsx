@@ -4,13 +4,14 @@ import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, Loader2, RefreshCw
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getRtnAssignment, getRtnAttempt, getRtnStudentWorkspace, hydrateRtnAttempt, recordRtnMaterialOpen, startRtnAttempt, submitRtnAttempt } from "@/api/rostechnadzor";
+import { getRtnStudentWorkspace } from "@/api/rostechnadzor";
 import type { RtnAnswers, RtnAttempt, RtnMaterial, RtnStudentAssignment, RtnSubmission } from "@/types/rostechnadzor";
 import { useRtnDraftSync } from "./useRtnDraftSync";
 import { useRtnNavigationGuard } from "./useRtnNavigationGuard";
+import { defaultRtnTrainingProvider, type RtnTrainingProvider } from "./rtnTrainingProvider";
 
-type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
-type EntryProps = { onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
+export type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
+type EntryProps = { provider?: RtnTrainingProvider; scopeKey?: string; onSubmitted?: (result: RtnSubmission) => void; onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
 
 function requestError(error: unknown) {
   return error instanceof Error ? error.message : "Не удалось связаться с сервером. Повторите попытку.";
@@ -36,14 +37,15 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
     if (ready) setCloseBlocked(false);
   }, []);
   useRtnNavigationGuard({ open: !!opened, isCloseReadyRef: closeReady, onBlocked: () => setCloseBlocked(true) });
-  const assignments = query.data?.assignments.filter(item => item.organization_id === organizationId) || [];
+  const allAssignments = query.data?.assignments.filter(item => item.organization_id === organizationId) || [];
+  const assignments = allAssignments.filter(item => item.managed_course?.integration_ready !== true);
 
   if (query.isPending) return <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Проверяем назначенные программы Ростехнадзора…</div>;
   if (query.isError && (!query.data || !opened)) return <div role="alert" className="space-y-3 rounded-xl border border-border bg-card p-4"><p className="flex items-start gap-2 text-sm"><AlertCircle className="h-4 w-4 shrink-0" />Не удалось загрузить назначенные программы Ростехнадзора. {requestError(query.error)}</p><Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()} className="gap-2"><RefreshCw className="h-4 w-4" />Повторить</Button></div>;
   if (!query.data?.access.allowed && !opened) return <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Сервер не подтвердил доступ к назначенным программам Ростехнадзора. Обратитесь в учебный центр.</div>;
   if (!assignments.length && !opened) return null;
   const accessConfirmed = !query.isError && query.data?.access.allowed === true
-    && (!opened || assignments.some(item => item.id === opened.assignment.id && item.access_allowed));
+    && (!opened || allAssignments.some(item => item.id === opened.assignment.id && item.access_allowed));
   const accessChecking = query.isFetching;
   const onRecheckAccess = () => { void query.refetch(); };
 
@@ -79,37 +81,37 @@ function AccessRetry({ checking, onRetry }: { checking: boolean; onRetry: () => 
   return <div role="alert" className="space-y-3 text-sm text-muted-foreground"><p>Доступ к обучению перепроверяется. Выбранные ответы и состояние отправки остаются в этом окне.</p><Button variant="outline" disabled={checking} onClick={onRetry}>Проверить доступ</Button></div>;
 }
 
-function TrainingEntry({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps) {
-  if (opened.mode !== "start") return <RtnTrainer opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
-  return <TrainingIntroduction opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
+export function TrainingEntry({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle, provider = defaultRtnTrainingProvider, scopeKey, onSubmitted }: EntryProps) {
+  if (opened.mode !== "start") return <RtnTrainer provider={provider} scopeKey={scopeKey} onSubmitted={onSubmitted} opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
+  return <TrainingIntroduction provider={provider} scopeKey={scopeKey} onSubmitted={onSubmitted} opened={opened} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
 }
 
 // Mounted only after a learner explicitly opens and receives real materials.
 // Catalog reads, admin previews and background prefetches do not log activity.
-function MaterialActivity({ assignmentId, releaseId }: { assignmentId: string; releaseId: string }) {
+function MaterialActivity({ assignmentId, releaseId, provider = defaultRtnTrainingProvider }: { assignmentId: string; releaseId: string; provider?: RtnTrainingProvider }) {
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
     setError(false);
-    void recordRtnMaterialOpen(assignmentId, releaseId).catch(() => { if (active) setError(true); });
+    void provider.recordMaterialOpen(assignmentId, releaseId).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [assignmentId, releaseId, retry]);
+  }, [assignmentId, releaseId, retry, provider]);
   return error ? <p role="status" className="text-xs text-muted-foreground">Не удалось синхронизировать открытие материалов. <button className="text-primary underline" onClick={() => setRetry(value => value + 1)}>Повторить синхронизацию</button></p> : null;
 }
 
-function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps) {
-  const query = useQuery({ queryKey: ["rtn-assignment-materials", opened.assignment.organization_id, opened.assignment.id], queryFn: () => getRtnAssignment(opened.assignment.id), retry: false, staleTime: 0 });
-  const start = useMutation({ mutationFn: async () => hydrateRtnAttempt(await startRtnAttempt(opened.assignment.id)), onSuccess: onUpdated });
+function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle, provider = defaultRtnTrainingProvider, scopeKey, onSubmitted }: EntryProps) {
+  const query = useQuery({ queryKey: ["rtn-assignment-materials", opened.assignment.organization_id, opened.assignment.id, ...(scopeKey ? [scopeKey] : [])], queryFn: () => provider.getAssignment(opened.assignment.id), retry: false, staleTime: 0, gcTime: scopeKey ? 0 : undefined });
+  const start = useMutation({ mutationFn: async () => provider.hydrateAttempt(await provider.startAttempt(opened.assignment.id)), onSuccess: onUpdated });
   useEffect(() => {
     if (query.data && !start.isSuccess) onVersionTitle(opened.assignment.id, opened.mode, query.data.assignment.title);
   }, [query.data, start.isSuccess, opened.assignment.id, opened.mode, onVersionTitle]);
-  if (start.isSuccess) return <RtnTrainer key={start.data.attempt_id} opened={opened} initialAttempt={start.data} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
+  if (start.isSuccess) return <RtnTrainer provider={provider} scopeKey={scopeKey} onSubmitted={onSubmitted} key={start.data.attempt_id} opened={opened} initialAttempt={start.data} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
   if (query.isPending) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Загружаем учебные материалы…</p>;
   if (query.isError || !query.data) return <div role="alert" className="space-y-3"><p className="text-sm">{requestError(query.error)}</p><Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Повторить загрузку</Button></div>;
   const detail = query.data;
   if (!accessConfirmed) return <AccessRetry checking={accessChecking} onRetry={onRecheckAccess} />;
-  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции: {detail.release.question_count} вопросов.</p><p className="break-all text-xs text-muted-foreground">Редакция: {detail.release.id}</p>{httpsLink(detail.source.page_url) && <a href={httpsLink(detail.source.page_url)!} target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-primary underline underline-offset-4">Официальный источник вопросов Ростехнадзора</a>}{detail.materials.length ? <><CourseMaterials materials={detail.materials} /><MaterialActivity assignmentId={opened.assignment.id} releaseId={detail.release.id} /></> : <p role="alert" className="text-sm text-muted-foreground">Учебные материалы этой редакции пока не доступны. Обратитесь к преподавателю.</p>}{detail.assignment.normative_status === "review_required" && <p role="status" className="text-sm text-muted-foreground">Нужна повторная нормативная проверка этой редакции. Новая попытка откроется после выпуска проверенного обновления.</p>}{start.isError && <p role="alert" className="text-sm text-destructive">{requestError(start.error)}</p>}<Button disabled={detail.assignment.can_start !== true || !detail.materials.length || start.isPending || query.isFetching} className="h-auto min-h-10 gap-2 whitespace-normal" onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ClipboardCheck className="h-4 w-4 shrink-0" />}{start.isError ? "Повторить открытие учебных вопросов" : "Перейти к учебным вопросам"}</Button><p className="text-xs text-muted-foreground">Начатая попытка закрепляется за редакцией. Обновления банка не меняют её вопросы и результат.</p></div>;
+  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции: {detail.release.question_count} вопросов.</p><p className="break-all text-xs text-muted-foreground">Редакция: {detail.release.id}</p>{httpsLink(detail.source.page_url) && <a href={httpsLink(detail.source.page_url)!} target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-primary underline underline-offset-4">Официальный источник вопросов Ростехнадзора</a>}{detail.materials.length ? <><CourseMaterials materials={detail.materials} /><MaterialActivity provider={provider} assignmentId={opened.assignment.id} releaseId={detail.release.id} /></> : <p role="alert" className="text-sm text-muted-foreground">Учебные материалы этой редакции пока не доступны. Обратитесь к преподавателю.</p>}{detail.assignment.normative_status === "review_required" && <p role="status" className="text-sm text-muted-foreground">Нужна повторная нормативная проверка этой редакции. Новая попытка откроется после выпуска проверенного обновления.</p>}{start.isError && <p role="alert" className="text-sm text-destructive">{requestError(start.error)}</p>}<Button disabled={detail.assignment.can_start !== true || !detail.materials.length || start.isPending || query.isFetching} className="h-auto min-h-10 gap-2 whitespace-normal" onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ClipboardCheck className="h-4 w-4 shrink-0" />}{start.isError ? "Повторить открытие учебных вопросов" : "Перейти к учебным вопросам"}</Button><p className="text-xs text-muted-foreground">Начатая попытка закрепляется за редакцией. Обновления банка не меняют её вопросы и результат.</p></div>;
 }
 
 function initialAnswers(attempt: RtnAttempt): RtnAnswers {
@@ -122,13 +124,13 @@ function initialAnswers(attempt: RtnAttempt): RtnAnswers {
   return answers;
 }
 
-function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle }: EntryProps & { initialAttempt?: RtnAttempt }) {
+function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, onVersionTitle, provider = defaultRtnTrainingProvider, scopeKey, onSubmitted }: EntryProps & { initialAttempt?: RtnAttempt }) {
   const { assignment, mode } = opened;
   const openInstance = useId();
   const query = useQuery({
-    queryKey: ["rtn-training-open", assignment.organization_id, assignment.id, mode, openInstance],
-    queryFn: async () => hydrateRtnAttempt(mode !== "start" && assignment.last_attempt_id
-      ? await getRtnAttempt(assignment.last_attempt_id) : await startRtnAttempt(assignment.id)),
+    queryKey: ["rtn-training-open", assignment.organization_id, assignment.id, mode, openInstance, ...(scopeKey ? [scopeKey] : [])],
+    queryFn: async () => provider.hydrateAttempt(mode !== "start" && assignment.last_attempt_id
+      ? await provider.getAttempt(assignment.last_attempt_id) : await provider.startAttempt(assignment.id)),
     enabled: !initialAttempt, retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
   });
   const current = initialAttempt || query.data;
@@ -137,10 +139,10 @@ function RtnTrainer({ opened, onUpdated, initialAttempt, onCloseReadiness, acces
   }, [current, assignment.id, assignment.title, mode, onVersionTitle]);
   if (query.isPending && !initialAttempt) return <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Открываем учебную попытку…</p>;
   if ((query.isError && !initialAttempt) || !current) return <div role="alert" className="space-y-3"><p className="text-sm">{requestError(query.error)}</p><Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>Повторить загрузку</Button></div>;
-  return <RtnAttemptSession key={current.attempt_id} opened={opened} initialAttempt={current} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
+  return <RtnAttemptSession provider={provider} scopeKey={scopeKey} onSubmitted={onSubmitted} key={current.attempt_id} opened={opened} initialAttempt={current} onUpdated={onUpdated} onCloseReadiness={onCloseReadiness} accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} />;
 }
 
-function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess }: EntryProps & { initialAttempt: RtnAttempt }) {
+function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness, accessConfirmed, accessChecking, onRecheckAccess, provider = defaultRtnTrainingProvider, scopeKey, onSubmitted }: EntryProps & { initialAttempt: RtnAttempt }) {
   const { assignment } = opened;
   const [attempt, setAttempt] = useState<RtnAttempt>(initialAttempt);
   const [answers, setAnswers] = useState<RtnAnswers>(() => initialAnswers(initialAttempt));
@@ -148,15 +150,16 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
   const [result, setResult] = useState<RtnSubmission | null>(null);
   const [showQuestions, setShowQuestions] = useState(false);
   const current = attempt;
+  const historicalReadOnly = current.managed_context?.current_writable === false;
   const finalResult = result || (current.status === "submitted" ? current as RtnSubmission : null);
   const currentAnswers = answers;
   const submit = useMutation({
     mutationFn: async (payload: { attemptId: string; answers: RtnAnswers }) => {
-      try { return await submitRtnAttempt(payload.attemptId, payload.answers); }
+      try { return await provider.submitAttempt(payload.attemptId, payload.answers); }
       catch (error) {
         // A lost response can follow a successful commit. Read the same attempt before retrying.
         try {
-          const confirmed = await getRtnAttempt(payload.attemptId);
+          const confirmed = await provider.getAttempt(payload.attemptId);
           if (confirmed.status === "submitted") {
             setAttempt(confirmed);
             setAnswers(initialAnswers(confirmed));
@@ -166,25 +169,25 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
         throw error;
       }
     },
-    onSuccess: confirmed => { setResult(confirmed); onUpdated(); },
+    onSuccess: confirmed => { setResult(confirmed); onSubmitted?.(confirmed); onUpdated(); },
   });
   const verify = useMutation({
-    mutationFn: () => getRtnAttempt(current!.attempt_id),
+    mutationFn: () => provider.getAttempt(current!.attempt_id),
     onSuccess: confirmed => {
-      if (confirmed.status === "submitted") { setResult(confirmed as RtnSubmission); onUpdated(); }
+      if (confirmed.status === "submitted") { setResult(confirmed as RtnSubmission); onSubmitted?.(confirmed as RtnSubmission); onUpdated(); }
       else { setAttempt(confirmed); setFrozenAnswers(null); submit.reset(); }
     },
   });
   const feedback = useQuery({
-    queryKey: ["rtn-attempt-feedback", assignment.organization_id, finalResult?.attempt_id],
-    queryFn: () => getRtnAttempt(finalResult!.attempt_id),
-    enabled: accessConfirmed && !!finalResult && !current?.feedback, retry: false,
+    queryKey: ["rtn-attempt-feedback", assignment.organization_id, finalResult?.attempt_id, ...(scopeKey ? [scopeKey] : [])],
+    queryFn: () => provider.getAttempt(finalResult!.attempt_id),
+    enabled: accessConfirmed && !!finalResult && !current?.feedback, retry: false, gcTime: scopeKey ? 0 : undefined,
   });
   const reviewedAttempt = current?.status === "submitted" ? current : feedback.data?.status === "submitted" ? feedback.data : null;
   const reviewedAnswers = reviewedAttempt ? initialAnswers(reviewedAttempt) : {};
 
   const draft = useRtnDraftSync({
-    initial: initialAttempt, answers: currentAnswers, enabled: accessConfirmed && !finalResult && !frozenAnswers, finalized: !!finalResult,
+    provider, initial: initialAttempt, answers: currentAnswers, enabled: accessConfirmed && !historicalReadOnly && !finalResult && !frozenAnswers, finalized: historicalReadOnly || !!finalResult,
     onReplace: loaded => { setAttempt(loaded); setAnswers(initialAnswers(loaded)); },
     onSubmitted: loaded => { setAttempt(loaded); setAnswers(initialAnswers(loaded)); setResult(loaded as RtnSubmission); onUpdated(); },
   });
@@ -196,19 +199,20 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     return () => window.removeEventListener("beforeunload", protect);
   }, [awaitingSubmission]);
   useEffect(() => {
-    onCloseReadiness(!!finalResult || (!awaitingSubmission && !submit.isPending && !verify.isPending && !draft.dirty && draft.state === "saved"));
-  }, [draft.dirty, draft.state, !!finalResult, awaitingSubmission, submit.isPending, verify.isPending, onCloseReadiness]);
+    onCloseReadiness(historicalReadOnly || !!finalResult || (!awaitingSubmission && !submit.isPending && !verify.isPending && !draft.dirty && draft.state === "saved"));
+  }, [draft.dirty, draft.state, !!finalResult, awaitingSubmission, submit.isPending, verify.isPending, onCloseReadiness, historicalReadOnly]);
   useEffect(() => () => onCloseReadiness(true), [onCloseReadiness]);
   if (!accessConfirmed) return <AccessRetry checking={accessChecking} onRetry={onRecheckAccess} />;
   const answered = current.questions.filter(question => question.expected_correct_count ? currentAnswers[question.id]?.length === question.expected_correct_count : currentAnswers[question.id]?.length > 0).length;
   const busy = submit.isPending || verify.isPending;
-  const locked = busy || draft.state === "conflict" || !!frozenAnswers || !!finalResult;
+  const locked = historicalReadOnly || busy || draft.state === "conflict" || !!frozenAnswers || !!finalResult;
 
   return <div className="min-w-0 space-y-5">
     <h4 className="break-words font-semibold">{current.title || assignment.title}</h4>
+    {historicalReadOnly && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{current.managed_context?.is_current_learning_context === false ? "Сохранённая попытка из прежнего учебного контекста доступна только для просмотра. Её ответы и результат не меняются; для текущего прогресса откройте новую попытку в курсе." : "Изменение попытки сейчас недоступно. Сохранённые ответы доступны для просмотра; повторно проверьте доступ перед продолжением."}</p>}
     <p className="text-sm text-muted-foreground">В модуле {current.questions.length} вопросов. Это полный состав этой учебной редакции; отдельный модуль может охватывать часть официального перечня. У вопроса может быть несколько правильных вариантов.</p>
     <p className="break-all text-xs text-muted-foreground">Редакция: {current.release_id}</p>
-    {!!current.materials?.length && <><CourseMaterials materials={current.materials} />{!finalResult && <MaterialActivity assignmentId={assignment.id} releaseId={current.release_id} />}</>}
+    {!!current.materials?.length && <><CourseMaterials materials={current.materials} />{!finalResult && !historicalReadOnly && <MaterialActivity provider={provider} assignmentId={assignment.id} releaseId={current.release_id} />}</>}
     {finalResult ? <section aria-label="Результат учебной попытки" className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"><h4 className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />{finalResult.passed ? "Зачтено" : "Не зачтено"}</h4><p className="text-xl font-semibold">{finalResult.score}% · {finalResult.correct} из {finalResult.total}</p><p className="text-sm text-muted-foreground">Результат сохранён на сервере и доступен преподавателю. Предыдущие попытки сохранены.</p><Button variant="outline" size="sm" disabled={!reviewedAttempt?.answers} onClick={() => setShowQuestions(value => !value)}>{showQuestions ? "Скрыть свои ответы" : "Посмотреть свои ответы"}</Button></section> : <p role="status" className="text-sm text-muted-foreground">Ответов: {answered} из {current.questions.length}. Для отправки ответьте на все вопросы.</p>}
     {(!finalResult || showQuestions) && <div className="space-y-4">{current.questions.map((question, index) => <fieldset key={question.id} disabled={locked} className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4"><legend className="max-w-full break-words px-1 text-sm font-medium">{question.training_context && <span className="mb-2 block max-w-full break-words text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">Учебное уточнение: {question.training_context}</span>}{question.number || index + 1}. {question.reviewed_display_text ?? question.text}</legend><p className="text-xs text-muted-foreground">{question.expected_correct_count === 1 ? "Выберите один вариант." : question.expected_correct_count ? `Выберите вариантов: ${question.expected_correct_count}.` : "Можно выбрать несколько вариантов."}{question.options_origin === "authorial_training" ? " Варианты ответов разработаны СИНТАГМОЙ для подготовки." : ""}</p>{question.options.map(option => <label key={option.id} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-3 text-sm has-[:checked]:bg-primary/5"><Checkbox checked={((finalResult ? reviewedAnswers : currentAnswers)[question.id] || []).includes(option.id)} disabled={locked} onCheckedChange={checked => {
       if (locked) return;
@@ -218,14 +222,14 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
         return { ...base, [question.id]: checked === true ? question.expected_correct_count === 1 ? [option.id] : [...(base[question.id] || []), option.id] : (base[question.id] || []).filter(id => id !== option.id) };
       });
     }} /><span className="min-w-0 break-words">{option.text}</span></label>)}</fieldset>)}</div>}
-    {!finalResult && <div className="space-y-2 text-xs text-muted-foreground" aria-label="Сохранение ответов">
+    {!finalResult && !historicalReadOnly && <div className="space-y-2 text-xs text-muted-foreground" aria-label="Сохранение ответов">
       {draft.state === "saving" ? <p role="status">Сохраняем ответы на сервере…</p> : draft.state === "saved" ? <p role="status">{draft.dirty ? "Есть несохранённые ответы. Дождитесь синхронизации перед закрытием." : "Ответы сохранены на сервере. Можно продолжить на другом устройстве."}</p> : <div role="alert" className="space-y-2"><p>{requestError(draft.error)}</p>{draft.state === "conflict" ? <><p>Загрузка заменит выбор в этом окне сохранёнными ответами. Другую попытку и старые результаты она не меняет.</p><Button variant="outline" size="sm" onClick={() => void draft.reload()}>Загрузить ответы с сервера</Button></> : <><p>Пока ответы доступны в этом окне. Не закрывайте его до успешного сохранения.</p><Button variant="outline" size="sm" onClick={draft.retry}>Повторить сохранение ответов</Button></>}</div>}
     </div>}
     {submit.isError && <div role="alert" className="space-y-2 text-sm"><p>{requestError(submit.error)}</p><p className="text-muted-foreground">Выбранные ответы сохранены в этом окне. Повторная отправка использует ту же попытку и те же ответы.</p><Button size="sm" variant="outline" disabled={busy} onClick={() => verify.mutate()}>Проверить отправку</Button></div>}
     {verify.isError && <p role="alert" className="text-sm text-destructive">{requestError(verify.error)}</p>}
     {finalResult && (current.feedback || feedback.data?.feedback)?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4>{(current.feedback || feedback.data?.feedback || []).map(item => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}</p>{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>)}</section>}
     {finalResult && feedback.isError && <p className="text-xs text-muted-foreground">Результат сохранён; подробный разбор пока не загрузился. <button className="text-primary underline" onClick={() => void feedback.refetch()}>Загрузить разбор</button></p>}
-    {!finalResult && <Button className="h-auto min-h-10 gap-2 whitespace-normal" disabled={busy || draft.state === "conflict" || answered !== current.questions.length} onClick={() => {
+    {!finalResult && !historicalReadOnly && <Button className="h-auto min-h-10 gap-2 whitespace-normal" disabled={busy || draft.state === "conflict" || answered !== current.questions.length} onClick={() => {
       const payload = frozenAnswers || Object.fromEntries(current.questions.map(question => [question.id, [...(currentAnswers[question.id] || [])]]));
       setFrozenAnswers(payload);
       submit.mutate({ attemptId: current.attempt_id, answers: payload });
