@@ -1,0 +1,39 @@
+{
+  "status": "LOCAL_PREPARED_NOT_RUN",
+  "scope": "six NEW exact-file transport groups only; no old native cases/positive replay",
+  "template": {
+    "bytes": 1376,
+    "sha256": "3e45b81194deee3e491d539aee6a2ed86ed63986451ef43d2461e42d0a556f0b",
+    "production_payload_bytes": 65514,
+    "production_payload_sha256": "e1eb84b1f2f8d4269d5517bf918081f4a9134aaf29dc2b48186745841935775d",
+    "production_git_blob_id": "05451226e0515aebb2f1932aaf271921efcad4ee"
+  },
+  "group_names": [
+    "exact_file.nested_success_outer_receipt",
+    "exact_file.corrupt_payload_before_ddl",
+    "exact_file.http_not_ok_before_ddl",
+    "exact_file.absent_response_id",
+    "exact_file.duplicate_response_id",
+    "exact_file.blob_identity_before_ddl"
+  ],
+  "variants": 11,
+  "lab_only": [
+    "Existingacceptedbootstrap694 only; no old setup_linux_fixture.py/run_all/positive/restore call.",
+    "Synthetic net._http_response five-column nonunique-id model; no pg_net extension/HTTP calls.",
+    "Lab.bind preserves canonical84d; only alreadyaccepted synthetic694digest/static anchor.",
+    "Outer template replacements limited to actual labpayload GitblobID/SHA/size and requestID, exact inverse required.",
+    "Success initial hostile search_path is a separate wire query; actual unqualifiedevil JSON ->> negativecontrol must raise precise P0001, then loader firstBEGINhardening succeeds. Receipt validates actualOUTER digest and rejects INNER digest; no additional old testcase.",
+    "All negative branches use new unconditional ALTERTABLE LAB trap, exact named P0001, old83/14/38/694 before/after equality and no695."
+  ],
+  "preserve": [
+    "Original R3/template/state/checker/acceptedfixtures unchanged.",
+    "Only newfolder+ownworkflow committed; runtime generated receipts use unchanged accepted ownedrun pathfences.",
+    "No old native31/38/58 or old positive SETUP executed."
+  ],
+  "limits": [
+    "Synthetic transport semantics only: does not prove actual pg_net/internet/official tracked provider route or production readiness.",
+    "Actual root gates/real human approval and independent production695 readback remain mandatory."
+  ],
+  "production_actions_by_preparer": 0,
+  "actual_native_run": false
+}
