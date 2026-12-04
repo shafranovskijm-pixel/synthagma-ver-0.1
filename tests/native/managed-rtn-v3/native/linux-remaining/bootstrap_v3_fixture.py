@@ -1,5 +1,6 @@
 """SETUP ONLY for the owned native PG17 fixture; no old test suite is run.
 All databases/auth/corpus/ledger stubs below are synthetic. Import executes nothing.
+CI-derived from frozen Windows112b: reuse the exact existing baseline organization.
 """
 from pathlib import Path
 import json,hashlib,runpy
@@ -53,13 +54,20 @@ INSERT INTO supabase_migrations.schema_migrations SELECT lpad(i::text,14,'0'),'S
         ledger+=f"INSERT INTO supabase_migrations.schema_migrations VALUES('{version}','{name}',ARRAY[convert_from(decode('{source.hex()}','hex'),'UTF8')]);\n"
     fixture.psql(ledger,label='setup_synthetic_694_ledger')
     # Match the hardened Techscope with clearly synthetic rows inside this fixture only.
-    seed="""INSERT INTO public.organizations SELECT(jsonb_populate_record(NULL::public.organizations,to_jsonb(x)||jsonb_build_object('id','cdd87239-1b04-47c9-8cd6-7ad57af4c54b','name','SYNTHETIC V3 TECH TARGET - NOT CLIENT DATA'))).*FROM public.organizations x LIMIT1;
+    organization_rows_query="SELECT coalesce(jsonb_agg(to_jsonb(x)ORDER BY id),'[]')FROM public.organizations x;"
+    organization_rows_before=fixture.json(organization_rows_query,label='setup_existing_organizations_before')
+    seed="""DO $v3_existing_org$BEGIN
+ IF(SELECT count(*)=1 AND bool_and(jsonb_build_object('id',id,'name',name,'is_paid',is_paid,'paid_until',paid_until,'subscription_plan',subscription_plan)='{"id":"cdd87239-1b04-47c9-8cd6-7ad57af4c54b","name":"Technical pilot","is_paid":false,"paid_until":null,"subscription_plan":"free"}'::jsonb)FROM public.organizations WHERE id='cdd87239-1b04-47c9-8cd6-7ad57af4c54b')IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'V3_SETUP_EXISTING_BASELINE_ORGANIZATION_CHANGED';END IF;
+END;$v3_existing_org$;
 INSERT INTO public.courses SELECT(jsonb_populate_record(NULL::public.courses,to_jsonb(x)||jsonb_build_object('id','d3c00000-0000-4000-8000-000000000001','organization_id','cdd87239-1b04-47c9-8cd6-7ad57af4c54b','title','SYNTHETIC V3 PROTECTED COURSE','slug','synthetic-v3-protected'))).*FROM public.courses x LIMIT1;
 INSERT INTO public.course_modules VALUES('d3c20000-0000-4000-8000-000000000001','d3c00000-0000-4000-8000-000000000001','SYNTHETIC V3 PROTECTED MODULE');
 INSERT INTO public.lessons SELECT(jsonb_populate_record(NULL::public.lessons,to_jsonb(x)||jsonb_build_object('id','d3c10000-0000-4000-8000-000000000001','course_id','d3c00000-0000-4000-8000-000000000001','module_id','d3c20000-0000-4000-8000-000000000001','title','SYNTHETIC V3 PROTECTED LESSON'))).*FROM public.lessons x LIMIT1;
 """.replace('LIMIT1','LIMIT 1')
     fixture.psql(seed,label='setup_synthetic_target_scope')
+    organization_rows_after=fixture.json(organization_rows_query,label='setup_existing_organizations_after')
+    if organization_rows_after!=organization_rows_before:raise RuntimeError('V3_SETUP_EXISTING_ORGANIZATIONS_NOT_PRESERVED')
     fixture.mark_template()
-    receipt={'status':'SETUP_ONLY_NO_OLD_CASES_EXECUTED','base_inputs':plan['setup_only_inputs'],'synthetic_missing_auth_cron_tables':missing,'synthetic_legacy_ledger_rows':694,'production_ledger_history_clone':False,'source695_executed':False,'core58_or_unknown38_cases_executed':0,'protected_target_org_is_synthetic_uuid_match_only':True}
+    receipt={'status':'SETUP_ONLY_NO_OLD_CASES_EXECUTED','base_inputs':plan['setup_only_inputs'],'synthetic_missing_auth_cron_tables':missing,'synthetic_legacy_ledger_rows':694,'production_ledger_history_clone':False,'source695_executed':False,'core58_or_unknown38_cases_executed':0,'protected_target_org_is_synthetic_uuid_match_only':True,'ci_bootstrap_derived_from_windows_sha256':'112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4','existing_baseline_organization_exact_identity_projection_guarded':True,'all_existing_organization_full_rows_preserved':True,'organizations_before_after_sha256':hashlib.sha256(json.dumps(organization_rows_before,sort_keys=True,separators=(',',':')).encode()).hexdigest()}
     (fixture.run_dir/'ACTUAL_SETUP_ONLY_RECEIPT.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
     return receipt

@@ -5,8 +5,8 @@
   "author_manifest_sha256": "88e23f4bc79d92f4934ee857b985517aceb441295e5cde7bc36ebdbb8e3a3ebe",
   "adapter_files": {
     "bootstrap_v3_fixture.py": {
-      "bytes": 6360,
-      "sha256": "112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4"
+      "bytes": 7548,
+      "sha256": "c58ae535805fbb83f9332dc8216201a8b841a64589683a25660baa410d0b8332"
     },
     "materialize_existing_inputs.py": {
       "bytes": 1761,
@@ -38,7 +38,7 @@
     }
   },
   "unchanged_inputs": {
-    "tests/native/managed-rtn-v3/README_CI_REMAINING.txt": "d7b2932ed4c9898ceba697b1b7b2e27ddb6935dc6934768e1558083a74f34133",
+    "tests/native/managed-rtn-v3/README_CI_REMAINING.txt": "78492aba76efe01702932165a2d328f9a9f3592f045c07c23c5ee5f026bda9d9",
     "tests/native/unknown-date-gate-v2/bind_unknown_gate_v2.py": "48789d92012bb6ef2d8d9c4d252f810b74036a01b284d7e8d80e0f73a2499217",
     "tests/native/unknown-date-gate-v2/EXACT_UNKNOWN_DATE_MIGRATION.sql": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462",
     "tests/native/unknown-date-gate-v2/prepare_unknown_gate_v2.py": "87e218fdf20691c5111468a9c1db0e838c97158e42dc99437cae3473bcc92a9a",
@@ -53,7 +53,7 @@
     "tests/native/managed-rtn-v3/author/STATIC_AND_SERVER_CAPTURE_PLAN.json": "447439565c9d3c7a8e28868cb0b3df45513a6e3a9ab66dfb0db8502e9253b846",
     "tests/native/managed-rtn-v3/author/STATIC_BOUND_SINGLE_DO_V3_TEMPLATE.sql": "d18b1336a328f866799f82ab830fc4bbbe6b37322ad635ff00a03f5615a3771a",
     "tests/native/managed-rtn-v3/author/verify_v3_postread.py": "334f3b054121a93926903a7fb4847613e94374bfbef32591e86ca9380bd97885",
-    "tests/native/managed-rtn-v3/native/CI_SOURCE_PROFILE.json": "a860b1c25dd4dd4cbfb0b29089e20be135f764154fb49def0c92cbb6b6325f65",
+    "tests/native/managed-rtn-v3/native/CI_SOURCE_PROFILE.json": "496ca33bab0cbdc62dd8e72363525aabf5072a2c84a8a304741aa2eb3d599045",
     "tests/native/managed-rtn-v3/native/NATIVE_WINDOWS_PARTIAL_AND_HANDOFF.json": "751a843dfbbf2705be1d79ea5366496134fb390397418bd4c6bd9ad78d5db719",
     "tests/native/managed-rtn-v3/native/V3_NEW_NATIVE_VALIDATION_PLAN_R2.json": "5119a7eded1a16d93687dfc04cdde53ee2094f5eceaec29bef71bb20b1dcab5c",
     "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a",
@@ -113,5 +113,9 @@
   "same_pending_outside_case_exact_changed_rows": {
     "courses": 1,
     "lessons": 1
-  }
+  },
+  "ci_setup_candidate_revision": 2,
+  "ci_setup_derived_bootstrap_from_windows_sha256": "112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4",
+  "ci_setup_change": "Guard and reuse existing exact baseline organization; require all prior organization fullrows unchanged. No orginsert/update/delete.",
+  "supersedes_setup_failed_candidate_freeze": "322999e747644097b5704f287011729d54635538af3c8bafe4ef871e9ac7315c"
 }

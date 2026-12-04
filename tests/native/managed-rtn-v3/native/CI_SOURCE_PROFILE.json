@@ -99,5 +99,12 @@
   "sources_reused_without_bytes_transform": true,
   "ephemeral_ci_parser_requirement_sha256": "5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d",
   "main_existing13_sources_qualified_at": "39888ff128a18cccbc5571b1126fa4967240e227",
-  "main_existing13_tree": "d102795e0a9331497eb764409ee3473855e066ea"
+  "main_existing13_tree": "d102795e0a9331497eb764409ee3473855e066ea",
+  "ci_bootstrap_source_provenance": {
+    "kind": "MINIMAL_CI_DERIVED_COPY_NOT_BYTE_IDENTICAL_WINDOWS_BOOTSTRAP",
+    "windows_original_sha256": "112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4",
+    "ci_derived_sha256": "c58ae535805fbb83f9332dc8216201a8b841a64589683a25660baa410d0b8332",
+    "only_setup_behavior_change": "Replace duplicate organization INSERT with exact pinned-baseline identity/projection guard and require all existing organization full rows unchanged.",
+    "windows_original_unchanged": true
+  }
 }
