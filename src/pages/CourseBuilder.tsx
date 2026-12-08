@@ -217,9 +217,10 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
               <SigmaSpinner size="xs" /> Автосохранение...
             </span>
           )}
+          {autoSaveStatus === 'newer-edits' && <span className="text-xs text-muted-foreground">Есть новые изменения. Сохраните курс.</span>}
           {autoSaveStatus === 'error' && (
             <span className="text-xs text-destructive flex items-center gap-1">
-              <AlertCircle className="w-3 h-3" /> Ошибка сохранения
+              <AlertCircle className="w-3 h-3" /> Не удалось сохранить весь курс
             </span>
           )}
         </div>
@@ -369,7 +370,8 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                   </TooltipTrigger><TooltipContent>Сохранить все изменения курса</TooltipContent></Tooltip>
                   {autoSaveStatus === 'saved' && <span className="text-xs text-sigma-green flex items-center gap-1 animate-in fade-in"><Check className="w-3 h-3" /> Сохранено</span>}
                   {autoSaveStatus === 'saving' && <span className="text-xs text-muted-foreground flex items-center gap-1"><SigmaSpinner size="xs" /> Автосохранение...</span>}
-                  {autoSaveStatus === 'error' && <span className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="w-3 h-3" /> Ошибка сохранения</span>}
+                  {autoSaveStatus === 'newer-edits' && <span className="text-xs text-muted-foreground">Есть новые изменения. Сохраните курс.</span>}
+                  {autoSaveStatus === 'error' && <span className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="w-3 h-3" /> Не удалось сохранить весь курс</span>}
                 </div>
               </div>
             )}

@@ -265,6 +265,7 @@ describe("actual confirmed save keeps dirty drafts on uncertain or stale results
     act(() => { hook.result.current.setCourseTitle("Newer title"); hook.result.current.markAsChanged(); });
     await act(async () => { pending.resolve(ok({ id: "course-a", organization_id: "org-a" })); expect(await save).toBe(false); });
     expect(hook.result.current.courseTitle).toBe("Newer title"); expect(hook.result.current.hasUnsavedChanges).toBe(true);
+    expect(hook.result.current.autoSaveStatus).toBe("newer-edits");
     expect(mocks.toast.success).not.toHaveBeenCalled(); expect(mocks.navigate).not.toHaveBeenCalled();
   });
 

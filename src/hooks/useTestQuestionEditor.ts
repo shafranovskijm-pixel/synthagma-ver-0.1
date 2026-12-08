@@ -217,8 +217,6 @@ export function useTestQuestionEditor({
 
   const saveQuestions = async (): Promise<boolean> => {
     if (!courseId) { toast.error("Сначала сохраните курс"); return false; }
-    const { data: lessonExists } = await supabase.from("lessons").select("id").eq("id", lessonId).maybeSingle();
-    if (!lessonExists) return true;
     const activeQuestions = questions.filter(q => !q.isDeleted);
     for (const q of activeQuestions) {
       if (!q.question.trim()) { toast.error("Заполните текст вопроса"); return false; }
@@ -226,21 +224,29 @@ export function useTestQuestionEditor({
     }
     setIsSaving(true);
     try {
+      const { data: lesson, error: lessonError } = await supabase.from("lessons").select("id").eq("id", lessonId).eq("course_id", courseId).maybeSingle();
+      if (lessonError) throw lessonError;
+      if (!lesson) {
+        toast.error("Не удалось подтвердить урок. Сначала сохраните курс.");
+        return false;
+      }
       for (const q of questions.filter(q => q.isDeleted && !q.isNew)) {
-        const { error } = await supabase.from("test_questions").delete().eq("id", q.id);
+        const { error } = await supabase.from("test_questions").delete().eq("id", q.id).eq("lesson_id", lessonId);
         if (error) throw error;
       }
       for (let i = 0; i < activeQuestions.length; i++) {
         const q = activeQuestions[i];
-        const { error } = await supabase.from("test_questions").upsert([{
+        const { data: saved, error } = await supabase.from("test_questions").upsert([{
           id: q.id, lesson_id: lessonId, question: q.question.trim(),
           options: q.options.filter(o => o.text.trim()) as unknown as Json,
           correct_answer: q.correct_answer, order_index: i,
           explanation: q.explanation || null, image_url: q.image_url || null,
-        }], { onConflict: "id" });
+        }], { onConflict: "id" }).select("id, lesson_id").single();
         if (error) throw error;
+        if (saved?.id !== q.id || saved.lesson_id !== lessonId) throw new Error("Запись вопроса не подтверждена");
       }
       setQuestions(activeQuestions.map((q, i) => ({ ...q, order_index: i, isNew: false })));
+      toast.success("Вопросы сохранены");
       return true;
     } catch (error: any) {
       console.error("Error saving questions:", error);
