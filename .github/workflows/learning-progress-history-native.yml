@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/learning-progress-history-native.yml
       - supabase/migrations/20261030010000_learning_progress_history_separation.sql
+      - supabase/migrations/20261208100000_staff_initial_failed_test_result.sql
       - supabase/tests/learning_progress_history/**
   workflow_dispatch:
 

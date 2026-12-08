@@ -85,6 +85,53 @@ SELECT set_config('test.actor','21000000-0000-0000-0000-000000000002',true);
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.assert((SELECT count(*)FROM jsonb_array_elements(get_student_learning_results('11000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001')->'courses'->0->'tests')x WHERE x->>'passed'IS NOT NULL)=0,'teacher current summary excludes all uncredited historical tests');
 SELECT pg_temp.assert((SELECT sum((x->>'historical_attempts_used')::integer)FROM jsonb_array_elements(get_student_learning_results('11000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001')->'courses'->0->'tests')x)=5,'teacher summary keeps historical attempt counts separately');
+SAVEPOINT first_failure_summary;
+SELECT set_config('test.actor','21000000-0000-0000-0000-000000000001',true);
+CREATE TEMP TABLE summary_failed AS SELECT start_test_attempt_at_epoch(
+ '51000000-0000-0000-0000-000000000007','8a000000-0000-0000-0000-000000000007','0') AS payload;
+SELECT pg_temp.assert(submit_test_attempt_at_epoch(
+ (SELECT(payload->>'attemptId')::uuid FROM summary_failed),
+ '{"61000000-0000-0000-0000-000000000007":1}','0')->>'passed'='false',
+ 'new first-run test explicitly fails');
+SELECT set_config('test.actor','21000000-0000-0000-0000-000000000002',true);
+CREATE TEMP TABLE before_reactivate AS SELECT x AS result FROM jsonb_array_elements(
+ get_student_learning_results('11000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001')->'courses'->0->'tests') x
+ WHERE x->>'lesson_id'='51000000-0000-0000-0000-000000000007';
+SELECT pg_temp.assert((SELECT result->>'passed'='false' AND result->>'score'='0' AND result->>'max_score'='1'
+ AND result->>'current_run_attempts_used'='1' AND result->>'historical_attempts_used'='2'
+ AND result->>'current_completed'='false' FROM before_reactivate),
+ 'staff sees failed first attempt and unchanged progress; prior attempt remains history');
+
+RESET ROLE;
+INSERT INTO public.uc_course_assignment_removal_events(
+ enrollment_id,organization_id,user_id,course_id,revision,state,actor_id,request_id,preflight_sha256,before_enrollment,after_enrollment)
+VALUES('41000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001',
+ '21000000-0000-0000-0000-000000000001','31000000-0000-0000-0000-000000000001',2,'active',
+ '21000000-0000-0000-0000-000000000002','8b000000-0000-0000-0000-000000000007',repeat('a',64),'{}','{}');
+INSERT INTO public.test_attempts(user_id,lesson_id,started_at,completed_at,score,max_score,answers,passed)
+VALUES('21000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000007',clock_timestamp(),clock_timestamp(),0,1,'{}',false);
+SET LOCAL ROLE authenticated;
+CREATE TEMP TABLE after_reactivate AS SELECT x AS result FROM jsonb_array_elements(
+ get_student_learning_results('11000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001')->'courses'->0->'tests') x
+ WHERE x->>'lesson_id'='51000000-0000-0000-0000-000000000007';
+SELECT pg_temp.assert((SELECT result->>'passed' IS NULL AND result->>'current_run_attempts_used'='0'
+ AND result->>'historical_attempts_used'='3' FROM after_reactivate),'prior run and failure without a session stay in history');
+
+SELECT set_config('test.actor','21000000-0000-0000-0000-000000000001',true);
+CREATE TEMP TABLE reactivated_failed AS SELECT start_test_attempt_at_epoch(
+ '51000000-0000-0000-0000-000000000007','8c000000-0000-0000-0000-000000000007','0') AS payload;
+SELECT pg_temp.assert(submit_test_attempt_at_epoch(
+ (SELECT(payload->>'attemptId')::uuid FROM reactivated_failed),
+ '{"61000000-0000-0000-0000-000000000007":1}','0')->>'passed'='false','genuine new failure after reactivation');
+SELECT set_config('test.actor','21000000-0000-0000-0000-000000000002',true);
+CREATE TEMP TABLE new_run_fail AS SELECT x AS result FROM jsonb_array_elements(
+ get_student_learning_results('11000000-0000-0000-0000-000000000001','21000000-0000-0000-0000-000000000001')->'courses'->0->'tests') x
+ WHERE x->>'lesson_id'='51000000-0000-0000-0000-000000000007';
+SELECT pg_temp.assert((SELECT result->>'passed'='false' AND result->>'current_run_attempts_used'='1'
+ AND result->>'historical_attempts_used'='4' AND result->>'current_completed'='false' FROM new_run_fail),
+ 'only confirmed new failure is shown as current after reactivation');
+ROLLBACK TO SAVEPOINT first_failure_summary;
+
 -- Retained legacy active credit must not manufacture a current test/course mark.
 RESET ROLE;
 SAVEPOINT legacy_credit_without_lp;
