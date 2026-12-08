@@ -31,6 +31,7 @@ try:
   "supabase/migrations/20261030000000_learning_progress_reset_epoch.sql",
   "supabase/tests/learning_progress_history/lab-setup.sql",
   "supabase/migrations/20261030010000_learning_progress_history_separation.sql",
+  "supabase/migrations/20261208100000_staff_initial_failed_test_result.sql",
   "supabase/tests/learning_progress_history/lab-tests.sql",
   "supabase/tests/learning_progress_history/run-native-lab.py",
   ".github/workflows/learning-progress-history-native.yml"]
@@ -60,7 +61,7 @@ try:
    if log:log.write((diag.severity or"NOTICE")+": "+message+"\n")
    if message.startswith("PASS: "):labels.append(message[6:])
   conn.add_notice_handler(notice)
-  for n,(raw,meta)in enumerate(sources[:5],1):
+  for n,(raw,meta)in enumerate(sources[:6],1):
    before=len(labels)
    stage={"path":meta["path"],"sha256":meta["sha256"],"status":"RUNNING"}
    proof["stages"].append(stage);save()
@@ -75,7 +76,7 @@ try:
    stage.update(status="PASS",statements=statements,assertions=len(labels)-before)
    print(json.dumps(stage),flush=True)
   proof["assertions"]=len(labels);proof["assertionLabels"]=labels
-  if len(labels)!=76:raise RuntimeError("Expected exactly76 reviewed history regression cases, got "+str(len(labels)))
+  if len(labels)!=81:raise RuntimeError("Expected exactly81 reviewed history regression cases, got "+str(len(labels)))
   if conn.execute("SELECT count(*)FROM public.enrollments").fetchone()[0]!=0:
    raise RuntimeError("Fixture transaction was not rolled back")
  proof["status"]="PASS";save()
