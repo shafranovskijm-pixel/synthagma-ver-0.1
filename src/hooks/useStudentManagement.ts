@@ -123,7 +123,13 @@ export function useStudentManagement({
       if (error) throw error;
       const detailsUnconfirmed = hasStudentRegistrationDetails(details) && data?.user_id && data?.details_confirmed !== true;
       const jobPositionUnconfirmed = details.job_position && data?.user_id && data?.job_position_confirmed !== true;
-      if (data?.partial_success || detailsUnconfirmed || jobPositionUnconfirmed) {
+      // Registration and assignment are separate writes. Recover only a new,
+      // persisted account whose sole outstanding operation is course enrollment.
+      const recoverFirstEnrollment = firstCourseId && data?.partial_success === true
+        && data.profile_persisted === true && data.is_existing === false && data.student_created === true
+        && data.enrollment_confirmed === false && data.code === "ENROLLMENT_NOT_CONFIRMED"
+        && !data.recovery_required && !data.quota_code;
+      if ((data?.partial_success && !recoverFirstEnrollment) || detailsUnconfirmed || jobPositionUnconfirmed) {
         const credentials = (data.student_created || data.is_existing === false) && data.login && data.password
           ? ` Логин: ${data.login}, пароль: ${data.password}.`
           : "";
@@ -134,7 +140,7 @@ export function useStudentManagement({
         );
         return false;
       }
-      if (data?.error) throw new Error(data.error);
+      if (data?.error && !recoverFirstEnrollment) throw new Error(data.error);
       registeredStudent = data;
 
       if (effectiveGroupId) {
@@ -165,13 +171,26 @@ export function useStudentManagement({
 
         // Older deployed revisions do not return the enrollment flags. Prove
         // the exact row independently before announcing success.
-        const { data: confirmedEnrollment, error: confirmationError } = await supabase
+        const { data: firstEnrollment, error: confirmationError } = await supabase
           .from("enrollments")
           .select("id, user_id, course_id, status, expires_at")
           .eq("user_id", registeredUserId)
           .eq("course_id", firstCourseId)
           .maybeSingle();
         if (confirmationError) throw confirmationError;
+        let confirmedEnrollment: EnrollmentAccessRow | null = firstEnrollment;
+        if (!firstEnrollment && data.is_existing === false &&
+            (recoverFirstEnrollment || (data.success === true && !data.already_enrolled && !data.enrollment_created))) {
+          const { data: owner, error: ownerError } = await supabase.from("profiles")
+            .select("user_id, organization_id").eq("user_id", registeredUserId)
+            .eq("organization_id", organizationId).maybeSingle();
+          if (ownerError) throw ownerError;
+          if (owner?.user_id === registeredUserId && owner.organization_id === organizationId) {
+            confirmedEnrollment = await ensureEnrollmentVerified({
+              user_id: registeredUserId, course_id: firstCourseId, status: "active", progress: 0,
+            });
+          }
+        }
         if (
           !confirmedEnrollment?.id
           || confirmedEnrollment.user_id !== registeredUserId
