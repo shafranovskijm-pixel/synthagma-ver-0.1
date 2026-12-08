@@ -31,6 +31,23 @@ export interface StudentLearningCourse {
   tests: StudentLearningTest[];
 }
 
+export async function fetchSavedStudentAttempt(organizationId: string, userId: string, lessonId: string, completedAt: string) {
+  const { data, error } = await supabase.rpc("get_test_attempt_history", {
+    p_organization_id: organizationId, p_user_id: userId, p_lesson_id: lessonId,
+  });
+  if (error) throw error;
+  const matches = Array.isArray(data) ? data.filter(row => row && typeof row === "object" && !Array.isArray(row)
+    && row.organization_id === organizationId && row.lesson_id === lessonId
+    && row.status === "completed" && row.completed_at === completedAt) : [];
+  const row = matches.length === 1 ? matches[0] : null;
+  if (!row || typeof row !== "object" || Array.isArray(row)
+    || typeof row.score !== "number" || !Number.isInteger(row.score) || row.score < 0
+    || typeof row.max_score !== "number" || !Number.isInteger(row.max_score) || row.max_score < 1 || row.score > row.max_score) {
+    throw new Error("Сохранённый результат не подтверждён");
+  }
+  return { score: row.score, maxScore: row.max_score, passed: typeof row.passed === "boolean" ? row.passed : null };
+}
+
 export async function fetchStudentLearningResults(organizationId: string, userId: string): Promise<StudentLearningCourse[]> {
   if (!organizationId || !userId) throw new Error("Не указаны организация и ученик");
   const { data, error } = await supabase.rpc("get_student_learning_results" as never, {
