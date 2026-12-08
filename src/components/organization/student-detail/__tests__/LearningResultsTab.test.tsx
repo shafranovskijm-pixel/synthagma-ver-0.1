@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { observeOfflineAccess, setOfflineAuthActor } from "@/utils/courseCache";
 const load = vi.hoisted(() => vi.fn());
+const savedAttempt = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => ({ user: { id: "actor-a" }, userRole: "organization", loading: false }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
-vi.mock("@/api/studentLearningResults", () => ({ fetchStudentLearningResults: load }));
+vi.mock("@/api/studentLearningResults", () => ({ fetchStudentLearningResults: load, fetchSavedStudentAttempt: savedAttempt }));
 vi.mock("../LearningOutcomeCard", () => ({ LearningOutcomeCard: () => <div data-testid="canonical-learning-outcome" /> }));
 import { LearningResultsTab } from "../LearningResultsTab";
 
@@ -13,6 +14,22 @@ const course = (name: string) => ({ enrollment_id: name, course_id: name, course
 describe("student learning result card", () => {
   beforeEach(() => { load.mockReset(); auth.user = { id: "actor-a" }; auth.userRole = "organization"; auth.loading = false; setOfflineAuthActor(null); setOfflineAuthActor("actor-a"); });
   afterEach(() => { cleanup(); setOfflineAuthActor(null); });
+  it("opens the confirmed historical score without crediting an unproven current run", async () => {
+    const completedAt = "2026-12-08T08:00:00+00:00";
+    load.mockResolvedValue([{ ...course("Сохранённая попытка"), learning_progress_epoch: "0", tests: [{
+      lesson_id: "lesson", lesson_title: "Итоговый тест", current_run_attempts_used: 0, historical_attempts_used: 1,
+      attempts_used: 0, last_historical_attempt_at: completedAt, manual_credited_at: null,
+    }] }]);
+    savedAttempt.mockResolvedValue({ score: 21, maxScore: 50, passed: false });
+    render(<LearningResultsTab organizationId="org" userId="learner" />);
+    expect(await screen.findByText("Есть сохранённая попытка")).toBeInTheDocument();
+    expect(screen.queryByText("Не начат")).not.toBeInTheDocument();
+    expect(savedAttempt).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Показать последнюю попытку" }));
+    expect(await screen.findByText(/Последняя попытка: 21\/50 · 42%/)).toBeInTheDocument();
+    expect(savedAttempt).toHaveBeenCalledWith("org", "learner", "lesson", completedAt);
+    expect(screen.getByText(/Не сдан ·/)).toBeInTheDocument();
+  });
   it("shows all courses including not started tests and offline credits without invented scores", async () => {
     load.mockResolvedValue([{ ...course("Охрана труда"), tests: [
       { lesson_id: "test1", lesson_title: "Входной тест", percent: null, passing_score: 70, passed: null, attempts_used: 0, manual_credited_at: null, completed_at: null },

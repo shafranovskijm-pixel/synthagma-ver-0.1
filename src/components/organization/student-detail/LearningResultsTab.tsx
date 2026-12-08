@@ -2,13 +2,37 @@ import { useEffect, useRef, useState } from "react";
 import { BarChart3, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
-import { fetchStudentLearningResults, type StudentLearningCourse } from "@/api/studentLearningResults";
+import { fetchSavedStudentAttempt, fetchStudentLearningResults, type StudentLearningCourse } from "@/api/studentLearningResults";
 import { LearningOutcomeCard } from "./LearningOutcomeCard";
 import { useAuth } from "@/hooks/useAuth";
 import { captureOfflineActor, isOfflineActorCurrent } from "@/utils/courseCache";
 
 function dateLabel(value: string | null): string {
   return value ? new Date(value).toLocaleString("ru-RU") : "—";
+}
+
+function SavedAttempt({ organizationId, userId, lessonId, completedAt }: {
+  organizationId: string; userId: string; lessonId: string; completedAt: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof fetchSavedStudentAttempt>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setFailed(false);
+    fetchSavedStudentAttempt(organizationId, userId, lessonId, completedAt).then(value => {
+      if (current) setResult(value);
+    }).catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [open, retry, organizationId, userId, lessonId, completedAt]);
+  if (!open) return <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setOpen(true)}>Показать последнюю попытку</Button>;
+  if (failed) return <div role="alert">Не удалось загрузить попытку. <Button variant="link" size="sm" onClick={() => setRetry(v => v + 1)}>Повторить</Button></div>;
+  if (!result) return <span role="status">Загрузка попытки…</span>;
+  return <div>Последняя попытка: {result.score}/{result.maxScore} · {Math.round(result.score * 100 / result.maxScore)}%
+    <div className="text-xs text-muted-foreground">{result.passed === null ? "Итог не подтверждён" : result.passed ? "Сдан" : "Не сдан"} · {dateLabel(completedAt)}</div>
+  </div>;
 }
 
 export function LearningResultsTab({ organizationId, userId, observedAccessKey = "" }: { organizationId: string; userId: string; observedAccessKey?: string }) {
@@ -67,10 +91,13 @@ export function LearningResultsTab({ organizationId, userId, observedAccessKey =
                 const currentAttempts = test.current_run_attempts_used ?? test.attempts_used;
                 const savedAttempts = test.historical_attempts_used ?? test.attempts_used;
                 const showResult = currentAttempts > 0 || !!test.manual_credited_at;
+                const savedOnly = !showResult && savedAttempts > 0 && course.learning_progress_epoch === "0"
+                  && !course.learning_progress_reset_at && !!test.last_historical_attempt_at;
                 return <tr key={test.lesson_id} className="border-b last:border-0">
                 <td className="py-3 pr-3">{test.lesson_title}</td>
-                <td className="pr-3">{!showResult || test.percent === null ? "—" : `${test.score}/${test.max_score} · ${test.percent}%`}<div className="text-xs text-muted-foreground">{test.passing_score === null ? "Проходной балл не сохранён" : `Проходной: ${test.passing_score}%`}</div></td>
-                <td className="pr-3">{test.manual_credited_at ? "Зачтено организацией" : currentAttempts === 0 ? "Не начат" : test.passed === true ? "Сдан" : test.passed === false ? "Не сдан" : "Итог не подтверждён"}</td>
+                <td className="pr-3">{savedOnly ? <SavedAttempt key={JSON.stringify([scope, revision, test.last_historical_attempt_at])} organizationId={organizationId} userId={userId} lessonId={test.lesson_id} completedAt={test.last_historical_attempt_at!} /> : <>
+                  {!showResult || test.percent === null ? "—" : `${test.score}/${test.max_score} · ${test.percent}%`}<div className="text-xs text-muted-foreground">{test.passing_score === null ? "Проходной балл не сохранён" : `Проходной: ${test.passing_score}%`}</div></>}</td>
+                <td className="pr-3">{test.manual_credited_at ? "Зачтено организацией" : savedOnly ? "Есть сохранённая попытка" : currentAttempts === 0 ? "Не начат" : test.passed === true ? "Сдан" : test.passed === false ? "Не сдан" : "Итог не подтверждён"}</td>
                 <td className="pr-3">{currentAttempts}{savedAttempts > currentAttempts && <div className="text-xs text-muted-foreground">Сохранено попыток за всё время: {savedAttempts}</div>}</td><td>{showResult ? dateLabel(test.manual_credited_at || test.completed_at) : "—"}</td>
               </tr>;
               })}</tbody>
