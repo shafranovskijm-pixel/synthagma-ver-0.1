@@ -476,6 +476,60 @@ describe("useStudentManagement enrollment release compatibility", () => {
     );
   });
 
+  const enrollmentOnlyPartial = {
+    success: false, partial_success: true, student_created: true, profile_persisted: true,
+    enrollment_confirmed: false, code: "ENROLLMENT_NOT_CONFIRMED", error: "Зачисление не подтверждено",
+    is_existing: false, user_id: "student-1",
+  };
+
+  it.each([enrollmentOnlyPartial, { success: true, is_existing: false, user_id: "student-1" }])(
+    "assigns the missing selected course to the confirmed new profile once", async data => {
+      mocks.safeInvoke.mockResolvedValueOnce({ data, error: null });
+      mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+      mocks.ensureEnrollmentVerified.mockResolvedValueOnce(activeCourse("course-1"));
+      const { result } = renderHook(() => useStudentManagement({ organizationId: "org-1", onRefresh: vi.fn() }));
+      let created = false;
+      await act(async () => { created = await result.current.createStudent({ name: "QA", courseIds: ["course-1"] }); });
+      expect(created).toBe(true);
+      expect(mocks.ensureEnrollmentVerified).toHaveBeenCalledExactlyOnceWith({
+        user_id: "student-1", course_id: "course-1", status: "active", progress: 0,
+      });
+      expect(mocks.safeInvoke).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not create a second enrollment when the server write already committed", async () => {
+    mocks.safeInvoke.mockResolvedValueOnce({ data: enrollmentOnlyPartial, error: null });
+    const { result } = renderHook(() => useStudentManagement({ organizationId: "org-1", onRefresh: vi.fn() }));
+    let created = false;
+    await act(async () => { created = await result.current.createStudent({ name: "QA", courseIds: ["course-1"] }); });
+    expect(created).toBe(true);
+    expect(mocks.ensureEnrollmentVerified).not.toHaveBeenCalled();
+  });
+
+  it.each([{ quota_code: "QUOTA" }, { recovery_required: true }, { profile_persisted: false }])(
+    "preserves server restrictions on partial registration", async flags => {
+      mocks.safeInvoke.mockResolvedValueOnce({ data: { ...enrollmentOnlyPartial, ...flags }, error: null });
+      const { result } = renderHook(() => useStudentManagement({ organizationId: "org-1", onRefresh: vi.fn() }));
+      let created = true;
+      await act(async () => { created = await result.current.createStudent({ name: "QA", courseIds: ["course-1"] }); });
+      expect(created).toBe(false);
+      expect(mocks.maybeSingle).not.toHaveBeenCalled();
+      expect(mocks.ensureEnrollmentVerified).not.toHaveBeenCalled();
+    },
+  );
+
+  it("requires the exact new profile in the selected organization before completing assignment", async () => {
+    mocks.safeInvoke.mockResolvedValueOnce({ data: enrollmentOnlyPartial, error: null });
+    mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mocks.profileMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    const { result } = renderHook(() => useStudentManagement({ organizationId: "org-1", onRefresh: vi.fn() }));
+    let created = true;
+    await act(async () => { created = await result.current.createStudent({ name: "QA", courseIds: ["course-1"] }); });
+    expect(created).toBe(false);
+    expect(mocks.ensureEnrollmentVerified).not.toHaveBeenCalled();
+  });
+
   it("surfaces a persisted-profile partial success without a success toast, mail, or client read-back", async () => {
     const partialMessage = "Ученик сохранён, но зачисление на курс не подтверждено.";
     mocks.safeInvoke.mockResolvedValueOnce({
