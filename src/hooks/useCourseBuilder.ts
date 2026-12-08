@@ -43,7 +43,7 @@ export function useCourseBuilder(propCourseId?: string) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [subscriptionPlan, setSubscriptionPlan] = useBuilderState<string>(builderContext, 'free');
   const aiLimit = useAiGenerationLimit(organizationId, subscriptionPlan);
-  const [autoSaveStatus, setAutoSaveStatus] = useBuilderState<'idle' | 'saving' | 'saved' | 'error'>(builderContext, 'idle');
+  const [autoSaveStatus, setAutoSaveStatus] = useBuilderState<'idle' | 'saving' | 'saved' | 'newer-edits' | 'error'>(builderContext, 'idle');
   const [activeLessonId, setActiveLessonId] = useBuilderState<string | null>(builderContext, null);
   const [lessonContentStatus, setLessonContentStatus] = useBuilderState<Record<string, "loading" | "error" | "missing" | "conflict">>(builderContext, {});
   const [draftStatus, setDraftStatus] = useBuilderState(builderContext, "");
@@ -868,7 +868,7 @@ export function useCourseBuilder(propCourseId?: string) {
       persistedLessonIdsRef.current = { context: builderContext, courseId: savedCourseId, ids: currentLessonIds };
       if (revision !== localRevisionRef.current) {
         failedSaveRef.current = { context: builderContext, revision: localRevisionRef.current };
-        setAutoSaveStatus('error');
+        setAutoSaveStatus('newer-edits');
         if (!silent) toast.info("Во время сохранения появились новые изменения. Сохраните их перед выходом.");
         return false;
       }
