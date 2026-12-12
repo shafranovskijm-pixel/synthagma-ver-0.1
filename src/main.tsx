@@ -94,7 +94,7 @@ async function bootstrapApp() {
   else { await privatePolicyReady; start(await prepare()); }
 }
 
-void bootstrapApp().then(() => applicationUpdates.markReady()).catch(error => {
+void bootstrapApp().catch(error => {
   const policyCode = error instanceof PrivateRuntimePolicyError ? error.code : null;
   // Finite diagnostics only: do not log private URLs, auth state or raw errors.
   console.warn('[startup]', { phase: policyCode ? 'private-policy' : 'application-load', code: policyCode || 'APPLICATION_LOAD_FAILED' });
