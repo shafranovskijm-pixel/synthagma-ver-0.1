@@ -23,6 +23,7 @@ interface CourseCategory {
 
 interface Course {
   id: string;
+  source_course_id?: string | null;
   title: string;
   is_published: boolean;
   category_id?: string | null;
@@ -109,7 +110,7 @@ export function BulkEnrollDialog({
                           <BookOpen className="w-5 h-5 text-orange-500" />
                         </div>
                         <div>
-                          <div className="font-medium">{classifiedCourseTitle(course.title, course.id)}</div>
+                          <div className="font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</div>
                           <div className="text-xs text-muted-foreground">
                             {course.is_published ? "Опубликован" : "Черновик"}
                           </div>

@@ -236,7 +236,7 @@ const CourseLearning = () => {
   }
 
   const sidebarProps = {
-    courseTitle: classifiedCourseTitle(course.title, course.id),
+    courseTitle: classifiedCourseTitle(course.title, course.id, course.source_course_id),
     lessons, currentLessonIndex, completedCount, progressPercent,
     getLessonIcon, isLessonCompleted, isLessonAccessible, goToLesson: selectLesson,
     resetCourseProgress, onNavigateBack: () => navigate('/student'),

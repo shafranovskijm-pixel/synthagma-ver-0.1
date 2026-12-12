@@ -20,6 +20,7 @@ vi.mock("@/hooks/useStudents", () => ({ useStudents: () => ({
   groupCounts: new Map(state.loading ? [] : [["group-1", { total_count: state.active + state.archived, active_count: state.active, archived_count: state.archived }]]),
   countsLoading: false, countsErrorKind: null, countsInconsistent: false, retryCounts: vi.fn(),
   groupCountsLoading: state.loading, groupCountsErrorKind: state.error, retryGroupCounts: vi.fn(),
+  withdrawalEnrollmentIds: [], setWithdrawalEnrollmentIds: vi.fn(),
   docsFilter: "all", setDocsFilter: vi.fn(), searchQuery: "", setSearchQuery: vi.fn(), removeStudent: vi.fn(),
   activeStudentsCount: state.active, archivedCount: state.archived, archiveByMonth: [], archiveStudent: vi.fn(), unarchiveStudent: vi.fn(),
   refresh: vi.fn(), refreshRows: vi.fn(), loadMore: vi.fn(), hasNextPage: false, isFetchingNextPage: false,

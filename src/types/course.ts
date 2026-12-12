@@ -1,6 +1,7 @@
 // Course types
 export interface Course {
   id: string;
+  source_course_id?: string | null;
   title: string;
   description: string | null;
   is_published: boolean;

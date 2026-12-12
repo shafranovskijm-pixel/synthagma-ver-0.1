@@ -6,6 +6,7 @@ export type { Student, StudentDocument, TestAttempt, TestQuestion, StudentDetail
 
 export interface Course {
   id: string;
+  source_course_id?: string | null;
   title: string;
   description: string | null;
   is_published: boolean;

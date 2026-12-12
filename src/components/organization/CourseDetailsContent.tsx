@@ -49,6 +49,7 @@ const CourseBuilder = lazy(importCourseBuilder);
 const CoursePreviewView = lazy(importCoursePreviewView);
 
 interface Course {
+  source_course_id?: string | null;
   id: string; title: string; description: string | null; is_published: boolean; created_at: string;
   lessonsCount?: number; studentsCount?: number; duration?: string; category_id?: string | null;
   cover_image_url?: string | null;
@@ -256,7 +257,7 @@ export function CourseDetailsContent({
           <div className="absolute inset-x-0 bottom-0 p-5 md:p-6">
             <div className="flex items-end justify-between gap-4 flex-wrap">
               <div className="min-w-0">
-                <h2 className="text-white text-2xl md:text-3xl font-semibold drop-shadow-md mb-2 truncate">{classifiedCourseTitle(course.title, course.id)}</h2>
+                <h2 className="text-white text-2xl md:text-3xl font-semibold drop-shadow-md mb-2 truncate">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</h2>
                 <div className="flex items-center gap-3 text-sm text-white/90 flex-wrap">
                   <span className={cn(
                     "px-2 py-1 rounded-full text-xs font-medium backdrop-blur-md border",

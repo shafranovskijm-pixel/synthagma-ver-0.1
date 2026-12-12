@@ -25,7 +25,7 @@ interface Props {
 
 export const CourseCatalogCard = React.memo(function CourseCatalogCard({ course, onCourseClick, onDuplicate, onCoverUpload, onGenerateCover, generatingCoverForCourse, getCategoryById, isAdminView, onTransfer, categories, onMoveToCategory }: Props) {
   const category = getCategoryById(course.category_id);
-  const displayTitle = classifiedCourseTitle(course.title, course.id);
+  const displayTitle = classifiedCourseTitle(course.title, course.id, course.source_course_id);
 
   return (
     <div

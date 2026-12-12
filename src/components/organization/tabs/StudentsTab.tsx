@@ -561,7 +561,7 @@ export const StudentsTab = React.memo(function StudentsTab(props: StudentsTabPro
                 <PopoverContent align="end" className="w-72 p-3 space-y-3">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5" />Курс</label>
-                    <Select value={courseFilter} onValueChange={setCourseFilter}><SelectTrigger className="w-full rounded-lg text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Все курсы</SelectItem>{courses.map(c => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent></Select>
+                    <Select value={courseFilter} onValueChange={setCourseFilter}><SelectTrigger className="w-full rounded-lg text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Все курсы</SelectItem>{courses.map(c => <SelectItem key={c.id} value={c.id}>{classifiedCourseTitle(c.title, c.id, c.source_course_id)}</SelectItem>)}</SelectContent></Select>
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5"><Filter className="w-3.5 h-3.5" />Статус</label>
@@ -855,7 +855,7 @@ export const StudentsTab = React.memo(function StudentsTab(props: StudentsTabPro
                 <SelectTrigger><SelectValue placeholder="Выберите курс" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Без привязки к курсу</SelectItem>
-                  {courses.map(course => <SelectItem key={course.id} value={course.id}>{classifiedCourseTitle(course.title, course.id)}</SelectItem>)}
+                  {courses.map(course => <SelectItem key={course.id} value={course.id}>{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</SelectItem>)}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-1">Название программы, часы и форма обучения подставятся из курса; их можно изменить в настройках группы.</p>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { OrgCrmCardSection } from "@/components/organization/sales/OrgCrmCardSection";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { courseDetailsPathForGroup, studentGroupReturnPath } from "@/lib/groups/groupContext";
@@ -231,6 +231,11 @@ export function StudentDetailsTab() {
     };
   }, [loadStudent]);
 
+  // Use the full directory for display. Confirmed courses leave the selectable list.
+  const sourceIdByCourseId = useMemo(
+    () => new Map((d.courses ?? []).map(course => [course.id, course.source_course_id] as const)),
+    [d.courses],
+  );
   const availableCourses = (d.courses ?? []).filter(course =>
     course.is_published && !enrollments.some(enrollment => enrollment.course_id === course.id),
   );
@@ -427,6 +432,7 @@ export function StudentDetailsTab() {
           open={addCourseOpen}
           onOpenChange={open => { if (!enrollmentPendingRef.current) setAddCourseOpen(open); }}
           courses={availableCourses}
+          sourceIdByCourseId={sourceIdByCourseId}
           getCategoryById={d.getCategoryById}
           isEnrolling={isAddingCourse || !!d.enrollmentActions?.isEnrolling}
           results={courseEnrollmentResults}
@@ -539,6 +545,7 @@ export function StudentDetailsTab() {
                   </div>
                 ) : (
                   <CoursesTab
+                    sourceIdByCourseId={sourceIdByCourseId}
                     enrollments={enrollments} h={h} organizationId={organizationId} studentUserId={student.user_id}
                     onAddCourse={canAssignCourse ? () => { setCourseEnrollmentResults([]); setAddCourseOpen(true); } : undefined}
                     isAddingCourse={isAddingCourse || !!d.enrollmentActions?.isEnrolling}

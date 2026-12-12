@@ -39,7 +39,7 @@ export const CourseCard = React.memo(function CourseCard({
   onCoverUpload, onGenerateCover, generatingCoverForCourse, onDelete,
   categories, onMoveToCategory,
 }: Props) {
-  const displayTitle = classifiedCourseTitle(course.title, course.id);
+  const displayTitle = classifiedCourseTitle(course.title, course.id, course.source_course_id);
   return (
     <div
       className={`bg-card rounded-xl border overflow-hidden hover:shadow-md transition-all cursor-pointer relative group ${
