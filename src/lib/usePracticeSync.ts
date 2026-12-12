@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { isExercise, restoreDrill, type DrillState, type Workbook } from "./practiceWorkbook";
-import { readCourseMaterial } from "./readCourseMaterial";
+import { readCourseMaterial, transientMaterialFailure } from "./readCourseMaterial";
 
 export type PracticeSyncScope = Readonly<{
   userId: string; organizationId: string; courseId: string;
@@ -101,7 +101,8 @@ async function openOwnMarks(scope: PracticeSyncScope) {
   const {supabase} = await import("@/integrations/supabase/client");
   const session = async () => {
     const { data, error } = await supabase.auth.getSession();
-    if (error || data.session?.user.id !== scope.userId || !data.session.access_token) throw Error("session_changed");
+    if (error) throw error;
+    if (data.session?.user.id !== scope.userId || !data.session.access_token) throw Error("session_changed");
     return data.session.access_token;
   };
   const token = await session();
@@ -113,7 +114,9 @@ async function openOwnMarks(scope: PracticeSyncScope) {
       .eq("courses.organization_id", scope.organizationId).setHeader("Authorization", headers.Authorization).maybeSingle(),
   ]);
   const row = enrollment.data;
-  if (actor.error || actor.data.user?.id !== scope.userId || enrollment.error || !row || row.id !== scope.enrollmentId
+  if (actor.error) throw actor.error;
+  if (enrollment.error) throw enrollment.error;
+  if (actor.data.user?.id !== scope.userId || !row || row.id !== scope.enrollmentId
     || row.user_id !== scope.userId || row.course_id !== scope.courseId || row.courses?.organization_id !== scope.organizationId
     || String(row.learning_progress_epoch) !== scope.epoch || (typeof row.learning_progress_epoch === "number" && !Number.isSafeInteger(row.learning_progress_epoch))
     || (row.status !== "completed" && (row.status !== "active" || (row.expires_at && !(Date.parse(row.expires_at) >= Date.now())))))
@@ -126,6 +129,63 @@ async function openOwnMarks(scope: PracticeSyncScope) {
 // Serialize overlapping unmount/reopen and delayed reads for this exact object.
 const pending = new Map<string, Promise<void>>();
 const encode = (m: Marks) => JSON.stringify(m);
+const randomId = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), n => n.toString(16).padStart(2, "0")).join("");
+
+// Never upsert the shared v1 object: concurrent phones can read the same version,
+// change different fields and both receive a successful response to a lost write.
+// Each browser writes a separate, bounded snapshot in this enrollment + epoch +
+// edition only. Tabs can use the same slot only while holding the same Web Lock.
+const tabSlots = new Map<string, string>();
+function writerSlot(path: string, locked: boolean) {
+  if (locked) {
+    try {
+      const key = "practice.writer:" + path;
+      const existing = localStorage.getItem(key);
+      if (existing && /^[a-f0-9]{32}$/.test(existing)) return existing;
+      const created = randomId(16);
+      localStorage.setItem(key, created);
+      return created;
+    } catch { /* No persistent storage. Use an isolated slot in this tab. */ }
+  }
+  if (!tabSlots.has(path)) tabSlots.set(path, randomId(16));
+  return tabSlots.get(path)!;
+}
+
+type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
+async function readReplicas(bucket: OwnBucket, folder: string, check: () => Promise<void>,
+  active: () => boolean, book: Workbook, base: Marks) {
+  const names = new Set<string>();
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const page = await readCourseMaterial(async () => {
+      await check();
+      return bucket.list(folder, {limit, offset, sortBy: { column: "name", order: "asc" }});
+    }, active);
+    if (page.error) throw page.error;
+    if (!Array.isArray(page.data) || page.data.length > limit) throw Error("invalid_replica_list");
+    for (const entry of page.data) {
+      if (typeof entry?.name !== "string" || !/^[a-f0-9]{32}\.json$/.test(entry.name)
+        || names.has(entry.name)) throw Error("invalid_replica");
+      names.add(entry.name);
+    }
+    if (page.data.length < limit) break;
+    if (!active()) throw Error("inactive");
+  }
+  let remote = base;
+  for (const name of names) {
+    if (!active()) throw Error("inactive");
+    const part = await readCourseMaterial(async () => {
+      await check();
+      return bucket.download(folder + "/" + name);
+    }, active);
+    if (part.error) throw part.error;
+    if (!part.data || part.data.size > 256 * 1024) throw Error("oversized_marks");
+    remote = merge(remote, decode(JSON.parse(await part.data.text()), book));
+  }
+  return {names, remote};
+}
+
 function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
   const path = objectPath(scope);
   const listeners = new Set<() => void>();
@@ -144,6 +204,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
   let mounted = false;
   let dirty = false;
   let running: Promise<void> | undefined;
+  let onlineDuringFlight = false;
 
   function publish(status: Status, persist = false) {
     let volatile = snapshot.volatile;
@@ -159,20 +220,22 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     listeners.forEach(listener => listener());
   }
 
-  async function exchange(retryCreate = true): Promise<void> {
+  async function exchange(locked: boolean, retryCreate = true): Promise<void> {
     if (!scope || !path || (!mounted && !dirty)) return;
     const {bucket, check, headers} = await openOwnMarks(scope);
     const response = await readCourseMaterial(async () => {
       await check();
       return bucket.download(path);
     }, () => mounted || dirty);
-    let remote = seed();
+    let base = seed();
     if (response.error) {
       if (!await missing(response.error)) throw response.error;
     } else {
       if (!response.data || response.data.size > 256 * 1024) throw Error("oversized_marks");
-      remote = decode(JSON.parse(await response.data.text()), book);
+      base = decode(JSON.parse(await response.data.text()), book);
     }
+    const folder = path.slice(0, -5) + "-devices";
+    const {names, remote} = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base);
     await check();
     if (!mounted && !dirty) return;
     // Always merge into the latest local state, even for edits made during download.
@@ -180,16 +243,21 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     publish("syncing", true);
     const payload = encode(marks);
     if (payload !== encode(remote)) {
-      const result = await bucket.upload(path, payload, {
-        contentType: "application/json", cacheControl: "0", upsert: !response.error, headers,
+      // Preserve the original path for first creation and for reading all older
+      // saves. A subsequent write can only replace our own successfully read slot.
+      const first = !!response.error && !names.size;
+      const slot = first ? "" : writerSlot(path, locked) + ".json";
+      const upsert = !first && names.has(slot);
+      const result = await bucket.upload(first ? path : folder + "/" + slot, payload, {
+        contentType: "application/json", cacheControl: "0", upsert, headers,
       });
       if (result.error) {
         // Two clean profiles can observe "not found" before either first upload completes.
         // Confirm the session, re-read and merge once. Never turn an error into a blind upsert.
         const e = result.error as {status?: number; statusCode?: string; error?: string};
-        if (response.error && retryCreate && (e.status === 409 || String(e.statusCode) === "409" || e.error === "Duplicate")) {
+        if (!upsert && retryCreate && (e.status === 409 || String(e.statusCode) === "409" || e.error === "Duplicate")) {
           await check();
-          return exchange(false);
+          return exchange(locked, false);
         }
         throw result.error;
       }
@@ -204,12 +272,25 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     if (!path) return Promise.resolve();
     if (running) return running;
     publish("syncing");
+    onlineDuringFlight = false;
+    const perform = async (locked: boolean) => {
+      await exchange(locked);
+      if (dirty) await exchange(locked);
+    };
     const request = async () => {
-      try {
-        await exchange();
-        // An edit during upload must not wait for another browser event.
-        if (dirty) await exchange();
-      } catch { publish("offline"); }
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (typeof navigator !== "undefined" && navigator.locks?.request)
+            await navigator.locks.request("practice.sync:" + path, () => perform(true));
+          else await perform(false);
+          return;
+        } catch (error) {
+          if (!attempt && onlineDuringFlight && (mounted || dirty) && transientMaterialFailure(error)) continue;
+          clearTimeout(timer);
+          publish("offline");
+          return;
+        }
+      }
     };
     running = (pending.get(path) ?? Promise.resolve()).then(request).finally(() => {
       if (pending.get(path) === running) pending.delete(path);
@@ -224,18 +305,18 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 1200);
   }
-  const setState: Dispatch<SetStateAction<DrillState>> = action => {
+  const applyState = (action: SetStateAction<DrillState>, answered?: number) => {
     if (!mounted) return;
     const prev = snapshot.state;
     const next = typeof action === "function" ? action(prev) : action;
     const stamp = Math.max(Date.now(), 1 + Math.max(marks.current[0],
       ...Object.values(marks.results).map(x => x[0]), ...Object.values(marks.saved).map(x => x[0])));
-    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, "0")).join("");
-    if (next.current !== prev.current && Number.isInteger(next.current) && book.cards[next.current - 1])
+    const nonce = randomId(8);
+    if ((answered || next.current !== prev.current) && Number.isInteger(next.current) && book.cards[next.current - 1])
       marks.current = [stamp, nonce, next.current];
     for (const card of book.cards) {
       const n = card.number;
-      if (isExercise(card) && typeof next.results[n] === "boolean" && prev.results[n] !== next.results[n])
+      if (isExercise(card) && typeof next.results[n] === "boolean" && (n === answered || prev.results[n] !== next.results[n]))
         marks.results[n] = [stamp, nonce, next.results[n]];
       if (next.saved.includes(n) !== prev.saved.includes(n)) marks.saved[n] = [stamp, nonce, next.saved.includes(n)];
     }
@@ -243,30 +324,46 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     publish(path ? "syncing" : "local", true);
     schedule();
   };
+  const setState: Dispatch<SetStateAction<DrillState>> = action => applyState(action);
+  const recordResult = (n: number, correct: boolean) => {
+    const card = book.cards[n-1];
+    if (!card || card.number !== n || !isExercise(card)) return;
+    // Repeating the same answer is still a new event, even if the local
+    // boolean is unchanged and another device corrected it in the meantime.
+    applyState(prev => ({...prev, current:n, results:{...prev.results,[n]:correct}}), n);
+  };
   const start = () => {
     mounted = true;
     publish(snapshot.status, true);
     if (path) void flush();
     const refresh = () => { if (path) void flush(); };
+    const reconnect = () => {
+      if (running) onlineDuringFlight = true;
+      else refresh();
+    };
     // Do not retry a rejected write just because the modal closed.
     // The next mount, focus or online event reconciles the saved local changes.
     const leave = () => { if (dirty && snapshot.status !== "offline") void flush(); };
     const visibility = () => document.visibilityState === "hidden" ? leave() : refresh();
     const changed = (event: StorageEvent) => {
       if (!key || event.key !== key || !event.newValue) return;
-      marks = merge(marks, load());
-      publish(snapshot.status, true);
+      const next = merge(marks, load());
+      if (encode(next) === encode(marks)) return;
+      marks = next;
+      dirty = !!path;
+      publish(path ? "syncing" : "local", true);
+      schedule();
     };
     window.addEventListener("storage", changed);
     window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
+    window.addEventListener("online", reconnect);
     window.addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       mounted = false;
       window.removeEventListener("storage", changed);
       window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
+      window.removeEventListener("online", reconnect);
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", visibility);
       clearTimeout(timer);
@@ -274,7 +371,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     };
   };
   return {
-    start, setState, flush, getSnapshot: () => snapshot,
+    start, setState, recordResult, flush, getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
@@ -287,6 +384,6 @@ export function usePracticeSync(book: Workbook, storageKey?: string, scope?: Pra
   [book, storageKey, userId, organizationId, courseId, enrollmentId, epoch, sha256]);
   const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
   useEffect(store.start, [store]);
-  return {...current, setState: store.setState, flush: store.flush};
+  return {...current, setState: store.setState, recordResult: store.recordResult, flush: store.flush};
 }
 

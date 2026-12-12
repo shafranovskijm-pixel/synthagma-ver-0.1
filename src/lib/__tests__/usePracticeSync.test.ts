@@ -5,7 +5,7 @@ import {usePracticeSync, type PracticeSyncScope} from "../usePracticeSync";
 
 const m = vi.hoisted(() => ({
   session: vi.fn(), user: vi.fn(), enrollment: vi.fn(), from: vi.fn(),
-  bucket: vi.fn(), download: vi.fn(), upload: vi.fn(),
+  bucket: vi.fn(), download: vi.fn(), upload: vi.fn(), list: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {auth: {getSession: m.session, getUser: m.user}, from: m.from, storage: {from: m.bucket}},
@@ -37,7 +37,8 @@ beforeEach(()=>{
     setHeader:vi.fn().mockReturnThis(),maybeSingle:m.enrollment};
   m.from.mockReturnValue(query);
   m.enrollment.mockResolvedValue({data:enrollment,error:null});
-  m.bucket.mockReturnValue({download:m.download,upload:m.upload});
+  m.list.mockResolvedValue({data:[],error:null});
+  m.bucket.mockReturnValue({download:m.download,upload:m.upload,list:m.list});
   m.download.mockResolvedValue(missing);
   m.upload.mockResolvedValue({error:null});
 });
@@ -85,7 +86,8 @@ it("takes the latest dated marks per field and does not resurrect removed bookma
   m.download.mockResolvedValue(blob(remoteMarks(Date.now())));
   const r=start(); await flush(r);
   expect(r.result.current.state).toEqual({current:2,results:{1:true,2:true},saved:[2,3]});
-  expect(m.upload.mock.calls[0][2].upsert).toBe(true);
+  expect(m.upload.mock.calls[0][0]).toMatch(/-devices\/[a-f0-9]{32}\.json$/);
+  expect(m.upload.mock.calls[0][2].upsert).toBe(false);
   expect(JSON.parse(m.upload.mock.calls[0][1]).saved[1][2]).toBe(false);
   const cloud=m.upload.mock.calls[0][1];
   r.unmount();
@@ -185,7 +187,8 @@ it("reads the other browser's new object before retrying a create conflict", asy
   edit(r); await flush(r);
   expect(m.upload).toHaveBeenCalledTimes(2);
   expect(m.upload.mock.calls[0][2].upsert).toBe(false);
-  expect(m.upload.mock.calls[1][2].upsert).toBe(true);
+  expect(m.upload.mock.calls[1][0]).not.toBe(m.upload.mock.calls[0][0]);
+  expect(m.upload.mock.calls[1][2].upsert).toBe(false);
   expect(r.result.current.state.saved).toEqual([1,3]);
   expect(r.result.current.status).toBe("synced");
 });
@@ -252,7 +255,8 @@ it("syncs both Б.2.1 exercises without overwriting a remote reading position or
   expect(merged.results[2][2]).toBe(true);
   expect(merged.results[3]).toBeUndefined();
   base.unmount();
-  m.download.mockResolvedValue(blob(payload));
+  m.list.mockResolvedValue({data:[{name:path.split('/').pop()}],error:null});
+  m.download.mockImplementation(async (p:string)=>blob(p===path ? payload : JSON.stringify(extraMarks)));
   const full=startB21(fullB21,"b21-other-device"); await flush(full);
   expect(m.download).toHaveBeenLastCalledWith(path);
   expect(full.result.current.state).toEqual({current:3,saved:[2,3],results:{1:false,2:true}});
@@ -296,5 +300,97 @@ it.each([
   editBase(base); await flush(base);
   expect(base.result.current.status).toBe("offline");
   expect(m.upload).not.toHaveBeenCalled();
+});
+
+// Simulate another browser writing after the read but before this upload.
+// A third, empty local profile must see both changes without relying on either tab.
+it("does not replace a concurrent writer or the legacy save", async () => {
+  const legacy = JSON.stringify({...empty(), results:{2:[2,"aaaaaaaaaaaaaaaa",true]}});
+  const other = "b".repeat(32)+".json";
+  const files = new Map<string,string>();
+  m.list.mockImplementation(async()=>({data:[...files.keys()].map(name=>({name})),error:null}));
+  m.download.mockImplementation(async (p:string)=>p.includes("-devices/")
+    ? blob(files.get(p.split("/").pop()!)!) : blob(legacy));
+  m.upload.mockImplementation(async (p:string,data:string)=>{
+    // This write was not visible in our snapshot when flush started.
+    if(!files.size) files.set(other,JSON.stringify({...empty(),results:{1:[20,"bbbbbbbbbbbbbbbb",false]}}));
+    files.set(p.split("/").pop()!,data);
+    return {error:null};
+  });
+  const a=start(); await flush(a);
+  act(()=>a.result.current.setState(s=>({...s,saved:[2]}))); await flush(a);
+  expect(a.result.current.status).toBe("synced");
+  expect(m.upload.mock.calls[0][0]).toMatch(/-devices\/[0-9a-f]{32}\.json$/);
+  expect(files.size).toBe(2);
+  a.unmount();
+  localStorage.clear();
+  const b=start("clean"); await flush(b);
+  expect(b.result.current.state).toEqual({current:1,saved:[2],results:{1:false,2:true}});
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  act(()=>b.result.current.recordResult(1,true)); await flush(b);
+  expect(m.upload.mock.calls[1][0]).toBe(m.upload.mock.calls[0][0]);
+  expect(m.upload.mock.calls[1][2].upsert).toBe(true);
+  expect(JSON.parse(files.get(other)!).results[1][2]).toBe(false);
+});
+
+it("a repeated local mistake supersedes an earlier correction on a different browser",async()=>{
+  const saved=JSON.stringify({...empty(),results:{1:[10,"aaaaaaaaaaaaaaaa",false]}});
+  m.download.mockResolvedValueOnce(blob(saved)).mockResolvedValue(blob(remoteMarks(20)));
+  const r=start(); await flush(r);
+  act(()=>r.result.current.recordResult(1,false)); await flush(r);
+  expect(r.result.current.state.results[1]).toBe(false);
+  const mark=JSON.parse(m.upload.mock.calls[0][1]).results[1];
+  expect(mark[0]).toBeGreaterThan(20);
+  expect(mark[2]).toBe(false);
+  act(()=>r.result.current.recordResult(3,true)); await flush(r);
+  expect(r.result.current.state.results[3]).toBeUndefined();
+});
+
+it("does not show a cross-tab edit as saved until the server confirms it",async()=>{
+  const r=start(); await flush(r);
+  vi.useFakeTimers();
+  const data=JSON.stringify({_marks:{...empty(),saved:{3:[50,"bbbbbbbbbbbbbbbb",true]}}});
+  localStorage.setItem("marks",data);
+  m.upload.mockResolvedValue({error:{status:403}});
+  const change=()=>window.dispatchEvent(new StorageEvent("storage",{key:"marks",newValue:data}));
+  act(()=>{change();});
+  expect(r.result.current.state.saved).toEqual([3]);
+  expect(r.result.current.status).toBe("syncing");
+  await act(async()=>{await vi.advanceTimersByTimeAsync(1300);});
+  expect(r.result.current.status).toBe("offline");
+  act(()=>{change();});
+  await act(async()=>{await vi.advanceTimersByTimeAsync(2500);});
+  expect(m.upload).toHaveBeenCalledTimes(1);
+});
+
+it.each([["network",new TypeError("Failed to fetch"),2],["forbidden",{status:403},1],
+  ["rate limit",{status:429},1]] as const)("coalesces reconnect during a failed write (%s)",async(_,error,writes)=>{
+  const r=start(); await flush(r);
+  let fail:(value:{error:unknown})=>void;
+  m.upload.mockReturnValueOnce(new Promise(resolve=>{fail=resolve;}));
+  edit(r);
+  let pending:Promise<void>;
+  act(()=>{pending=r.result.current.flush();});
+  await waitFor(()=>expect(m.upload).toHaveBeenCalledTimes(1));
+  act(()=>{
+    r.result.current.setState(prev=>({...prev,saved:[1,2]}));
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await act(async()=>{fail({error});await pending;});
+  expect(m.upload).toHaveBeenCalledTimes(writes);
+  expect(r.result.current.status).toBe(writes===1?"offline":"synced");
+  expect(r.result.current.state.saved).toEqual([1,2]);
+  if(writes===2)expect(JSON.parse(m.upload.mock.calls[1][1]).saved[2][2]).toBe(true);
+});
+
+it.each([{data:null,error:{status:403}},{data:[{name:"../x.json"}],error:null},
+  {data:[{name:"c".repeat(32)+".json"}],error:null}])("keeps local edits on missing or unreadable replica",async listing=>{
+  m.list.mockResolvedValue(listing);
+  const r=start();await flush(r); edit(r);await flush(r);
+  expect(r.result.current.status).toBe("offline");
+  expect(restoreDrill(book,"marks").saved).toEqual([1]);
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(m.download.mock.calls.flat().some(path=>String(path).includes("../"))).toBe(false);
 });
 
