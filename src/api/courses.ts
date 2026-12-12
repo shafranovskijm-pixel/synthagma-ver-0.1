@@ -225,7 +225,7 @@ export class PracticeCopyError extends Error {
 
 async function prepareDraftPractice(course: {
   id: string; title: string; source_course_id: string | null;
-}): Promise<{origin: string; documents: DraftPracticeDocument[]} | null> {
+}): Promise<{origin: string; documents: DraftPracticeDocument[]; warning: string} | null> {
   const { classifiedCourseOrigin } = await import("@/lib/courseClassification");
   const origin = classifiedCourseOrigin(course.title, course.id, course.source_course_id);
   if (!origin) return null;
@@ -242,7 +242,6 @@ async function prepareDraftPractice(course: {
     d.visible_to_students && d.file_url === null && d.library_document_id === null &&
     d.library_category === null && d.module_id === null && d.allow_download === false);
   const releases = availableWorkbooks(course.id, visible.map(d => ({...d,documentType:d.type})), course.title, course.source_course_id);
-  if (!releases.length) return null;
   const documents: DraftPracticeDocument[] = [];
   const getBody = (id: string, label?: string) => {
     const d = visible.find(doc => doc.id === id);
@@ -256,12 +255,24 @@ async function prepareDraftPractice(course: {
     const extra = release.readingDocument ? getBody(release.readingDocument) : undefined;
     await readWorkbook(body, release, extra);
   }
-  return {origin, documents};
+  // Compare areas, not the number of files. Archive versions and reading
+  // supplements must never count as additional areas with answer checking.
+  const codes = [...new Set(expected.map(r => r.code))];
+  const missing = codes.filter(code => !releases.some(r => r.code === code));
+  const archived = releases.filter(r => r.archived).map(r => r.code);
+  const review = releases.filter(r => !r.archived && !(Date.now() < Date.parse(r.expires ?? ""))).map(r => r.code);
+  const warning = [
+    missing.length && "Не перенесены тренажёры " + missing.join(", ") + ".",
+    archived.length && "Только архив — " + archived.join(", ") + ".",
+    review.length && "На пересмотре — " + review.join(", ") + ".",
+  ].filter(Boolean).join(" ");
+  return {origin, documents, warning};
 }
 
 export async function duplicateCourse(
   courseId: string,
-  targetOrganizationId?: string
+  targetOrganizationId?: string,
+  onPracticeWarning?: (message: string) => void
 ): Promise<Course | null> {
   // Get original course
   const { data: original } = await supabase
@@ -288,7 +299,7 @@ export async function duplicateCourse(
     .from("courses")
     .insert({
       organization_id: destOrgId,
-      ...(practice ? { source_course_id: practice.origin } : {}),
+      ...(practice?.documents.length ? { source_course_id: practice.origin } : {}),
       title: isTransfer ? original.title : `${original.title} (копия)`,
       description: original.description,
       category_id: original.category_id,
@@ -397,7 +408,7 @@ export async function duplicateCourse(
     }
   }
 
-  if (practice) {
+  if (practice?.documents.length) {
     try {
       if (newCourse.organization_id !== destOrgId || newCourse.source_course_id !== practice.origin ||
           newCourse.id === original.id || newCourse.source_order_id || newCourse.is_published !== false) {
@@ -415,6 +426,7 @@ export async function duplicateCourse(
       throw new PracticeCopyError(true);
     }
   }
+  if (practice?.warning) onPracticeWarning?.(practice.warning);
   return newCourse as Course;
 }
 
