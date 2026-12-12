@@ -127,6 +127,7 @@ export function OrgCoursesPanel({
                   {courses.map((course) => (
                     <SortableCourseRow
                       key={course.id}
+                        organizationId={organizationId}
                       course={course}
                       migratingCourseId={migratingCourseId}
                       migrationResult={migrationResult}

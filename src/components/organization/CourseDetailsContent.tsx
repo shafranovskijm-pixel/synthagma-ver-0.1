@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CourseDocumentsManager } from "@/components/organization/CourseDocumentsManager";
+import { CoursePracticeDisclosure } from "@/components/organization/CoursePracticeSummary";
 import { CancelCourseAssignmentButton } from "@/components/organization/CancelCourseAssignmentButton";
 import { CourseLibraryManager } from "@/components/course-library/CourseLibraryManager";
 import { RequirePerm } from "@/hooks/useStaffPermissions";
@@ -317,6 +318,12 @@ export function CourseDetailsContent({
         </div>
       </div>
 
+      {organizationId && activeTab !== "materials" && (
+        <RequirePerm perm="courses.write">
+          <CoursePracticeDisclosure organizationId={organizationId} courseId={course.id}
+            title={course.title} sourceCourseId={course.source_course_id} />
+        </RequirePerm>
+      )}
       {/* Course-level navigation groups. The library is course-gated. */}
       <div className="mb-3 flex items-center justify-center">
         <div className="inline-flex items-center gap-1 bg-muted/60 backdrop-blur-sm rounded-xl p-1.5 border border-border/40 flex-wrap">

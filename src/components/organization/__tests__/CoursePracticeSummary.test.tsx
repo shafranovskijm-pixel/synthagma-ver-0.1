@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { releaseIndex } from "@/lib/practiceReleaseIndex";
 import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 import { CourseDocumentsManager } from "../CourseDocumentsManager";
+import { CoursePracticeDisclosure } from "../CoursePracticeSummary";
 
 const mock = vi.hoisted(() => ({ from: vi.fn(), read: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "staff" } }) }));
@@ -52,6 +53,45 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe("read-only trainer entry points", () => {
+  const view = (org = "unit", name = actualTitle) => <CoursePracticeDisclosure courseId="copy"
+    organizationId={org} title={name} sourceCourseId={source} />;
+  const expand = () => fireEvent.click(screen.getByRole("button", {name:"Проверить тренажёр"}));
+  it("checks a direct copy on demand and clears the panel when the organisation changes", async () => {
+    const v = render(view());
+    expect(queries).toHaveLength(0);
+    expand();
+    const check = await screen.findByRole("button",{name:"Сверить файл"});
+    expect(queries.map(q => q.table)).toEqual(["courses"]);
+    fireEvent.click(check);
+    expect(await screen.findByText(/Файл совпадает/)).toBeVisible();
+    v.rerender(view("other"));
+    expect(screen.queryByText(/Файл совпадает/)).toBeNull();
+    expand();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось подтвердить привязку");
+    expect(screen.queryByRole("button",{name:"Сверить файл"})).toBeNull();
+    expect(queries.filter(q=>q.table==="course_documents")).toHaveLength(1);
+  });
+  it("does not reuse a changed parent or title and recovers from read failure on reopening", async () => {
+    const v = render(view("unit","Изменённая программа"));
+    expect(screen.queryByRole("button")).toBeNull();
+    v.rerender(view());
+    parent = null;
+    expand();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button",{name:"Свернуть сведения"}));
+    parent = source;
+    failScope = true;
+    expand();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button",{name:"Свернуть сведения"}));
+    failScope = false;
+    expand();
+    expect(await screen.findByRole("button",{name:"Сверить файл"})).toBeVisible();
+    expect(queries.every(q=>q.table==="courses")).toBe(true);
+  });
+});
 
 describe("Staff workbook list and scoped integrity check", () => {
   it("uses two narrow queries for all versions, and a single exact local assignment on demand", async () => {
