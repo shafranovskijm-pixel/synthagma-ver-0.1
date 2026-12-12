@@ -539,11 +539,19 @@ export function useCourseLearning() {
 
   useEffect(() => {
     if (!user || authLoading || isAdminView) return;
-    // focus and visibilitychange normally arrive as a pair. A second identical
-    // fetch must not supersede a pending authorized load. Resets still supersede it.
-    const refresh = () => {
-      if (document.visibilityState !== "hidden" && courseFetchRequestRef.current !== requestRef.current)
-        void fetchCourseData();
+    // Only coalesce the companion event from a single foreground transition.
+    // Focus must supersede a stale initial load or a previous foreground request.
+    let foreground: {type: string; at: number} | undefined;
+    const refresh = (event: Event) => {
+      if (document.visibilityState === "hidden") { foreground = undefined; return; }
+      const now = performance.now();
+      if (event.type !== "online" && foreground && foreground.type !== event.type &&
+          now - foreground.at < 120 && courseFetchRequestRef.current === requestRef.current) {
+        foreground = undefined;
+        return;
+      }
+      foreground = event.type === "online" ? undefined : {type: event.type, at: now};
+      void fetchCourseData();
     };
     window.addEventListener("focus", refresh); window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);

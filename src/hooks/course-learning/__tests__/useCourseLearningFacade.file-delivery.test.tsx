@@ -85,7 +85,9 @@ describe('learner stable files and cache classification wiring', () => {
     await waitFor(() => expect(hook.result.current.courseDocuments).toHaveLength(1), {timeout:2500});
     expect(hook.result.current.materialsError).toBe(false);
     expect(requests).toBe(2);
-    expect(mocks.selections.filter(([table])=>table === "courses")).toHaveLength(1);
+    // Initial request and one superseding refresh, with no third request.
+    expect(mocks.selections.filter(([table])=>table === "courses")).toHaveLength(2);
+    expect(hook.result.current.course?.title).toBe("current");
     expect(mocks.selections.filter(([table])=>table === "lesson_attachments")).toHaveLength(1);
   });
   it('never retries an access denial automatically or caches the failed list', async () => {
