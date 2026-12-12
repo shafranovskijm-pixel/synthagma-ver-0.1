@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MARKETPLACE_ORG_ID } from '@/constants/marketplace';
-import { classifiedCourseTitle, matchesClassifiedCourse } from '../courseClassification';
+import { broaderProgrammeSearch, classifiedCourseTitle, matchesClassifiedCourse } from '../courseClassification';
 import { loadPublicCourseCatalog } from '../publicCourseCatalog';
 import { filterPublicCourses } from '../publicCourseExplorer';
 
@@ -12,6 +12,18 @@ const publicId = '6959da6e-a8c7-5243-bf85-0f66e62fd413';
 const newLifting = 'Новые · ' + lifting.replace('подъемным', 'подъёмным');
 
 describe('course classification', () => {
+  it('offers a separate programme search only for a registered area without trailing terms', () => {
+    for (const query of ['Б.9.3', 'B 9 1', 'б.9.5', 'Б.9.6', 'Б 9 8']) {
+      expect(broaderProgrammeSearch(query)?.programme).toBe('Б.9');
+    }
+    expect(broaderProgrammeSearch('Б1.1')).toEqual({area: 'Б.1.1', programme: 'Б.1'});
+    expect(broaderProgrammeSearch('Б.2.1')?.programme).toEqual('Б.2');
+    for (const query of ['Б.11', 'Б.1', 'Б.9.4', 'Б.9.30', 'Б.9.3 кран', 'А.1', 'электрика']) {
+      expect(broaderProgrammeSearch(query)).toBeUndefined();
+    }
+    expect(matchesClassifiedCourse(lifting, 'Б.9.3', publicId)).toBe(false);
+  });
+
   it('shows the direct source code on a verified copy and keeps only the source aliases', () => {
     expect(classifiedCourseTitle(lifting, 'copy', liftingId)).toBe('Б.9 · ' + lifting);
     expect(classifiedCourseTitle('Б.9 · ' + lifting, 'copy', liftingId)).toBe('Б.9 · ' + lifting);

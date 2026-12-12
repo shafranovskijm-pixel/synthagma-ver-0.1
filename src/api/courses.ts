@@ -1,5 +1,6 @@
 import { deleteUnusedCourses } from "./courseDeletion";
 import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
 import { fetchUserRolesBatched } from "@/utils/fetchUserRolesBatched";
 import type { Course, CourseCategory, Enrollment } from "@/types";
 
@@ -207,6 +208,16 @@ export async function publishCourse(courseId: string, isPublished: boolean): Pro
 // A local draft can inherit reviewed teaching documents, never an order or
 // practice marks. Do not opt other tenants or transferred courses into this pilot.
 const practiceOwner = "cdd87239-1b04-47c9-8cd6-7ad57af4c54b";
+const practiceHeader = "id,course_id,name,type,sort_order,file_url,library_document_id,library_category,module_id,visible_to_students,allow_download,updated_at";
+const practiceBody = `${practiceHeader},description` as const;
+type PracticeHeader = Omit<Tables<"course_documents">, "description" | "created_at">;
+
+function isLocalPractice(d: PracticeHeader, course: string, type: string) {
+  return !!d.id && d.course_id === course && d.type === type &&
+    d.visible_to_students === true && d.allow_download === false && d.file_url === null &&
+    d.library_document_id === null && d.library_category === null && d.module_id === null;
+}
+
 type DraftPracticeDocument = {
   name: string;
   type: string;
@@ -225,7 +236,7 @@ export class PracticeCopyError extends Error {
 
 async function prepareDraftPractice(course: {
   id: string; title: string; source_course_id: string | null;
-}): Promise<{origin: string; documents: DraftPracticeDocument[]; warning: string} | null> {
+}): Promise<{origin: string; documents: DraftPracticeDocument[]; warning: string; checkReturnedBody: boolean} | null> {
   const { classifiedCourseOrigin } = await import("@/lib/courseClassification");
   const origin = classifiedCourseOrigin(course.title, course.id, course.source_course_id);
   if (!origin) return null;
@@ -234,14 +245,42 @@ async function prepareDraftPractice(course: {
   if (!expected.length) return null;
 
   const { WORKBOOK_TYPE, availableWorkbooks, readWorkbook } = await import("@/lib/practiceWorkbook");
-  const { data, error } = await supabase.from("course_documents")
-    .select("id,course_id,name,type,description,sort_order,file_url,library_document_id,library_category,module_id,visible_to_students,allow_download")
-    .eq("course_id", course.id).eq("type", WORKBOOK_TYPE).eq("visible_to_students", true);
+  const scoped = <Columns extends string>(columns: Columns) => supabase.from("course_documents").select(columns)
+    .eq("course_id", course.id).eq("type", WORKBOOK_TYPE).eq("visible_to_students", true)
+    .eq("allow_download", false).is("file_url", null).is("library_document_id", null)
+    .is("library_category", null).is("module_id", null);
+  const resolve = (rows: PracticeHeader[]) => availableWorkbooks(course.id,
+    rows.map(d => ({...d,documentType:d.type})), course.title, course.source_course_id);
+  const direct = course.id.toLowerCase() === origin;
+  // A single edition needs just one scoped read. For versioned packs, first
+  // choose the local head of each area without downloading past answer banks.
+  let selected: PracticeHeader[] | undefined;
+  let releases: ReturnType<typeof availableWorkbooks> = [];
+  if (expected.some(r => "supersedes" in r)) {
+    const {data, error} = await scoped(practiceHeader);
+    if (error || !data) throw new PracticeCopyError(false);
+    const headers = data.filter(d => isLocalPractice(d, course.id, WORKBOOK_TYPE));
+    releases = resolve(headers);
+    if (releases.some(r => r.label && !headers.some(d => d.id === r.document && d.name === r.label))) {
+      throw new PracticeCopyError(false);
+    }
+    const ids = releases.flatMap(r => r.readingDocument ? [r.document, r.readingDocument] : [r.document]);
+    selected = headers.filter(d => ids.includes(d.id));
+    if (selected.length !== ids.length) throw new PracticeCopyError(false);
+  }
+  // In copies, select by local label so a second row appearing under that
+  // label between reads cannot silently disambiguate an assignment by ID.
+  const keys = selected ? selected.map(d => direct ? d.id : d.name)
+    : expected.map(r => direct ? r.document : r.label);
+  const {data, error} = keys.length ? await scoped(practiceBody).in(direct ? "id" : "name", keys)
+    : {data: [], error: null};
   if (error || !data) throw new PracticeCopyError(false);
-  const visible = data.filter(d => d.course_id === course.id && d.type === WORKBOOK_TYPE &&
-    d.visible_to_students && d.file_url === null && d.library_document_id === null &&
-    d.library_category === null && d.module_id === null && d.allow_download === false);
-  const releases = availableWorkbooks(course.id, visible.map(d => ({...d,documentType:d.type})), course.title, course.source_course_id);
+  const visible = data.filter(d => isLocalPractice(d, course.id, WORKBOOK_TYPE));
+  if (!selected) releases = resolve(visible);
+  else if (visible.length !== selected.length || !selected.every(h => visible.some(d =>
+    d.id === h.id && d.name === h.name && d.sort_order === h.sort_order && d.updated_at === h.updated_at))) {
+    throw new PracticeCopyError(false);
+  }
   const documents: DraftPracticeDocument[] = [];
   const getBody = (id: string, label?: string) => {
     const d = visible.find(doc => doc.id === id);
@@ -266,7 +305,10 @@ async function prepareDraftPractice(course: {
     archived.length && "Только архив — " + archived.join(", ") + ".",
     review.length && "На пересмотре — " + review.join(", ") + ".",
   ].filter(Boolean).join(" ");
-  return {origin, documents, warning};
+  // Budget a second copy of each selected body only when multiple older
+  // bodies were actually skipped per area. Never double a single-book read.
+  const checkReturnedBody = releases.length > 0 && releases.every(r => (r.previous?.length ?? 0) >= 2);
+  return {origin, documents, warning, checkReturnedBody};
 }
 
 export async function duplicateCourse(
@@ -318,6 +360,12 @@ export async function duplicateCourse(
     .single();
 
   if (error || !newCourse) return null;
+  if (practice?.documents.length && (!newCourse.id || newCourse.id === practice.origin ||
+      newCourse.title !== `${original.title} (копия)` || newCourse.organization_id !== destOrgId ||
+      newCourse.source_course_id !== practice.origin || newCourse.id === original.id ||
+      newCourse.source_order_id || newCourse.is_published !== false)) {
+    throw new PracticeCopyError(true);
+  }
 
   // Copy lessons
   const { data: lessons } = await supabase
@@ -410,16 +458,18 @@ export async function duplicateCourse(
 
   if (practice?.documents.length) {
     try {
-      if (newCourse.organization_id !== destOrgId || newCourse.source_course_id !== practice.origin ||
-          newCourse.id === original.id || newCourse.source_order_id || newCourse.is_published !== false) {
-        throw new PracticeCopyError(true);
-      }
       // One atomic batch. Never retry an uncertain insert or delete a created draft.
       const insert = practice.documents.map(d => ({...d,course_id:newCourse.id}));
-      const {data, error} = await supabase.from("course_documents").insert(insert)
-        .select("id,course_id,name,visible_to_students,allow_download");
-      if (error || data?.length !== insert.length || !insert.every(d => data.some(row =>
-          row.course_id === newCourse.id && row.name === d.name && row.visible_to_students && !row.allow_download))) {
+      // Always verify the returned assignments. When requesting bodies, compare
+      // them to the exact strings already checked by readWorkbook. The learner
+      // reader independently verifies every stored body against its digest.
+      const batch = supabase.from("course_documents").insert(insert);
+      const { data, error } = practice.checkReturnedBody
+        ? await batch.select(practiceBody) : await batch.select(practiceHeader);
+      if (error || data?.length !== insert.length || new Set(data.map(row => row.id)).size !== insert.length ||
+          !practice.documents.every(d => data.some(row => isLocalPractice(row, newCourse.id, d.type) &&
+            row.name === d.name && row.sort_order === d.sort_order &&
+            (!practice.checkReturnedBody || ("description" in row && row.description === d.description))))) {
         throw new PracticeCopyError(true);
       }
     } catch {
