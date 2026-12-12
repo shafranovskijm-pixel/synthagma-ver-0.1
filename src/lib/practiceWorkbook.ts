@@ -7,6 +7,7 @@ import { liftingReadingNotes } from "./practiceReadingNotes";
 export const WORKBOOK_TYPE = "practice_workbook_v1";
 export interface WorkbookRelease {
   document: string;
+  readingDocument?: string;
   course: string;
   code: string;
   sha256: string;
@@ -18,6 +19,14 @@ export interface WorkbookRelease {
 }
 type DocumentRef = {id: string; course_id: string; name?: string; documentType?: string; visible_to_students?: boolean};
 const releases: readonly WorkbookRelease[] = releaseIndex;
+// Only the digest and assignment of the supplement are public. The questions
+// are fetched under the same enrolled-course policy as the main workbook.
+const readingIndex = {
+  base: "1c4804a1751f00d0bf649b1e4c6f8a328f786de9054c168e3377edee30e9c23f",
+  document: "08c1237a-9b54-4a5b-8ecb-11e135594172",
+  label: "Б.2.1 · Дополнение к перечню для чтения",
+  sha256: "1ef024df4e93cabc3ab401d379cb58d984cd49b44c293a4e480c1eb38c47f4a6",
+};
 
 export function availableWorkbooks(courseId: string, documents: DocumentRef[], title?: string, parent?: string | null) {
   const books: WorkbookRelease[] = [];
@@ -31,7 +40,12 @@ export function availableWorkbooks(courseId: string, documents: DocumentRef[], t
     const found = documents.filter(d => d.course_id === courseId && d.visible_to_students === true &&
       (direct ? d.id === release.document && (!d.documentType || d.documentType === WORKBOOK_TYPE) :
         title && d.documentType === WORKBOOK_TYPE && d.name === release.label));
-    if (found.length === 1) books.push(direct ? release : {...release, course: courseId, document: found[0].id});
+    if (found.length !== 1) continue;
+    const assigned = direct ? release : {...release, course: courseId, document: found[0].id};
+    const reading = release.sha256 === readingIndex.base ? documents.filter(d =>
+      d.course_id === courseId && d.documentType === WORKBOOK_TYPE && d.visible_to_students === true &&
+      d.name === readingIndex.label && (direct ? d.id === readingIndex.document : d.id !== assigned.document)) : [];
+    books.push(reading.length === 1 ? {...assigned, readingDocument:reading[0].id} : assigned);
   }
   return books;
 }
@@ -67,10 +81,14 @@ export const isExercise = (c: Card): c is Exercise => "choices" in c;
 export const matchesSolution = (exercise: Exercise, selected: number[]) =>
   selected.length === exercise.solution.length && exercise.solution.every(i => selected.includes(i));
 
-export async function readWorkbook(body: string, release: WorkbookRelease): Promise<Workbook> {
+async function sha256(body: string) {
   const bytes = new TextEncoder().encode(body);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+}
+
+export async function readWorkbook(body: string, release: WorkbookRelease, readingBody?: string): Promise<Workbook> {
+  const hash = await sha256(body);
   if (hash !== release.sha256) throw Error("workbook_revision_mismatch");
   const book = JSON.parse(body) as Workbook;
   const authored = book.kind === "authored";
@@ -101,6 +119,24 @@ export async function readWorkbook(body: string, release: WorkbookRelease): Prom
       ? liftingReadingNotes.find(n => n.number === card.number) : undefined;
     return {...card, number:i+1, sourceNumber:card.number, ...(note && {note})};
   });
+  if (release.readingDocument) {
+    if (hash !== readingIndex.base || !readingBody || await sha256(readingBody) !== readingIndex.sha256)
+      throw Error("reading_revision_mismatch");
+    const extra = JSON.parse(readingBody);
+    if (extra.schema !== 1 || extra.base !== hash || extra.source !== book.sourceHash ||
+        !Array.isArray(extra.reading) || extra.reading.length + book.cards.length !== book.total)
+      throw Error("reading_source_mismatch");
+    // Keep the original local slots intact. Appending in source order gives
+    // each new bookmark a stable slot without moving any previously saved one.
+    let previous = 0;
+    for (const {number, page, text} of extra.reading) {
+      if (!Number.isSafeInteger(number) || number <= previous || number > book.total! || seen.has(number) ||
+          !Number.isSafeInteger(page) || page < 1 || typeof text !== "string" || !text.trim())
+        throw Error("invalid_reading_entry");
+      book.cards.push({number:book.cards.length+1, sourceNumber:number, page, prompt:text});
+      previous = number;
+    }
+  }
   return book;
 }
 

@@ -49,16 +49,22 @@ function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases
     setError(false);
     void (async () => {
       const {supabase} = await import("@/integrations/supabase/client");
-      const result = await readCourseMaterial(() => supabase.from("course_documents").select("description")
-        .eq("course_id", release.course).eq("id", release.document).eq("type", WORKBOOK_TYPE)
-        .eq("visible_to_students", true).is("file_url", null).maybeSingle(), () => active);
+      const load = async (id:string) => {
+        const result = await readCourseMaterial(() => supabase.from("course_documents").select("description")
+          .eq("course_id", release.course).eq("id", id).eq("type", WORKBOOK_TYPE)
+          .eq("visible_to_students", true).is("file_url", null).maybeSingle(), () => active);
+        if (result.error || !result.data?.description) throw Error("unavailable");
+        return result.data.description;
+      };
+      const [body, reading] = await Promise.all([
+        load(release.document), release.readingDocument ? load(release.readingDocument) : undefined,
+      ]);
       if (!active) return;
-      if (result.error || !result.data?.description) throw Error("unavailable");
-      const verified = await readWorkbook(result.data.description, release);
+      const verified = await readWorkbook(body, release, reading);
       if (active) setBook(verified);
     })().catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [release.course, release.document, release.sha256, reload, scope]);
+  }, [release.course, release.document, release.readingDocument, release.sha256, reload, scope]);
 
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl p-0">
@@ -115,16 +121,18 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const expired = now >= Date.parse(book.expires);
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const graded = isExercise(card) && !expired;
+  const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const matches = book.cards.filter(item => {
     if (mode === "Закладки") return state.saved.includes(item.number);
     if (mode === "Ошибки") return state.results[item.number] === false;
     if (mode === "Без ответа") return isExercise(item) && state.results[item.number] === undefined;
     if (mode === "Для чтения") return !isExercise(item);
     return true;
-  });
+  }).sort((a,b) => sourceNo(a)-sourceNo(b));
   const text = query.trim().toLowerCase();
   const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? (q.sourceNumber ?? q.number) === +text : q.prompt.toLowerCase().includes(text)));
-  const next = matches.find(q => q.number > card.number) ?? matches.find(q => q.number < card.number);
+  const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
+  const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
   const move = (number: number) => {
     setState(value => ({...value, current: number}));
     setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
@@ -197,7 +205,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
             {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}
           </div>}
         </> : !expired && <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-          <p>Только для чтения. Ответ проходит проверку. В статистику этот вопрос не входит.</p>
+          <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
           {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref =>
             <div key={ref.url+ref.citation}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14}/></a></div>)}</>}
         </div>}
@@ -217,8 +225,8 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
       </div>
     </div>
     {!list && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
-      <Button size="sm" variant="outline" aria-label="Предыдущий вопрос" disabled={!matches.some(q => q.number < card.number)}
-        onClick={() => move(matches.filter(q => q.number < card.number).pop()!.number)}><ArrowLeft/></Button>
+      <Button size="sm" variant="outline" aria-label="Предыдущий вопрос" disabled={!previous}
+        onClick={() => previous && move(previous.number)}><ArrowLeft/></Button>
       {checked && graded && <Button size="sm" variant="ghost" onClick={() => {move(card.number); pane.current?.scrollTo?.(0,0);}}>Ещё раз</Button>}
       {!checked && graded && isExercise(card)
         ? <Button size="sm" onClick={check} disabled={selected.length !== card.solution.length}>Проверить ответ</Button>
