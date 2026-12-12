@@ -22,6 +22,7 @@ export interface Lesson {
 
 export interface Course {
   id: string;
+  source_course_id?: string | null;
   organization_id?: string | null;
   title: string;
   description: string | null;
@@ -59,6 +60,7 @@ export const getOptionText = (option: unknown): string => {
 
 /** Stable target assignment metadata; a locator is never delivery authority. */
 export interface CourseMaterialFile {
+  documentType?: string;
   id: string; course_id: string; organization_id: string | null;
   lesson_id: string | null; module_id: string | null;
   reference_kind: "course_document" | "lesson_attachment";

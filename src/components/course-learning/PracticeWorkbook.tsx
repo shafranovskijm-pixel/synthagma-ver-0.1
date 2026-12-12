@@ -4,14 +4,41 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  isExercise, matchesSolution, readWorkbook, restoreDrill, WORKBOOK_TYPE,
-  type DrillState, type Workbook, type WorkbookRelease,
+  isExercise, matchesSolution, readWorkbook, WORKBOOK_TYPE,
+  type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
-interface Props { release: WorkbookRelease; scope?: string; close: () => void }
+import {usePracticeSync, type PracticeSyncScope} from "@/lib/usePracticeSync";
+type Sync = Omit<PracticeSyncScope, "sha256">;
+interface Props { releases: WorkbookRelease[]; sync?: Sync; scope?: string; close: () => void }
 const formatDate = (date: string) => new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
 
-export default function PracticeWorkbook({release, scope, close}: Props) {
+export default function PracticeWorkbook({releases, scope, sync, close}: Props) {
+  const [chosen, setChosen] = useState<string>();
+  const release = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
+  if (!release) return <Dialog open onOpenChange={open => { if (!open) close(); }}>
+    <DialogContent className="max-h-[92dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl">
+      <DialogHeader className="text-left">
+        <DialogTitle>Выберите область подготовки</DialogTitle>
+        <DialogDescription>Отметки сохраняются по каждой области отдельно. Экзаменационные попытки не расходуются.</DialogDescription>
+      </DialogHeader>
+      <div className="space-y-2">{releases.map(r => <button type="button" key={r.document}
+          className="flex w-full items-start gap-3 rounded-xl border p-3 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={() => setChosen(r.document)}>
+        <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary">{r.code}</span>
+        <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
+          <span className="text-xs text-muted-foreground">С проверкой ответа · {r.graded} из {r.total}</span>
+        </span><ArrowRight className="mt-1 h-4 w-4 shrink-0"/>
+      </button>)}</div>
+    </DialogContent>
+  </Dialog>;
+  return <BookDialog key={release.document} release={release} close={close} scope={scope} sync={sync}
+    choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
+}
+
+function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases"> & {
+  release: WorkbookRelease; choose?: () => void;
+}) {
   const [book, setBook] = useState<Workbook>();
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -30,7 +57,7 @@ export default function PracticeWorkbook({release, scope, close}: Props) {
       if (active) setBook(verified);
     })().catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [release, reload, scope]);
+  }, [release.course, release.document, release.sha256, reload, scope]);
 
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl p-0">
@@ -39,12 +66,13 @@ export default function PracticeWorkbook({release, scope, close}: Props) {
           <span className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary">{release.code}</span>
           Обучающий тренажёр
         </DialogTitle>
-        <DialogDescription className="text-xs">Эксплуатация ОПО с подъёмными сооружениями. Без оценки и расхода попыток.</DialogDescription>
+        <DialogDescription className="text-xs">{release.name} · Без оценки и расхода попыток.</DialogDescription>
       </DialogHeader>
+      {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
       {error ? <div role="alert" className="space-y-3 p-5">
         <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
         <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
-      </div> : book ? <Drill book={book} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
+      </div> : book ? <Drill book={book} sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
         <p role="status" className="p-5">Загружаем вопросы…</p>}
     </DialogContent>
   </Dialog>;
@@ -53,9 +81,11 @@ export default function PracticeWorkbook({release, scope, close}: Props) {
 const modes = ["Все", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
-export function Drill({book, storageKey}: {book: Workbook; storageKey?: string}) {
-  const [state, setState] = useState<DrillState>(() => restoreDrill(book, storageKey));
-  const [volatile, setVolatile] = useState(false);
+export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope}) {
+  const {state, setState, volatile, status} = usePracticeSync(book, storageKey, sync);
+  // Keep an answer in progress on its own question across remote focus updates.
+  const [answering, setAnswering] = useState<number>();
+  const current = answering ?? state.current;
   const [selected, setSelected] = useState<number[]>([]);
   const [checked, setChecked] = useState(false);
   const [mode, setMode] = useState<Mode>("Все");
@@ -66,21 +96,17 @@ export function Drill({book, storageKey}: {book: Workbook; storageKey?: string})
   const feedback = useRef<HTMLDivElement>(null);
   const group = useId();
 
-  useEffect(() => {
-    if (!storageKey) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
-    catch { setVolatile(true); }
-  }, [storageKey, state]);
+  useEffect(() => { setChecked(false); setSelected([]); }, [current]);
   useEffect(() => {
     const syncTime = () => setNow(Date.now());
     const timer = window.setInterval(syncTime, 30000);
     window.addEventListener("focus", syncTime);
     return () => { clearInterval(timer); window.removeEventListener("focus", syncTime); };
   }, []);
-  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [state.current, list]);
+  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [current, list]);
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
-  const card = book.cards[state.current-1];
+  const card = book.cards[current-1];
   const count = book.cards.filter(isExercise).length;
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
@@ -96,17 +122,17 @@ export function Drill({book, storageKey}: {book: Workbook; storageKey?: string})
     return true;
   });
   const text = query.trim().toLowerCase();
-  const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? q.number === +text : q.prompt.toLowerCase().includes(text)));
+  const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? (q.sourceNumber ?? q.number) === +text : q.prompt.toLowerCase().includes(text)));
   const next = matches.find(q => q.number > card.number) ?? matches.find(q => q.number < card.number);
   const move = (number: number) => {
     setState(value => ({...value, current: number}));
-    setChecked(false); setSelected([]); setList(false); setQuery("");
+    setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
   };
   const check = () => {
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
     if (Date.now() >= Date.parse(book.expires)) { setNow(Date.now()); return; }
     setChecked(true);
-    setState(value => ({...value, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
+    setState(value => ({...value, current: card.number, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
   };
   const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary underline underline-offset-4";
   return <>
@@ -130,14 +156,14 @@ export function Drill({book, storageKey}: {book: Workbook; storageKey?: string})
         {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
         <div className="divide-y">{filtered.map(q =>
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
-            <span className="shrink-0 font-semibold text-primary">№ {q.number}</span>
+            <span className="shrink-0 font-semibold text-primary">№ {q.sourceNumber ?? q.number}</span>
             <span className="min-w-0 flex-1">{q.prompt}
               <span className="block text-xs text-muted-foreground">{!isExercise(q) ? "Только чтение" : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
             </span>{state.saved.includes(q.number) && <Bookmark size={15} aria-label="В закладках"/>}
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary">Вопрос № {card.number}{mode !== "Все" && " · "+mode}</p>
+          <p className="text-sm font-semibold text-primary">Вопрос № {card.sourceNumber ?? card.number}{mode !== "Все" && " · "+mode}</p>
           <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
             ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
           }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>
@@ -153,7 +179,10 @@ export function Drill({book, storageKey}: {book: Workbook; storageKey?: string})
               const wrong = checked && picked && !right;
               return <label key={i} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm focus-within:ring-2 focus-within:ring-primary",picked && !checked && "border-primary bg-primary/5",right && "border-emerald-600 bg-emerald-500/10",wrong && "border-destructive bg-destructive/10")}>
                 <input type={card.solution.length === 1 ? "radio" : "checkbox"} name={group} checked={picked}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={() => setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i])}/>
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={() => {
+                    setAnswering(card.number);
+                    setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i]);
+                  }}/>
                 <span className="flex-1">{choice}</span>
                 {right ? <Check size={18} className="shrink-0" aria-label="Правильный вариант"/> : wrong ? <X size={18} className="shrink-0" aria-label="Неверный вариант"/> : null}
               </label>;
@@ -161,18 +190,28 @@ export function Drill({book, storageKey}: {book: Workbook; storageKey?: string})
           </fieldset>
           {!checked && selected.length > card.solution.length && <p role="alert" className="mt-2 text-sm text-destructive">Снимите лишние отметки.</p>}
           {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
-            <h4 className="font-semibold">{state.results[card.number] ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
+            <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
             <p className="whitespace-pre-wrap">{card.why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}
           </div>}
-        </> : !expired && <p className="mt-3 rounded-lg bg-muted p-3 text-sm">Только для чтения. Ответ проходит проверку. В статистику этот вопрос не входит.</p>}
+        </> : !expired && <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
+          <p>Только для чтения. Ответ проходит проверку. В статистику этот вопрос не входит.</p>
+          {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref =>
+            <div key={ref.url+ref.citation}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14}/></a></div>)}</>}
+        </div>}
       </>}
       <div className="mt-5 space-y-1 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-        <a href={book.source+(list ? "" : "#page="+card.page)} className={linkStyle} target="_blank" rel="noopener noreferrer"><BookOpen size={15}/>{list ? "Перечень Ростехнадзора" : "Исходный вопрос в PDF"}<ExternalLink size={13}/></a>
-        <p>Перечень сверен {formatDate(book.observedAt)}. Варианты и разборы подготовлены СИНТАГМОЙ. Для чтения без оценки — {book.cards.length-count}.</p>
+        {book.kind === "authored" ? <p>Практикум СИНТАГМЫ · Авторские учебные ситуации. Подготовлено {formatDate(book.observedAt)}. Основание открывается после ответа.</p> : <>
+          <a href={book.source+(list || !card.page ? "" : "#page="+card.page)} className={linkStyle} target="_blank" rel="noopener noreferrer"><BookOpen size={15}/>{list || !card.page ? "Перечень Ростехнадзора" : "Исходный вопрос в PDF"}<ExternalLink size={13}/></a>
+          <p>Оригинал получен {formatDate(book.observedAt)}. Варианты и разборы подготовлены СИНТАГМОЙ.</p>
+          <p>В перечне {book.total ?? book.cards.length} · С проверкой {count} · Для чтения {book.cards.length-count}
+            {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
+        </>}
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
-        <p>{!storageKey ? "Предпросмотр без сохранения." : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия." : "Ошибки и закладки сохраняются в этом браузере."}</p>
+        <p>{!storageKey ? "Предпросмотр без сохранения." : status === "synced" ? "Отметки сохранены в кабинете." :
+          status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
+          status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>
       </div>
     </div>
     {!list && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">

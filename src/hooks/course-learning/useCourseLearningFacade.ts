@@ -590,7 +590,7 @@ export function useCourseLearning() {
       const [courseResult, lessonsResult, enrollmentResult, modulesResult] = await Promise.all([
         supabase
           .from('courses')
-          .select('id, organization_id, title, description, duration, sequential_lessons, allow_video_seek, skip_video_identification, allow_materials_download, landing_content')
+          .select('id, source_course_id, organization_id, title, description, duration, sequential_lessons, allow_video_seek, skip_video_identification, allow_materials_download, landing_content')
           .eq('id', courseId)
           .single(),
         supabase
@@ -720,7 +720,7 @@ export function useCourseLearning() {
         .filter(d => d.library_document_id === null && d.library_category === null && (isAdminView || d.visible_to_students === true))
         .map(d => ({ id: d.id, course_id: d.course_id, organization_id: courseData.organization_id,
           lesson_id: null, module_id: d.module_id, reference_kind: "course_document" as const,
-          name: d.name, file_url: d.file_url, file_type: null, file_size: null,
+          name: d.name, documentType: d.type, file_url: d.file_url, file_type: null, file_size: null,
           category: "material", visible_to_students: d.visible_to_students === true, allow_download: d.allow_download === true,
           library_document_id: d.library_document_id, library_category: d.library_category }));
       if (authoritativeProgress) { if (!applyProgressSnapshot(authoritativeProgress)) return; }

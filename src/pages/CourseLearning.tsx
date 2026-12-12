@@ -6,7 +6,7 @@ import { NativeWebMaterial } from '@/mobile/NativeWebMaterial';
 import { VideoIdentification } from '@/components/student/VideoIdentification';
 import { useRef, useEffect, lazy, Suspense } from "react";
 import { classifiedCourseTitle } from "@/lib/courseClassification";
-import { findWorkbook } from "@/lib/practiceWorkbook";
+import { availableWorkbooks, WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
@@ -127,13 +127,20 @@ const CourseLearning = () => {
   );
   const libraryOpen = libraryView.open;
   const [workbookView, setWorkbookView] = useReactState<string | null>(null);
-  const workbook = courseId && course?.id === courseId ? findWorkbook(courseId, courseDocuments) : null;
-  const workbookScope = JSON.stringify([historyKey, fileViewGeneration, workbook?.document]);
+  const workbooks = courseId && course?.id === courseId
+    ? availableWorkbooks(courseId, courseDocuments, course.title, course.source_course_id) : [];
+  const workbook = workbooks[0];
+  const workbookScope = JSON.stringify([historyKey, fileViewGeneration, workbooks.map(r => r.document)]);
+  const practiceScope = !isAdminView && !isOfflineMode && learningRun && user?.id === learningRun.userId &&
+    course?.id === learningRun.courseId && course.organization_id ? {
+      userId: learningRun.userId, enrollmentId: learningRun.enrollmentId, courseId: learningRun.courseId,
+      organizationId: course.organization_id, epoch: String(learningRun.epoch)
+    } : undefined;
   const canPractice = workbook && user?.id && !isOfflineMode && !isTestActive && !testSubmitting &&
     !managedRtnBridge?.blockOrdinaryTest && (isAdminView || (learningRun?.enrollmentId &&
       learningRun.userId === user.id && learningRun.courseId === courseId));
   const workbookOpen = canPractice && workbookView === workbookScope;
-  const files = courseDocuments.filter(doc => doc.id !== workbook?.document);
+  const files = courseDocuments.filter(doc => doc.documentType !== WORKBOOK_TYPE && !workbooks.some(r => r.document === doc.id));
   const { scope: homeworkTaskScope, proof: homeworkTaskProof } = usePlatformHomeworkTaskProof({
     scope: { routeCourseId: courseId, course, lesson: currentLesson, actorId: user?.id },
     content: currentLesson?.content, lessonType: currentLesson?.type,
@@ -294,13 +301,16 @@ const CourseLearning = () => {
         </header>
 
         {canPractice && workbook && <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-primary/5 px-3 py-2 sm:px-6">
-          <span className="text-sm font-semibold text-primary">{workbook.code}<span className="hidden pl-2 sm:inline">· Эксплуатация подъёмных сооружений</span></span>
-          <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => setWorkbookView(workbookScope)}>
+          <span className="text-sm font-semibold text-primary">{workbooks.length > 1 ? "Выбор области" : workbook.code}<span className="hidden pl-2 sm:inline">· {workbooks.length > 1 ? workbooks.map(r => r.code).join(" / ") : workbook.name}</span></span>
+          <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => {
+            contentRef?.current?.querySelectorAll("video, audio").forEach(media => (media as HTMLMediaElement).pause());
+            setWorkbookView(workbookScope);
+          }}>
             <BookCheck aria-hidden="true"/>Обучающий тренажёр
           </Button>
         </div>}
         {workbookOpen && workbook && <Suspense fallback={<div role="status">Открываем тренажёр…</div>}>
-          <PracticeWorkbook key={workbookScope} release={workbook} scope={isAdminView ? undefined : historyKey} close={() => setWorkbookView(null)} />
+          <PracticeWorkbook key={workbookScope} releases={workbooks} sync={practiceScope} scope={isAdminView ? undefined : historyKey} close={() => setWorkbookView(null)} />
         </Suspense>}
         {isOfflineMode && <OfflineBanner cachedAt={offlineCachedAt} />}
         <ScrollArea className="flex-1" ref={contentRef}>
@@ -340,7 +350,7 @@ const CourseLearning = () => {
                   <div className="min-w-0"><h1 className={cn("font-bold line-clamp-2", isMobile ? "text-lg" : "text-2xl")}>{currentLesson.title}</h1><p className="text-xs md:text-sm text-muted-foreground">Видеоурок {currentLessonIndex + 1}</p></div>
                 </div>
                 <div className="aspect-video bg-muted rounded-2xl flex items-center justify-center overflow-hidden shadow-lg relative">
-                  {!legacyEmbeddedMediaAllowed ? <CourseFileHeldNotice /> : isVideoProgressLoading ? <div className="flex items-center justify-center"><SigmaSpinner size="lg" /></div> : currentLesson.content ? (
+                  {workbookOpen ? null : !legacyEmbeddedMediaAllowed ? <CourseFileHeldNotice /> : isVideoProgressLoading ? <div className="flex items-center justify-center"><SigmaSpinner size="lg" /></div> : currentLesson.content ? (
                     <VideoPlayerInline key={`${currentLesson.id}-${learningRun?.enrollmentId}-${learningRun?.epoch}-${course?.allow_video_seek !== false ? "seek" : "no-seek"}`} content={currentLesson.content} allowSeek={course?.allow_video_seek !== false} userId={user?.id} lessonId={currentLesson.id} courseId={course?.id} savedPosition={savedPosition} onSavePosition={(position, duration) => { if (childIsCurrent() && learningRun && !isOfflineMode) saveVideoPosition(position, duration); }} onProgressChange={progress => { if (childIsCurrent()) setVideoWatchProgress(progress); }} onFinishLesson={() => completeCurrentChild()} onVideoComplete={async () => { if (childIsCurrent() && !isLessonCompleted(currentLesson.id)) completeCurrentChild(); }} onPlayerTypeDetected={(t) => { if (childIsCurrent()) setHasNativeVideoTracking(t === 'native'); }} />
                   ) : <div className="text-center text-muted-foreground"><Video className="w-16 h-16 mx-auto mb-4" /><p>Видео не загружено</p></div>}
                   {(course as any)?.landing_content?.video_watermark && user?.email && (

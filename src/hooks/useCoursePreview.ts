@@ -94,7 +94,7 @@ async function fetchCoursePreviewData(courseId: string): Promise<CoursePreviewDa
       .select('id, course_id, title, type, order_index, module_id, is_locked, test_passing_score, test_questions_to_show, test_questions_count')
       .eq('course_id', courseId)
       .order('order_index'),
-    supabase.from('course_documents').select('*').eq('course_id', courseId).order('created_at'),
+    supabase.from('course_documents').select('id,course_id,name,type,file_url,allow_download').eq('course_id', courseId).order('created_at'),
     supabase.from('course_modules').select('id, course_id, title, order_index').eq('course_id', courseId).order('order_index'),
   ]);
 
