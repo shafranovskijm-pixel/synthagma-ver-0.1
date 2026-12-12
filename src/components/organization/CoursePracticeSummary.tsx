@@ -1,0 +1,125 @@
+import { useState } from "react";
+import { BookOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchCourseFileOrganization } from "@/api/courseLibrary";
+import { classifiedCourseOrigin } from "@/lib/courseClassification";
+import { releaseIndex } from "@/lib/practiceReleaseIndex";
+import {
+  availableWorkbooks, practiceEditionNumber, readWorkbook, sourceApproval, WORKBOOK_TYPE,
+  type WorkbookRelease,
+} from "@/lib/practiceWorkbook";
+
+// Same course and visible assignments as the student reader. Fetch only the
+// headers here; historical workbook bodies can be several MB per course.
+export async function fetchPracticeScope(courseId: string) {
+  const { data, error } = await supabase.from("courses")
+    .select("id,organization_id,title,source_course_id,practice:course_documents!course_documents_course_id_fkey(id,course_id,name,type,file_url,visible_to_students)")
+    .eq("id", courseId).eq("practice.type", WORKBOOK_TYPE).maybeSingle();
+  if (error) {
+    // A missing nested projection must not hide ordinary course files.
+    const organizationId = await fetchCourseFileOrganization(courseId);
+    if (!organizationId) return null;
+    return { organizationId, failed: true, areas: [], missing: [], unmatched: [] };
+  }
+  if (data?.id !== courseId || !data.organization_id) return null;
+  const docs = data.practice.filter(d => d.course_id === courseId && d.type === WORKBOOK_TYPE);
+  const origin = classifiedCourseOrigin(data.title, courseId, data.source_course_id);
+  const expected = [...new Set(releaseIndex.filter(r => r.course === origin).map(r => r.code))];
+  const areas = availableWorkbooks(courseId, docs.map(d => ({ ...d, documentType: d.type })),
+    data.title, data.source_course_id);
+  const used = new Set(areas.flatMap(r => [r, ...(r.previous ?? [])])
+    .flatMap(r => [r.document, r.readingDocument]));
+  return {
+    failed: false,
+    organizationId: data.organization_id,
+    areas,
+    missing: expected.filter(code => !areas.some(r => r.code === code)),
+    unmatched: docs.filter(d => !used.has(d.id)).map(d => ({ id: d.id, name: d.name, hidden: !d.visible_to_students })),
+  };
+}
+
+const date = (s: string) => new Date(s).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
+const deadline = (s: string) => date(s) + ", " + new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow", hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+}).format(new Date(s)) + " МСК";
+
+async function verifyFile(release: WorkbookRelease) {
+  const load = async (id: string) => {
+    const { data, error } = await supabase.from("course_documents").select("description")
+      .eq("course_id", release.course).eq("id", id).eq("type", WORKBOOK_TYPE)
+      .eq("visible_to_students", true).is("file_url", null).maybeSingle();
+    if (error || !data?.description) throw new Error("unavailable");
+    return data.description;
+  };
+  const [body, extra] = await Promise.all([
+    load(release.document), release.readingDocument ? load(release.readingDocument) : undefined,
+  ]);
+  const book = await readWorkbook(body, release, extra);
+  // Do not retain exercises, keys or temporary file URLs in the component.
+  return {
+    source: book.source, approval: sourceApproval(book), received: book.observedAt,
+    reviewDue: book.reviewDue, authored: book.kind === "authored",
+  };
+}
+
+function FileCheck({ release }: { release: WorkbookRelease }) {
+  const [result, setResult] = useState<"idle" | "pending" | "error" | Awaited<ReturnType<typeof verifyFile>>>("idle");
+  const check = async () => {
+    setResult("pending");
+    try { setResult(await verifyFile(release)); }
+    catch { setResult("error"); }
+  };
+  return <div className="mt-1 text-xs leading-relaxed" role="status">
+    {typeof result !== "string" ? <>
+      <p className="font-medium">Файл совпадает с учебной редакцией.</p>
+      {!result.authored && result.source && <>
+        <a className="underline underline-offset-2" href={result.source} target="_blank" rel="noopener noreferrer">
+          {result.approval ? "Перечень от " + date(result.approval.date) + " № " + result.approval.order : "Перечень без подтверждённой даты"}
+        </a>
+        <p>PDF получен {date(result.received)} (МСК). Изменения на сайте ведомства здесь не проверяются.</p>
+      </>}
+      <p>{Date.now() >= Date.parse(result.reviewDue + "T00:00:00+03:00")
+        ? "Плановая сверка от " + date(result.reviewDue) + " пока не подтверждена."
+        : "Плановая сверка назначена на " + date(result.reviewDue) + "."}</p>
+    </> : <>
+      {result === "error" && <p>Не удалось подтвердить файл. Проверьте доступ и редакцию до назначения курса.</p>}
+      <Button type="button" variant="outline" size="sm" disabled={result === "pending"} onClick={check}>
+        {result === "pending" ? "Идёт сверка…" : result === "error" ? "Повторить сверку" : "Сверить файл"}
+      </Button>
+    </>}
+  </div>;
+}
+
+type PracticeScope = NonNullable<Awaited<ReturnType<typeof fetchPracticeScope>>>;
+export function CoursePracticeSummary({ scope }: { scope: PracticeScope }) {
+  const { areas, missing, unmatched } = scope;
+  if (scope.failed) return <p role="alert">Не удалось загрузить сведения о тренажёрах. Откройте материалы ещё раз.</p>;
+  if (!areas.length && !missing.length && !unmatched.length) return null;
+  return <section className="min-w-0 space-y-2 rounded-xl bg-secondary/30 p-4 text-sm [overflow-wrap:anywhere]" aria-label="Самоподготовка">
+    <h4 className="flex items-center gap-2 font-medium">
+      <BookOpen className="h-5 w-5 shrink-0 text-primary" /> Обучающий тренажёр
+    </h4>
+    {!!areas.length && <p className="text-xs text-muted-foreground">Ученик открывает его в уроке. Итоговые попытки не расходуются.</p>}
+    {missing.length > 0 && <p>Проверьте привязку до назначения. Нет однозначно доступной редакции для {missing.join(", ")}.</p>}
+    {areas.map(r => <div key={r.document} className="space-y-1 border-t pt-2">
+      <p className="font-medium">{r.code} · {r.name}</p>
+      <p>Редакция {practiceEditionNumber(r)}{r.releasedOn && " от " + date(r.releasedOn)}
+        {r.archived && " · Только архив"}</p>
+      {r.archived
+        ? <p>Новая редакция в этом курсе недоступна. Сохранённые отметки можно посмотреть в архиве.</p>
+        : <>
+          <p className="text-xs">{r.kind === "authored" ? "Авторский практикум" : "Учебные задания по перечню Ростехнадзора"} · С разбором {r.graded} из {r.total}</p>
+          {r.expires && <p className="text-xs">Проверка ответов до {deadline(r.expires)}. Затем только чтение.</p>}
+          <FileCheck release={r} />
+        </>}
+      {!!r.previous?.length && <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer py-1">Предыдущие редакции · {r.previous.length}</summary>
+        {r.previous.map(old => <p key={old.document}>Редакция {practiceEditionNumber(old)} · Только чтение</p>)}
+      </details>}
+    </div>)}
+    {unmatched.map(d => <p key={d.id} className="text-xs text-muted-foreground">
+      {d.name} · {d.hidden ? "Скрыто от учеников" : "Проверьте привязку к программе"}
+    </p>)}
+  </section>;
+}

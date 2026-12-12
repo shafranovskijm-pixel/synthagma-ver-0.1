@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { PublicCourseCatalog, PublicCatalogCourse } from '@/lib/publicCourseCatalog';
 import { courseCatalogLoginHref, filterPublicCourses, publicCourseText } from '@/lib/publicCourseExplorer';
+import { broaderProgrammeSearch } from '@/lib/courseClassification';
 import electricalCover from '@/assets/demo/course-electrical.jpg';
 import fireCover from '@/assets/demo/course-fire.jpg';
 import firstAidCover from '@/assets/demo/course-firstaid.jpg';
@@ -32,6 +33,9 @@ export function PublicCourseExplorer({ catalog }: { catalog: PublicCourseCatalog
   const [direction, setDirection] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const filtered = useMemo(() => filterPublicCourses(catalog.groups, query, direction), [catalog.groups, query, direction]);
+  const suggestion = filtered.length === 0 ? broaderProgrammeSearch(query) : undefined;
+  const related = suggestion && filterPublicCourses(catalog.groups, suggestion.programme, direction).length
+    ? suggestion : undefined;
   const displayed = filtered.slice(0, visibleCount);
   const reset = () => { setQuery(''); setDirection(''); setVisibleCount(PAGE_SIZE); };
 
@@ -63,7 +67,15 @@ export function PublicCourseExplorer({ catalog }: { catalog: PublicCourseCatalog
         </div>
       </div>
 
-      {filtered.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-10 text-center"><BookOpen className="mx-auto mb-4 h-8 w-8 text-accent" aria-hidden="true" /><h3 className="font-display text-xl">По вашему запросу курсов не найдено</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Попробуйте более короткое название или выберите другое направление.</p><Button type="button" variant="outline" className="mt-5 rounded-xl" onClick={reset}>Показать все курсы</Button></div>
+      {filtered.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-6 text-center sm:p-10">
+        <BookOpen className="mx-auto mb-4 h-8 w-8 text-accent" aria-hidden="true" />
+        <h3 className="font-display text-xl">По вашему запросу курсов не найдено</h3>
+        {related ? <>
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">В этом направлении есть общие программы {related.programme}. Уточните у учебного центра, входит ли в них тренажёр {related.area}.</p>
+          <Button type="button" variant="outline" className="mt-5 rounded-xl" onClick={() => { setQuery(related.programme); setVisibleCount(PAGE_SIZE); }}>Показать программы {related.programme}</Button>
+        </> : <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Попробуйте более короткое название или выберите другое направление.</p>}
+        <div><Button type="button" variant={related ? "ghost" : "outline"} className="mt-3 rounded-xl" onClick={reset}>Показать все курсы</Button></div>
+      </div>
         : <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Курсы публичного каталога">
           {displayed.map(course => {
             const href = courseCatalogLoginHref(course.courseId);

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { broaderProgrammeSearch, matchesClassifiedCourse } from "@/lib/courseClassification";
 import {
   Store, ShoppingCart, GraduationCap, CheckCircle,
   Eye, Edit, Trash2, Plus, Users, Building2, Search,
@@ -44,6 +45,11 @@ interface CourseStoreManagerProps {
 export function CourseStoreManager({ organizationId, userRole = 'organization', userId, onOwnFreeCourseReceived }: CourseStoreManagerProps) {
   const navigate = useNavigate();
   const h = useCourseStoreManager({ organizationId, userRole, userId, onOwnFreeCourseReceived });
+  const suggestion = !h.isLoading && !h.catalogLoadFailed && h.filteredCatalog.length === 0 &&
+    h.catalogReadScope?.organizationId === organizationId && h.catalogReadScope.userId === userId
+    ? broaderProgrammeSearch(h.searchQuery) : undefined;
+  const related = suggestion && h.catalogCourses.some(item => item.course &&
+    matchesClassifiedCourse(item.course.title, suggestion.programme, item.course.id)) ? suggestion : undefined;
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
   const [detailSelection, setDetailSelection] = useState<{ course: any; organizationId: string; userId?: string; origin: 'manual' | 'public' } | null>(null);
@@ -189,7 +195,14 @@ export function CourseStoreManager({ organizationId, userRole = 'organization', 
                </div>
 
               {h.filteredCatalog.length === 0 ? (
-                <Card className="border-dashed"><CardContent className="py-12 text-center"><Package className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" /><p className="text-muted-foreground">{h.searchQuery ? 'Курсы не найдены' : 'В каталоге пока нет курсов'}</p></CardContent></Card>
+                <Card className="border-dashed"><CardContent className="py-12 text-center">
+                  <Package className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+                  <p className="text-muted-foreground">{h.searchQuery ? 'Курсы не найдены' : 'В каталоге пока нет курсов'}</p>
+                  {related && <>
+                    <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Есть общие программы {related.programme}. Уточните у учебного центра, входит ли в них тренажёр {related.area}.</p>
+                    <Button type="button" variant="outline" className="mt-4 rounded-xl" onClick={() => h.setSearchQuery(related.programme)}>Показать программы {related.programme}</Button>
+                  </>}
+                </CardContent></Card>
               ) : catalogViewMode === 'list' ? (
                 /* Grouped list view — card per category */
                 <div className="space-y-4">

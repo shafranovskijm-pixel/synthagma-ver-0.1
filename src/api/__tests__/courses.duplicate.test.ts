@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { releaseIndex } from '@/lib/practiceReleaseIndex';
 import { duplicateCourse } from '../courses';
 
+type Row = Record<string, unknown>;
 const state = vi.hoisted(() => ({
   lesson: {} as Record<string, unknown>,
   original: {} as Record<string, unknown>,
   materials: [] as Record<string, unknown>[],
   inserted: {} as Record<string, unknown>,
   verify: vi.fn(),
+  reads: [] as Array<{columns:string[]; filters:Row; ids:unknown[]}>,
+  returned: [] as string[],
+  reply: (rows:Row[], _stage:"headers" | "bodies" | "insert") => rows,
   failBatch: false,
   writes: [] as Array<{ table: string; payload: Record<string, unknown> }>,
 }));
@@ -18,20 +22,33 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     from: (table: string) => {
       let inserted = false;
+      let columns: string[] = [];
+      const filters: Row = {};
       const result = () => {
         if (table === 'courses') return { data: inserted
           ? { id: 'course-copy', ...state.inserted }
           : state.original, error: null };
         if (table === 'course_documents') {
-          return inserted ? {data: state.failBatch ? null : state.writes[state.writes.length-1]?.payload, error:state.failBatch ? {} : null}
-                          : {data:state.materials,error:null};
+          if (inserted && state.failBatch) return {data:null,error:{}};
+          const rows: Row[] = inserted
+            ? (state.writes[state.writes.length-1].payload as unknown as Row[]).map((row,i) => ({
+              id:'draft-'+i, file_url:null, library_document_id:null, library_category:null, module_id:null, ...row,
+            }))
+            : state.materials.filter(row => Object.entries(filters).every(([k,v]) =>
+                Array.isArray(v) ? v.includes(row[k]) : row[k] === v));
+          if (!inserted) state.reads.push({columns,filters,ids:rows.map(d=>d.id)});
+          else state.returned=columns;
+          const values=rows.map(row=>Object.fromEntries(columns.map(k=>[k,row[k]])));
+          return {data:state.reply(values,inserted ? "insert" : columns.includes("description") ? "bodies" : "headers"),error:null};
         }
         if (table === 'lessons') return { data: inserted ? { id: 'lesson-copy' } : [state.lesson], error: null };
         return { data: [], error: null };
       };
       const builder = {
-        select: () => builder,
-        eq: () => builder,
+        select: (fields = "*") => { columns=fields.split(","); return builder; },
+        eq: (key:string, value:unknown) => { filters[key]=value; return builder; },
+        is: (key:string, value:unknown) => { filters[key]=value; return builder; },
+        in: (key:string, value:unknown[]) => { filters[key]=value; return builder; },
         order: () => Promise.resolve(result()),
         insert: (payload: Record<string, unknown>) => {
           inserted = true;
@@ -51,6 +68,7 @@ beforeEach(() => {
   state.writes.length = 0;
   state.original = { id: 'course-original', organization_id: 'source-org', title: 'Охрана труда' };
   state.inserted = {}; state.materials = []; state.failBatch = false; state.verify.mockReset();
+  state.reads.length=0;state.returned=[];state.reply=rows=>rows;
   state.lesson = {
     id: 'lesson-original', title: 'Итоговый тест', type: 'test', content: null, order_index: 0,
     test_questions_count: 12, test_questions_to_show: 8, test_passing_score: 75,
@@ -99,6 +117,9 @@ describe("practice inside local drafts",()=>{
     const copy=await duplicateCourse(source);
     expect(copy).toMatchObject({source_course_id:source,organization_id:tech,is_published:false});
     expect(state.verify).toHaveBeenCalledWith('example-pack',expect.objectContaining({code:'Б.2.1'}),'example-supplement');
+    expect(state.reads).toHaveLength(2);
+    expect(state.reads[0].columns).not.toContain('description');
+    expect(state.reads[1].ids).toEqual(state.materials.slice(0,2).map(d=>d.id));
     const writes=state.writes.filter(w=>w.table==="course_documents");
     expect(writes).toHaveLength(1);
     expect(writes[0].payload).toEqual(state.materials.slice(0,2).map(d=>({
@@ -112,6 +133,112 @@ describe("practice inside local drafts",()=>{
     expect(matchesClassifiedCourse(copy!.title,'Б.2.1',copy!.id,source)).toBe(true);
     expect(matchesClassifiedCourse(copy!.title,'Б.2.1',copy!.id)).toBe(false);
     expect(matchesClassifiedCourse(title+' (новая программа) (копия)','Б.2.1',copy!.id,source)).toBe(false);
+  });
+  function oilEditions(local=false) {
+    const id=local?"local":source;
+    const rows=releaseIndex.filter(r=>r.course===source);
+    const latest=rows.find(r=>!rows.some(o=>"supersedes" in o && o.supersedes===r.sha256))!;
+    state.original={...state.original,id,source_course_id:local?source:null};
+    const base=state.materials[0];
+    state.materials=rows.map(r=>({...base,course_id:id,id:local?"local-"+r.document:r.document,name:r.label,description:r.sha256}));
+    state.materials.push({...state.materials[0],id:'foreign',course_id:"other",name:latest.label});
+    return {id,latest};
+  }
+  it.each([false,true])("fetches only the selected oil edition, local copy = %s",async local=>{
+    const {id,latest}=oilEditions(local);
+    await duplicateCourse(id);
+    expect(state.reads).toHaveLength(2);
+    expect(state.reads[0].columns).not.toContain('description');
+    for(const call of state.reads) expect(call.filters).toMatchObject({
+      course_id:id,type:"practice_workbook_v1",visible_to_students:true,allow_download:false,
+      file_url:null,library_document_id:null,library_category:null,module_id:null,
+    });
+    expect(state.reads[1].ids).toEqual([local?"local-"+latest.document:latest.document]);
+    expect(state.verify).toHaveBeenCalledExactlyOnceWith(latest.sha256,expect.objectContaining({course:id}),undefined);
+    expect(state.writes.find(w=>w.table==="course_documents")?.payload).toHaveLength(1);
+    expect(state.returned).toContain("description");
+  });
+  it("refuses a substituted direct label before loading the body",async()=>{
+    state.materials[0].name="Unrelated";
+    await expect(duplicateCourse(source)).rejects.toMatchObject({draftCreated:false});
+    expect(state.reads).toHaveLength(1);
+    expect(state.reads[0].columns).not.toContain("description");
+    expect(state.writes).toHaveLength(0);
+  });
+  it("does not request the body again when a copy contains only the latest version",async()=>{
+    const {id,latest}=oilEditions(true);
+    state.materials=state.materials.filter(d=>d.name===latest.label);
+    await duplicateCourse(id);
+    expect(state.verify).toHaveBeenCalledTimes(1);
+    expect(state.returned).not.toContain("description");
+  });
+  it("never confirms a changed body in the returned full batch",async()=>{
+    oilEditions();
+    state.reply=(rows,stage)=>{
+      if(stage==="insert") rows[0].description="changed";
+      return rows;
+    };
+    await expect(duplicateCourse(source)).rejects.toMatchObject({draftCreated:true});
+    expect(state.returned).toContain("description");
+    expect(state.writes.filter(w=>w.table==="course_documents")).toHaveLength(1);
+  });
+  it("uses one scoped read for a course without earlier editions",async()=>{
+    const r=releaseIndex.find(r=>r.code==="Б.1.1")!;
+    state.original={...state.original,id:r.course,title:"Требования промышленной безопасности в химической, нефтехимической и нефтеперерабатывающей промышленности"};
+    state.materials=[{...state.materials[0],course_id:r.course,id:r.document,name:r.label},
+      {...state.materials[1],course_id:r.course}];
+    await duplicateCourse(r.course);
+    expect(state.reads).toHaveLength(1);
+    expect(state.reads[0].ids).toEqual([r.document]);
+    expect(state.verify).toHaveBeenCalledTimes(1);
+    expect(state.returned).not.toContain("description");
+  });
+  it("does not load a body when no local assignment qualifies",async()=>{
+    state.materials[0].allow_download=true;
+    await duplicateCourse(source);
+    expect(state.reads).toHaveLength(1);
+    expect(state.reads[0].columns).not.toContain("description");
+    expect(state.writes.some(w=>w.table==="course_documents")).toBe(false);
+  });
+  it("fails closed when a local name becomes ambiguous before the body read",async()=>{
+    state.original={...state.original,id:"local",source_course_id:source};
+    state.materials=state.materials.map(d=>({...d,course_id:"local"}));
+    state.reply=(rows,stage)=>{
+      if(stage==="headers")state.materials.push({...state.materials[0],id:"duplicate"});
+      return rows;
+    };
+    await expect(duplicateCourse("local")).rejects.toMatchObject({draftCreated:false});
+    expect(state.reads[1].ids).toContain("duplicate");
+    expect(state.writes).toHaveLength(0);
+  });
+  const changes: Row[]=[{course_id:"other"},{name:"changed"},{type:"pdf"},{visible_to_students:false},
+    {allow_download:true},{library_document_id:"id"},{file_url:"external"},{module_id:"module"},
+    {library_category:"library"},{sort_order:99},{id:""}];
+  it.each([...changes,{updated_at:"changed"}])("stops before writing on changed metadata %j",async patch=>{
+    state.reply=(rows,stage)=>{
+      if(stage==="bodies")Object.assign(rows[1],patch);
+      return rows;
+    };
+    await expect(duplicateCourse(source)).rejects.toMatchObject({draftCreated:false});
+    expect(state.writes).toHaveLength(0);
+  });
+  it.each([...changes,{id:"draft-0"}])("rejects inconsistent insertion proof %j without a retry",async patch=>{
+    const warn=vi.fn();
+    state.reply=(rows,stage)=>{
+      if(stage==="insert")Object.assign(rows[1],patch);
+      return rows;
+    };
+    await expect(duplicateCourse(source,undefined,warn)).rejects.toMatchObject({draftCreated:true});
+    expect(state.writes.filter(w=>w.table==="course_documents")).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+  it("keeps the draft and never repeats an insert on a lost response",async()=>{
+    state.reply=(rows,stage)=>{
+      if(stage==="insert")throw new Error("response lost");
+      return rows;
+    };
+    await expect(duplicateCourse(source)).rejects.toMatchObject({draftCreated:true});
+    expect(state.writes.filter(w=>w.table==="course_documents")).toHaveLength(1);
   });
   it.each(['unrelated','transfer','paid','revised','hidden','file','module','external','missing'])('never inherits practice for %s',async scenario=>{
     if(scenario==='unrelated')state.original.organization_id='other-org';

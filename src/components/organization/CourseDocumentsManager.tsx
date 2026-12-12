@@ -35,7 +35,7 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { TableSkeleton } from "@/components/shared/TableSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { FilePreviewDialog } from "@/components/course-learning/FilePreviewDialog";
-import { fetchCourseFileOrganization } from "@/api/courseLibrary";
+import { CoursePracticeSummary, fetchPracticeScope } from "./CoursePracticeSummary";
 import { useAuth } from "@/hooks/useAuth";
 import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 
@@ -92,7 +92,8 @@ export function CourseDocumentsManager({
   const mounted = useRef(false);
   const [documentsScope, setDocumentsScope] = useState<typeof viewScope | null>(null);
   const [previewScope, setPreviewScope] = useState<typeof viewScope | null>(null);
-  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [practice, setPractice] = useState<Awaited<ReturnType<typeof fetchPracticeScope>>>(null);
+  const organizationId = practice?.organizationId ?? null;
   const visibleDocuments = documentsScope === viewScope ? documents : [];
 
   // Form state
@@ -120,20 +121,21 @@ export function CourseDocumentsManager({
       && activeContext.current.isOpen && activeContext.current.courseId === requestedCourseId;
     setIsLoading(true);
     try {
-      const [{ data, error }, actualOrganizationId] = await Promise.all([supabase
+      const [{ data, error }, scope] = await Promise.all([supabase
         .from("course_documents")
-        .select("*")
+        .select("id,course_id,name,type,description,file_url,created_at,allow_download")
         .eq("course_id", courseId)
-        .order("created_at", { ascending: false }), fetchCourseFileOrganization(courseId)]);
+        .neq("type", WORKBOOK_TYPE)
+        .order("created_at", { ascending: false }), fetchPracticeScope(courseId)]);
 
       if (!isCurrent()) return;
       if (error) throw error;
-      setDocuments(data || []);
+      setDocuments((data ?? []).filter(d => d.course_id === courseId && d.type !== WORKBOOK_TYPE));
       setDocumentsScope(viewScope);
-      setOrganizationId(actualOrganizationId);
+      setPractice(scope);
     } catch (error) {
       if (!isCurrent()) return;
-      setOrganizationId(null);
+      setPractice(null);
       setDocuments([]);
       setDocumentsScope(viewScope);
       console.error("Error fetching course documents:", error);
@@ -373,9 +375,10 @@ export function CourseDocumentsManager({
         </Dialog>
       </div>
 
+      {!isLoading && documentsScope === viewScope && practice && <CoursePracticeSummary scope={practice} />}
       {(isLoading || documentsScope !== viewScope) ? (
         <TableSkeleton rows={4} cols={3} withHeader={false} />
-      ) : visibleDocuments.length === 0 ? (
+      ) : visibleDocuments.length === 0 && !practice?.areas.length && !practice?.unmatched.length && !practice?.missing.length ? (
         <EmptyState
           icon={FileText}
           title="Материалы курса"
@@ -385,14 +388,6 @@ export function CourseDocumentsManager({
       ) : (
         <div className="space-y-2">
           {visibleDocuments.filter(doc => doc.course_id === courseId).map((doc) => {
-            if (doc.type === WORKBOOK_TYPE) return (
-              <div key={doc.id} className="flex items-center gap-3 rounded-xl bg-secondary/30 p-4">
-                <BookOpen className="h-5 w-5 shrink-0 text-primary" />
-                <div><p className="font-medium">{doc.name}</p>
-                  <p className="text-sm text-muted-foreground">Для самостоятельной подготовки. Открывается в курсе ученика отдельно от итогового теста.</p>
-                </div>
-              </div>
-            );
             const typeInfo = getDocTypeInfo(doc.type);
             const TypeIcon = typeInfo.icon;
             return (

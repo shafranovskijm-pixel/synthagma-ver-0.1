@@ -1,22 +1,32 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CourseFilePreviewReference } from "@/lib/courseFileConsumer";
-const mocks = vi.hoisted(() => ({ organization: vi.fn(), dialog: vi.fn(), from: vi.fn(), allowDownload: true, url: null as string | null, kind: "program" }));
+const mocks = vi.hoisted(() => ({ dialog: vi.fn(), from: vi.fn(), allowDownload: true, url: null as string | null, kind: "program" }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "ordinary-staff" } }) }));
-vi.mock("@/api/courseLibrary", () => ({ fetchCourseFileOrganization: mocks.organization }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
 vi.mock("@/components/course-learning/FilePreviewDialog", () => ({ FilePreviewDialog: (props: unknown) => { mocks.dialog(props); return <div data-testid="authorized-manager-file-dialog" />; } }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { CourseDocumentsManager } from "../CourseDocumentsManager";
 interface DialogBoundary { reference: CourseFilePreviewReference; accessMode: string; initialPurpose: string; allowDownload: boolean }
-function lastDialog(): DialogBoundary { return mocks.dialog.mock.calls.at(-1)![0] as DialogBoundary; }
+function lastDialog(): DialogBoundary {
+  const calls = mocks.dialog.mock.calls;
+  return calls[calls.length - 1][0] as DialogBoundary;
+}
 beforeEach(() => {
   vi.clearAllMocks(); mocks.allowDownload = true; mocks.url = null; mocks.kind = "program";
-  mocks.organization.mockResolvedValue("org-current");
   mocks.from.mockImplementation((table: string) => {
+    if (table === "courses") {
+      let id = "";
+      const scope = { select: () => scope, eq: (column: string, value: string) => {
+        if (column === "id") id = value;
+        return scope;
+      }, maybeSingle: async () => ({ data: { id, title: "Курс", organization_id: "org-current",
+        source_course_id: null, practice: [] }, error: null }) };
+      return scope;
+    }
     if (table !== "course_documents") throw new Error("Unexpected table");
     let course = "";
-    const query = { select: () => query, eq: (_column: string, value: string) => { course = value; return query; },
+    const query = { select: () => query, neq: () => query, eq: (_column: string, value: string) => { course = value; return query; },
       order: async () => ({ data: [{ id: "target-" + course, course_id: course, name: "Программа.pdf", type: mocks.kind,
         description: null, file_url: mocks.url, created_at: "2026-10-28T00:00:00Z", allow_download: mocks.allowDownload }], error: null }) };
     return query;

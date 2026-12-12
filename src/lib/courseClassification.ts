@@ -120,3 +120,13 @@ export function matchesClassifiedCourse(title: string, query: string, courseId?:
   }
   return normalized(match?.display ?? title).includes(normalized(search?.rest ?? query));
 }
+
+// An explicit search suggestion only. Never use it to grant an alias,
+// select a document or change an enrollment or a purchase.
+export function broaderProgrammeSearch(query: string) {
+  const search = parseCourseCodeSearch(query);
+  if (!search || search.rest) return;
+  for (const known of labels.values()) {
+    if (known.aliases?.includes(search.code)) return { area: search.code, programme: known.label };
+  }
+}
