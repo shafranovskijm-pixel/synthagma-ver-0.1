@@ -67,6 +67,16 @@ function newestFirst(group: WorkbookRelease[]): WorkbookRelease[] {
   return ordered.length === group.length ? ordered : [];
 }
 
+// Use the complete validated history, even when a course copy has only one
+// readable document. Same-day releases keep distinct and stable numbers.
+export function practiceEditionNumber(release: Pick<WorkbookRelease, "code" | "sha256">) {
+  const matches = releases.filter(r => r.code === release.code && r.sha256 === release.sha256);
+  if (matches.length !== 1) return;
+  const chain = newestFirst(releases.filter(r => r.course === matches[0].course && r.code === release.code));
+  const index = chain.indexOf(matches[0]);
+  if (index >= 0) return chain.length - index;
+}
+
 export function availableWorkbooks(courseId: string, documents: DocumentRef[], title?: string, parent?: string | null) {
   const books: WorkbookRelease[] = [];
   // A copied course needs an identified source, an unchanged programme name
@@ -227,6 +237,14 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
       book.cards.push({number:book.cards.length+1, sourceNumber:number, page, prompt:text});
       previous = number;
     }
+  }
+  // This signed-off pair predates the change list in the document format.
+  // Only the reviewed successor appends cases 7–18. Never infer additions
+  // from a larger total or accept a change list supplied by authored JSON.
+  if (authored && release.code === "Б.11" &&
+      hash === "10d100191182c188aa81e7e1eaf5f36db74761ae8c678f8f22c4b26e660a5c39" &&
+      release.supersedes === "d5c841dbdbd0a2abde85655cb6f8d2c055f5c133c75528f3fe14219a106993be") {
+    book.addedChecks = [7,8,9,10,11,12,13,14,15,16,17,18];
   }
   return book;
 }
