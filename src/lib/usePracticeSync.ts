@@ -7,7 +7,13 @@ export type PracticeSyncScope = Readonly<{
   enrollmentId: string; epoch: string; sha256: string;
 }>;
 type Status = "local" | "syncing" | "synced" | "offline";
-type Snapshot = { state: DrillState; volatile: boolean; status: Status };
+type Snapshot = { state: DrillState; volatile: boolean; status: Status; readBack?: boolean; clockError?: boolean };
+class ClockError extends Error {}
+
+const validateTime = (time: number) => {
+  if (time > Date.now() + 86400000) throw new ClockError("invalid_clock");
+  return time >= 0;
+};
 
 // No questions, selected options, answer keys, names or assessment records.
 // Each value has its own logical clock and tie-breaker. A removed bookmark is
@@ -45,10 +51,13 @@ function validSlot(book: Workbook, n: number) {
     Number.isSafeInteger(book.total) && n <= (book.total ?? 0);
 }
 
-function decode(raw: unknown, book: Workbook): Marks {
+function decode(raw: unknown, book: Workbook, local = false): Marks {
   const m = raw as Marks;
+  // A corrected system clock can move behind valid edits in this browser.
+  // Keep their timestamps and removal markers locally, but refuse to send
+  // them until they pass the same clock check as incoming server data.
   const valid = (x: unknown) => Array.isArray(x) && x.length === 3 && Number.isSafeInteger(x[0])
-    && x[0] >= 0 && x[0] <= Date.now() + 86400000 && typeof x[1] === "string"
+    && (local ? x[0] >= 0 && x[0] <= 8640000000000000 : validateTime(x[0])) && typeof x[1] === "string"
     && (x[0] === 0 ? x[1] === "" : /^[a-f0-9]{16}$/.test(x[1]));
   if (m?.v !== 1 || !valid(m.current) || !validSlot(book, m.current[2]))
     throw Error("invalid_position");
@@ -86,6 +95,24 @@ function merge(a: Marks, b: Marks): Marks {
     for (const [key, value] of Object.entries(b[field])) m[field][+key] = latest(m[field][+key], value);
   }
   return m;
+}
+
+// A foreground edit is an operation on the server snapshot we just read.
+// A fast clock on another device must not silently undo that operation.
+// Never give this priority to passive loads, storage events or old offline data.
+function applyFreshEdits(local: Marks, remote: Marks, edits: Set<string>) {
+  const next = merge(local, remote);
+  if (!edits.size) return next;
+  function apply<T extends number | boolean>(mine: Mark<T>, merged: Mark<T>): Mark<T> {
+    if (!edits.has(mine[1]) || mine[2] === merged[2]) return merged;
+    validateTime(merged[0] + 1);
+    return [merged[0] + 1, mine[1], mine[2]];
+  }
+  next.current = apply(local.current, next.current);
+  for (const field of ["results", "saved"] as const) {
+    for (const [key, mark] of Object.entries(local[field])) next[field][+key] = apply(mark, next[field][+key]);
+  }
+  return next;
 }
 
 async function missing(error: unknown) {
@@ -136,20 +163,27 @@ const randomId = (bytes: number) =>
 // change different fields and both receive a successful response to a lost write.
 // Each browser writes a separate, bounded snapshot in this enrollment + epoch +
 // edition only. Tabs can use the same slot only while holding the same Web Lock.
+// Take the slot out of circulation BEFORE sending. A timeout (or a tab closing)
+// can leave a write running on the server. Only an acknowledged write may reuse
+// the slot. Old files always stay readable and are merged by readReplicas.
 const tabSlots = new Map<string, string>();
-function writerSlot(path: string, locked: boolean) {
+function takeWriterSlot(path: string, locked: boolean) {
   if (locked) {
     try {
       const key = "practice.writer:" + path;
       const existing = localStorage.getItem(key);
-      if (existing && /^[a-f0-9]{32}$/.test(existing)) return existing;
-      const created = randomId(16);
-      localStorage.setItem(key, created);
-      return created;
+      const id = existing && /^[a-f0-9]{32}$/.test(existing) ? existing : tabSlots.get(path) ?? randomId(16);
+      if (existing) localStorage.removeItem(key);
+      tabSlots.delete(path);
+      return {id, confirm() {
+        try { localStorage.setItem(key, id); }
+        catch { tabSlots.set(path, id); }
+      }};
     } catch { /* No persistent storage. Use an isolated slot in this tab. */ }
   }
-  if (!tabSlots.has(path)) tabSlots.set(path, randomId(16));
-  return tabSlots.get(path)!;
+  const id = tabSlots.get(path) ?? randomId(16);
+  tabSlots.delete(path);
+  return {id, confirm() { tabSlots.set(path, id); }};
 }
 
 type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
@@ -193,7 +227,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     if (key) {
       try {
         const raw = JSON.parse(localStorage.getItem(key) || "null");
-        if (raw?._marks) return decode(raw._marks, book);
+        if (raw?._marks) return decode(raw._marks, book, true);
       } catch { /* Fall back to the original locally validated shape. */ }
     }
     return seed(restoreDrill(book, key));
@@ -205,8 +239,9 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
   let dirty = false;
   let running: Promise<void> | undefined;
   let onlineDuringFlight = false;
+  const edits = new Set<string>();
 
-  function publish(status: Status, persist = false) {
+  function publish(status: Status, persist = false, flags: Pick<Snapshot, "readBack" | "clockError"> = {}) {
     let volatile = snapshot.volatile;
     if (!archive && persist && key) {
       try {
@@ -216,7 +251,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         volatile = false;
       } catch { volatile = true; }
     }
-    snapshot = {state: project(marks, book.cards.length), status, volatile};
+    snapshot = {state: project(marks, book.cards.length), status, volatile, ...flags};
     listeners.forEach(listener => listener());
   }
 
@@ -239,7 +274,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     await check();
     if (!mounted && !dirty) return;
     // Always merge into the latest local state, even for edits made during download.
-    marks = merge(marks, remote);
+    marks = applyFreshEdits(marks, remote, edits);
     // Viewing an earlier edition must never create a slot or re-upload old local data.
     if (archive) {
       publish("synced");
@@ -247,11 +282,17 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     }
     publish("syncing", true);
     const payload = encode(marks);
-    if (payload !== encode(remote)) {
+    const included = new Set(edits);
+    const matchesRemote = payload === encode(remote);
+    if (!matchesRemote) {
+      // Do not send a timestamp that our own reader would reject.
+      validateTime(Math.max(marks.current[0], ...Object.values(marks.results).map(m => m[0]),
+        ...Object.values(marks.saved).map(m => m[0])));
       // Preserve the original path for first creation and for reading all older
       // saves. A subsequent write can only replace our own successfully read slot.
       const first = !!response.error && !names.size;
-      const slot = first ? "" : writerSlot(path, locked) + ".json";
+      const writer = first ? undefined : takeWriterSlot(path, locked);
+      const slot = writer ? writer.id + ".json" : "";
       const upsert = !first && names.has(slot);
       const result = await bucket.upload(first ? path : folder + "/" + slot, payload, {
         contentType: "application/json", cacheControl: "0", upsert, headers,
@@ -267,9 +308,14 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         throw result.error;
       }
       await check();
+      writer?.confirm();
     }
+    for (const tag of included) edits.delete(tag);
     dirty = encode(marks) !== payload;
-    publish(dirty ? "syncing" : "synced");
+    // A write acknowledgement is not an independent read of the saved marks.
+    publish(dirty ? "syncing" : "synced", false, {
+      readBack: !dirty && matchesRemote && (!response.error || names.size > 0),
+    });
   }
 
   function flush(): Promise<void> {
@@ -292,7 +338,8 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         } catch (error) {
           if (!attempt && onlineDuringFlight && (mounted || dirty) && transientMaterialFailure(error)) continue;
           clearTimeout(timer);
-          publish("offline");
+          edits.clear();
+          publish("offline", false, {clockError: error instanceof ClockError});
           return;
         }
       }
@@ -317,6 +364,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     const stamp = Math.max(Date.now(), 1 + Math.max(marks.current[0],
       ...Object.values(marks.results).map(x => x[0]), ...Object.values(marks.saved).map(x => x[0])));
     const nonce = randomId(8);
+    if (path && (typeof navigator === "undefined" || navigator.onLine !== false)) edits.add(nonce);
     if ((positioned || answered || next.current !== prev.current) && Number.isInteger(next.current) && book.cards[next.current - 1])
       marks.current = [stamp, nonce, next.current];
     for (const card of book.cards) {
