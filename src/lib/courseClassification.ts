@@ -19,9 +19,10 @@ function register(label: string, title: string, ...ids: string[]) {
   for (const id of ids) {
     labels.set(id, {
       label, title: normalized(title),
-      // Only this course contains a verified Б.9.3 exercise. Search alias,
-      // never a replacement for the broader programme title.
-      aliases: id === liftingCourse ? ['Б.9.3'] : undefined,
+      // Only known assignments get area aliases. The broader programme title is retained.
+      aliases: id === liftingCourse ? ['Б.9.3', 'Б.9.1', 'Б.9.5', 'Б.9.6', 'Б.9.8'] :
+        id === '3ab2db6a-d705-4ce2-bae0-3074023a6eec' ? ['Б.1.1'] :
+        id === '288b7e15-c73f-4ec4-9575-7597ba41963d' ? ['Б.2.1'] : undefined,
     });
   }
 }

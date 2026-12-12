@@ -1,0 +1,267 @@
+import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
+import { isExercise, restoreDrill, type DrillState, type Workbook } from "./practiceWorkbook";
+
+export type PracticeSyncScope = Readonly<{
+  userId: string; organizationId: string; courseId: string;
+  enrollmentId: string; epoch: string; sha256: string;
+}>;
+type Status = "local" | "syncing" | "synced" | "offline";
+type Snapshot = { state: DrillState; volatile: boolean; status: Status };
+
+// No questions, selected options, answer keys, names or assessment records.
+// Each value has its own logical clock and tie-breaker. A removed bookmark is
+// retained as false so that an old tab cannot resurrect it.
+type Mark<T> = [number, string, T];
+type Marks = {
+  v: 1;
+  current: Mark<number>;
+  results: Record<number, Mark<boolean>>;
+  saved: Record<number, Mark<boolean>>;
+};
+
+const id = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+function objectPath(s?: PracticeSyncScope) {
+  if (!s || ![s.userId, s.organizationId, s.courseId, s.enrollmentId].every(x => id.test(x))
+    || !/^(0|[1-9][0-9]{0,18})$/.test(s.epoch) || !/^[0-9a-f]{64}$/.test(s.sha256)) return;
+  return [s.userId, "practice-v1", s.organizationId, s.courseId, s.enrollmentId, s.epoch, s.sha256 + ".json"].join("/");
+}
+
+function seed(state?: DrillState): Marks {
+  // Legacy marks have no dates. They fill gaps but cannot overwrite dated marks.
+  const m: Marks = { v: 1, current: [0, "", state?.current ?? 1], results: {}, saved: {} };
+  for (const [n, value] of Object.entries(state?.results ?? {})) m.results[+n] = [0, "", value];
+  for (const n of state?.saved ?? []) m.saved[n] = [0, "", true];
+  return m;
+}
+
+function decode(raw: unknown, book: Workbook): Marks {
+  const m = raw as Marks;
+  const valid = (x: unknown) => Array.isArray(x) && x.length === 3 && Number.isSafeInteger(x[0])
+    && x[0] >= 0 && x[0] <= Date.now() + 86400000 && typeof x[1] === "string"
+    && (x[0] === 0 ? x[1] === "" : /^[a-f0-9]{16}$/.test(x[1]));
+  if (m?.v !== 1 || !valid(m.current) || !Number.isInteger(m.current[2]) || !book.cards[m.current[2] - 1])
+    throw Error("invalid_position");
+  const clean = seed();
+  clean.current = m.current;
+  for (const field of ["results", "saved"] as const) {
+    if (!m[field] || typeof m[field] !== "object" || Array.isArray(m[field])) throw Error("invalid_marks");
+    for (const [key, x] of Object.entries(m[field])) {
+      const card = book.cards[+key - 1];
+      if (!card || String(card.number) !== key || !valid(x) || typeof x[2] !== "boolean"
+        || (field === "results" && !isExercise(card))) throw Error("invalid_mark");
+      clean[field][+key] = x;
+    }
+  }
+  return clean;
+}
+
+function project(m: Marks): DrillState {
+  const state: DrillState = { current: m.current[2], results: {}, saved: [] };
+  for (const [key, value] of Object.entries(m.results)) state.results[+key] = value[2];
+  for (const [key, value] of Object.entries(m.saved)) if (value[2]) state.saved.push(+key);
+  return state;
+}
+
+function latest<T extends boolean | number>(a: Mark<T> | undefined, b: Mark<T>): Mark<T> {
+  if (!a) return b;
+  if (a[0] !== b[0]) return a[0] > b[0] ? a : b;
+  if (a[1] !== b[1]) return a[1] > b[1] ? a : b;
+  return a[2] > b[2] ? a : b;
+}
+
+function merge(a: Marks, b: Marks): Marks {
+  const m: Marks = { v: 1, current: latest(a.current, b.current), results: {...a.results}, saved: {...a.saved} };
+  for (const field of ["results", "saved"] as const) {
+    for (const [key, value] of Object.entries(b[field])) m[field][+key] = latest(m[field][+key], value);
+  }
+  return m;
+}
+
+async function missing(error: unknown) {
+  const e = error as { status?: number; statusCode?: string; originalError?: Response };
+  if (e.status === 404 || e.statusCode === "404" || e.originalError?.status === 404) return true;
+  // storage-js wraps failed blob requests as StorageUnknownError(Response).
+  if (e.originalError?.status !== 400) return false;
+  const body = await e.originalError.clone().json();
+  return String(body?.statusCode) === "404" || body?.error === "NoSuchKey";
+}
+
+async function openOwnMarks(scope: PracticeSyncScope) {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const session = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || data.session?.user.id !== scope.userId || !data.session.access_token) throw Error("session_changed");
+    return data.session.access_token;
+  };
+  const token = await session();
+  const headers = {Authorization: "Bearer " + token};
+  const [actor, enrollment] = await Promise.all([
+    supabase.auth.getUser(token),
+    supabase.from("enrollments").select("id,user_id,course_id,status,expires_at,learning_progress_epoch,courses!inner(organization_id)")
+      .eq("id", scope.enrollmentId).eq("user_id", scope.userId).eq("course_id", scope.courseId)
+      .eq("courses.organization_id", scope.organizationId).setHeader("Authorization", headers.Authorization).maybeSingle(),
+  ]);
+  const row = enrollment.data;
+  if (actor.error || actor.data.user?.id !== scope.userId || enrollment.error || !row || row.id !== scope.enrollmentId
+    || row.user_id !== scope.userId || row.course_id !== scope.courseId || row.courses?.organization_id !== scope.organizationId
+    || String(row.learning_progress_epoch) !== scope.epoch || (typeof row.learning_progress_epoch === "number" && !Number.isSafeInteger(row.learning_progress_epoch))
+    || (row.status !== "completed" && (row.status !== "active" || (row.expires_at && !(Date.parse(row.expires_at) >= Date.now())))))
+    throw Error("unconfirmed_enrollment");
+  const check = async () => { if (await session() !== token) throw Error("session_changed"); };
+  await check();
+  return {bucket: supabase.storage.from("student-documents"), headers, check};
+}
+
+// Serialize overlapping unmount/reopen and delayed reads for this exact object.
+const pending = new Map<string, Promise<void>>();
+const encode = (m: Marks) => JSON.stringify(m);
+function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
+  const path = objectPath(scope);
+  const listeners = new Set<() => void>();
+  const load = () => {
+    if (key) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(key) || "null");
+        if (raw?._marks) return decode(raw._marks, book);
+      } catch { /* Fall back to the original locally validated shape. */ }
+    }
+    return seed(restoreDrill(book, key));
+  };
+  let marks = load();
+  let snapshot: Snapshot = {state: project(marks), volatile: false, status: path ? "syncing" : "local"};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let mounted = false;
+  let dirty = false;
+  let running: Promise<void> | undefined;
+
+  function publish(status: Status, persist = false) {
+    let volatile = snapshot.volatile;
+    if (persist && key) {
+      try {
+        marks = merge(marks, load());
+        const json = JSON.stringify({...project(marks), _marks: marks});
+        if (localStorage.getItem(key) !== json) localStorage.setItem(key, json);
+        volatile = false;
+      } catch { volatile = true; }
+    }
+    snapshot = {state: project(marks), status, volatile};
+    listeners.forEach(listener => listener());
+  }
+
+  async function exchange() {
+    if (!scope || !path || (!mounted && !dirty)) return;
+    const {bucket, check, headers} = await openOwnMarks(scope);
+    const response = await bucket.download(path);
+    let remote = seed();
+    if (response.error) {
+      if (!await missing(response.error)) throw response.error;
+    } else {
+      if (!response.data || response.data.size > 256 * 1024) throw Error("oversized_marks");
+      remote = decode(JSON.parse(await response.data.text()), book);
+    }
+    await check();
+    if (!mounted && !dirty) return;
+    // Always merge into the latest local state, even for edits made during download.
+    marks = merge(marks, remote);
+    publish("syncing", true);
+    const payload = encode(marks);
+    if (payload !== encode(remote)) {
+      const result = await bucket.upload(path, payload, {
+        contentType: "application/json", cacheControl: "0", upsert: !response.error, headers,
+      });
+      if (result.error) throw result.error;
+      await check();
+    }
+    dirty = encode(marks) !== payload;
+    publish(dirty ? "syncing" : "synced");
+  }
+
+  function flush(): Promise<void> {
+    clearTimeout(timer);
+    if (!path) return Promise.resolve();
+    if (running) return running;
+    publish("syncing");
+    const request = async () => {
+      try {
+        await exchange();
+        // An edit during upload must not wait for another browser event.
+        if (dirty) await exchange();
+      } catch { publish("offline"); }
+    };
+    running = (pending.get(path) ?? Promise.resolve()).then(request).finally(() => {
+      if (pending.get(path) === running) pending.delete(path);
+      running = undefined;
+      if (dirty && snapshot.status !== "offline") schedule();
+    });
+    pending.set(path, running);
+    return running;
+  }
+  function schedule() {
+    if (!path) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), 1200);
+  }
+  const setState: Dispatch<SetStateAction<DrillState>> = action => {
+    if (!mounted) return;
+    const prev = snapshot.state;
+    const next = typeof action === "function" ? action(prev) : action;
+    const stamp = Math.max(Date.now(), 1 + Math.max(marks.current[0],
+      ...Object.values(marks.results).map(x => x[0]), ...Object.values(marks.saved).map(x => x[0])));
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, "0")).join("");
+    if (next.current !== prev.current && Number.isInteger(next.current) && book.cards[next.current - 1])
+      marks.current = [stamp, nonce, next.current];
+    for (const card of book.cards) {
+      const n = card.number;
+      if (isExercise(card) && typeof next.results[n] === "boolean" && prev.results[n] !== next.results[n])
+        marks.results[n] = [stamp, nonce, next.results[n]];
+      if (next.saved.includes(n) !== prev.saved.includes(n)) marks.saved[n] = [stamp, nonce, next.saved.includes(n)];
+    }
+    dirty = !!path;
+    publish(path ? "syncing" : "local", true);
+    schedule();
+  };
+  const start = () => {
+    mounted = true;
+    publish(snapshot.status, true);
+    if (path) void flush();
+    const refresh = () => { if (path) void flush(); };
+    const leave = () => { if (dirty) void flush(); };
+    const visibility = () => document.visibilityState === "hidden" ? leave() : refresh();
+    const changed = (event: StorageEvent) => {
+      if (!key || event.key !== key || !event.newValue) return;
+      marks = merge(marks, load());
+      publish(snapshot.status, true);
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      mounted = false;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", visibility);
+      clearTimeout(timer);
+      leave();
+    };
+  };
+  return {
+    start, setState, flush, getSnapshot: () => snapshot,
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+
+/** Only pass a scope from the confirmed learning run, never an admin preview. */
+export function usePracticeSync(book: Workbook, storageKey?: string, scope?: PracticeSyncScope) {
+  const {userId, organizationId, courseId, enrollmentId, epoch, sha256} = scope ?? {};
+  const store = useMemo(() => createStore(book, storageKey, userId
+    ? {userId, organizationId, courseId, enrollmentId, epoch, sha256} : undefined),
+  [book, storageKey, userId, organizationId, courseId, enrollmentId, epoch, sha256]);
+  const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  useEffect(store.start, [store]);
+  return {...current, setState: store.setState, flush: store.flush};
+}
+
