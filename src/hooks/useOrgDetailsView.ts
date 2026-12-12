@@ -50,6 +50,7 @@ export interface Student {
 
 export interface Course {
   id: string;
+  source_course_id?: string | null;
   title: string;
   is_published: boolean;
   students_count: number;
@@ -251,12 +252,13 @@ export function useOrgDetailsView(organization: Organization) {
     // Single query with embedded counts — eliminates N+1 (was 1 + 2*N requests)
     const { data: coursesData, error } = await supabase
       .from("courses")
-      .select("id, title, is_published, catalog_order, lessons(count), enrollments(count)")
+      .select("id, title, source_course_id, is_published, catalog_order, lessons(count), enrollments(count)")
       .eq("organization_id", organization.id)
       .order("catalog_order", { ascending: true });
     if (error) { console.error("Error fetching courses:", error); return; }
     const coursesWithStats = (coursesData || []).map((c: any) => ({
       id: c.id,
+      source_course_id: c.source_course_id,
       title: c.title,
       is_published: c.is_published,
       catalog_order: c.catalog_order || 0,

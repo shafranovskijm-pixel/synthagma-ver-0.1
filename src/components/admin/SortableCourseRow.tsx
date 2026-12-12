@@ -5,10 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookOpen, HardDrive, CheckCircle2, XCircle, RefreshCw, Trash2, GripVertical } from "lucide-react";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
+import { classifiedCourseTitle } from "@/lib/courseClassification";
+import { CoursePracticeDisclosure } from "@/components/organization/CoursePracticeSummary";
 
 interface SortableCourseRowProps {
+  organizationId?: string;
   course: {
     id: string;
+    source_course_id?: string | null;
     title: string;
     is_published: boolean;
     lessons_count: number;
@@ -21,7 +25,7 @@ interface SortableCourseRowProps {
   onDelete: () => void;
 }
 
-export function SortableCourseRow({ course, migratingCourseId, migrationResult, onMigrate, onUpdate, onDelete }: SortableCourseRowProps) {
+export function SortableCourseRow({ course, organizationId, migratingCourseId, migrationResult, onMigrate, onUpdate, onDelete }: SortableCourseRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: course.id });
 
   const style = {
@@ -41,8 +45,10 @@ export function SortableCourseRow({ course, migratingCourseId, migrationResult, 
       <TableCell>
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-primary" />
-          <span className="font-medium">{course.title}</span>
+          <span className="font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</span>
         </div>
+        {organizationId && <CoursePracticeDisclosure organizationId={organizationId} courseId={course.id}
+          title={course.title} sourceCourseId={course.source_course_id} />}
       </TableCell>
       <TableCell className="text-center">
         <Badge variant="secondary">{course.lessons_count}</Badge>

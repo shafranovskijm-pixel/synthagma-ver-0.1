@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +20,7 @@ export async function fetchPracticeScope(courseId: string) {
     // A missing nested projection must not hide ordinary course files.
     const organizationId = await fetchCourseFileOrganization(courseId);
     if (!organizationId) return null;
-    return { organizationId, failed: true, areas: [], missing: [], unmatched: [] };
+    return { organizationId, origin: undefined, failed: true, areas: [], missing: [], unmatched: [] };
   }
   if (data?.id !== courseId || !data.organization_id) return null;
   const docs = data.practice.filter(d => d.course_id === courseId && d.type === WORKBOOK_TYPE);
@@ -32,6 +32,7 @@ export async function fetchPracticeScope(courseId: string) {
     .flatMap(r => [r.document, r.readingDocument]));
   return {
     failed: false,
+    origin,
     organizationId: data.organization_id,
     areas,
     missing: expected.filter(code => !areas.some(r => r.code === code)),
@@ -92,6 +93,49 @@ function FileCheck({ release }: { release: WorkbookRelease }) {
 }
 
 type PracticeScope = NonNullable<Awaited<ReturnType<typeof fetchPracticeScope>>>;
+
+type ScopeKey = { courseId: string; organizationId: string; origin: string };
+
+// Both staff entry points work even if the course has no electronic library.
+// Opening a list of courses never loads the documents for every row.
+export function CoursePracticeDisclosure({ courseId, title, sourceCourseId, organizationId }: {
+  courseId: string; title: string; sourceCourseId?: string | null; organizationId: string;
+}) {
+  const origin = classifiedCourseOrigin(title, courseId, sourceCourseId);
+  if (!organizationId || !origin || !releaseIndex.some(r => r.course === origin)) return null;
+  return <PracticeDisclosure key={JSON.stringify([organizationId, courseId, title, origin])}
+    organizationId={organizationId} courseId={courseId} origin={origin} />;
+}
+
+function PracticeDisclosure(props: ScopeKey) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return <div className="min-w-0">
+    <button type="button" className="my-1 inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(value => !value)}>
+      <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {open ? "Свернуть сведения" : "Проверить тренажёр"}
+    </button>
+    {open && <div id={panelId} className="mb-2"><PracticeDetails {...props} /></div>}
+  </div>;
+}
+
+function PracticeDetails({ courseId, organizationId, origin }: ScopeKey) {
+  const [scope, setScope] = useState<PracticeScope | "error" | null>(null);
+  useEffect(() => {
+    let current = true;
+    fetchPracticeScope(courseId).then(result => {
+      if (!current) return;
+      setScope(result && result.organizationId === organizationId && !result.failed &&
+        result.origin === origin ? result : "error");
+    }).catch(() => { if (current) setScope("error"); });
+    return () => { current = false; };
+  }, [courseId, organizationId, origin]);
+  if (!scope) return <p role="status">Проверяем привязку к курсу…</p>;
+  if (scope === "error") return <p role="alert">Не удалось подтвердить привязку. Проверьте доступ и откройте сведения ещё раз.</p>;
+  return <CoursePracticeSummary scope={scope} />;
+}
+
 export function CoursePracticeSummary({ scope }: { scope: PracticeScope }) {
   const { areas, missing, unmatched } = scope;
   if (scope.failed) return <p role="alert">Не удалось загрузить сведения о тренажёрах. Откройте материалы ещё раз.</p>;
