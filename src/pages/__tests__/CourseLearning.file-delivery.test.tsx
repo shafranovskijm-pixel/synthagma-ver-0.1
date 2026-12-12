@@ -15,7 +15,7 @@ vi.mock("@/hooks/useCourseLearning", () => ({ getOptionText: (value: any) => val
   testExplanations: {}, answers: {}, setAnswers: mocks.answers, submitTest: mocks.submit, testQuestionsLoading: false, testQuestionsError: null,
   ttsSettings: { provider: "none" }, sidebarOpen: false, setSidebarOpen: vi.fn(), setTtsSettingsOpen: vi.fn(), setTtsSettings: vi.fn(),
   isLessonAccessible: (index: number) => mocks.accessible.includes(index), isLessonCompleted: (id: string) => mocks.completed.includes(id === 'lesson' ? 0 : Number(id.split('-')[1])), markLessonComplete: mocks.complete, goToLesson: mocks.go, getLessonIcon: () => "text", lessonButtonRefs: { current: [] },
-  lessonAttachments: {}, courseDocuments: [{ id: "stable-document", course_id: mocks.course, organization_id: "actual-course-org", lesson_id: null, module_id: null, reference_kind: "course_document", name: "Программа.pdf", file_url: null, file_type: "pdf", file_size: null, category: "material", visible_to_students: true, allow_download: true }], materialsError: false,
+  lessonAttachments: {}, courseDocuments: [{ id: mocks.course === "3ef04715-2be1-4981-a5c1-c84e6b57087c" ? "03c82cee-b700-4f23-ac8f-d4ce8c9a6906" : "stable-document", course_id: mocks.course, organization_id: "actual-course-org", lesson_id: null, module_id: null, reference_kind: "course_document", name: "Программа.pdf", file_url: null, file_type: "pdf", file_size: null, category: "material", visible_to_students: true, allow_download: true }], materialsError: false,
   courseFileDeliveryMode: mocks.legacy ? { state: "legacy", context: { mode: "legacy" } } : { state: "frozen_required", context: { mode: "frozen_required", cohort: null } }, fileEffectiveUserId: "actor", fileViewGeneration: mocks.generation,
   isOfflineMode: mocks.offline, isAdminView: mocks.admin, learningRun: mocks.run, completedCount: 0, progressPercent: 0, chatMessages: [], chatInput: "", chatScrollRef: { current: null }, isChatOpen: false,
 }) }));
@@ -35,6 +35,7 @@ vi.mock("@/components/student/VideoIdentification", () => ({ VideoIdentification
 vi.mock("@/components/student/TTSSettingsDialog", () => ({ TTSSettingsDialog: () => null, SALUTE_VOICES: [], saveTTSSettings: vi.fn() }));
 vi.mock("@/components/ui/SigmaLogo", () => ({ SigmaLogo: () => null }));
 vi.mock("@/components/ui/scroll-area", () => ({ ScrollArea: forwardRef(({children}: any, ref: any) => <div ref={ref}>{children}</div>) }));
+vi.mock("@/components/course-learning/ManagedRtnCourseTest", () => ({ ManagedRtnCourseTest: () => null }));
 import CourseLearning from "../CourseLearning";
 beforeEach(() => { vi.clearAllMocks(); mocks.kind = "text"; mocks.content = "Учебный текст"; mocks.legacy = false; mocks.library = false; mocks.download = false; mocks.image = false; mocks.generation = 1; mocks.course = "course-a"; mocks.mobile = false; mocks.lessonCount = 1; mocks.accessible = [0]; mocks.completed = []; mocks.current = 0; mocks.run = null; mocks.offline = false; mocks.admin = false; });
 afterEach(cleanup);
@@ -113,4 +114,24 @@ describe("learner file delivery page integration", () => {
     mocks.kind = "test"; mocks.image = true; const view = render(<CourseLearning />); expect(view.container.querySelector("img")).toBeNull(); expect((screen.getByRole("button", { name: "Отправить ответы" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByText("Ответ")); expect(mocks.answers).not.toHaveBeenCalled(); expect(mocks.submit).not.toHaveBeenCalled();
   });
+});
+
+it("keeps practice separate from assessment, offline data and other actors", () => {
+  mocks.course = "3ef04715-2be1-4981-a5c1-c84e6b57087c";
+  mocks.run = {enrollmentId: "enrollment", epoch: "0", userId: "actor", courseId: mocks.course} as NonNullable<typeof mocks.run>;
+  const tree = render(<CourseLearning />);
+  const trainer = () => screen.queryByRole("button", {name: "Обучающий тренажёр"});
+  expect(trainer()).toBeInTheDocument();
+  expect(screen.queryByText("Программа.pdf")).not.toBeInTheDocument();
+  mocks.offline = true;
+  tree.rerender(<CourseLearning />);
+  expect(trainer()).not.toBeInTheDocument();
+  mocks.offline = false; mocks.kind = "test";
+  tree.rerender(<CourseLearning />);
+  expect(trainer()).not.toBeInTheDocument();
+  mocks.kind = "text"; mocks.run = {...mocks.run, userId: "other"} as NonNullable<typeof mocks.run>;
+  tree.rerender(<CourseLearning />);
+  expect(trainer()).not.toBeInTheDocument();
+  expect(mocks.submit).not.toHaveBeenCalled();
+  expect(mocks.complete).not.toHaveBeenCalled();
 });

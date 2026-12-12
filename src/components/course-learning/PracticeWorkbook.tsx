@@ -1,0 +1,187 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ExternalLink, List, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import {
+  isExercise, matchesSolution, readWorkbook, restoreDrill, WORKBOOK_TYPE,
+  type DrillState, type Workbook, type WorkbookRelease,
+} from "@/lib/practiceWorkbook";
+
+interface Props { release: WorkbookRelease; scope?: string; close: () => void }
+const formatDate = (date: string) => new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
+
+export default function PracticeWorkbook({release, scope, close}: Props) {
+  const [book, setBook] = useState<Workbook>();
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setBook(undefined);
+    setError(false);
+    void (async () => {
+      const {supabase} = await import("@/integrations/supabase/client");
+      const result = await supabase.from("course_documents").select("description")
+        .eq("course_id", release.course).eq("id", release.document).eq("type", WORKBOOK_TYPE)
+        .eq("visible_to_students", true).is("file_url", null).maybeSingle();
+      if (!active) return;
+      if (result.error || !result.data?.description) throw Error("unavailable");
+      const verified = await readWorkbook(result.data.description, release);
+      if (active) setBook(verified);
+    })().catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [release, reload, scope]);
+
+  return <Dialog open onOpenChange={open => { if (!open) close(); }}>
+    <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl p-0">
+      <DialogHeader className="border-b px-4 py-3 pr-11 text-left sm:px-6">
+        <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+          <span className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary">{release.code}</span>
+          Обучающий тренажёр
+        </DialogTitle>
+        <DialogDescription className="text-xs">Эксплуатация ОПО с подъёмными сооружениями. Без оценки и расхода попыток.</DialogDescription>
+      </DialogHeader>
+      {error ? <div role="alert" className="space-y-3 p-5">
+        <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
+        <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
+      </div> : book ? <Drill book={book} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
+        <p role="status" className="p-5">Загружаем вопросы…</p>}
+    </DialogContent>
+  </Dialog>;
+}
+
+const modes = ["Все", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
+type Mode = typeof modes[number];
+
+export function Drill({book, storageKey}: {book: Workbook; storageKey?: string}) {
+  const [state, setState] = useState<DrillState>(() => restoreDrill(book, storageKey));
+  const [volatile, setVolatile] = useState(false);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [mode, setMode] = useState<Mode>("Все");
+  const [list, setList] = useState(false);
+  const [query, setQuery] = useState("");
+  const [now, setNow] = useState(Date.now);
+  const pane = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const group = useId();
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+    catch { setVolatile(true); }
+  }, [storageKey, state]);
+  useEffect(() => {
+    const syncTime = () => setNow(Date.now());
+    const timer = window.setInterval(syncTime, 30000);
+    window.addEventListener("focus", syncTime);
+    return () => { clearInterval(timer); window.removeEventListener("focus", syncTime); };
+  }, []);
+  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [state.current, list]);
+  useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
+
+  const card = book.cards[state.current-1];
+  const count = book.cards.filter(isExercise).length;
+  const scores = Object.values(state.results);
+  const correct = scores.filter(Boolean).length;
+  const marked = state.saved.includes(card.number);
+  const expired = now >= Date.parse(book.expires);
+  const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
+  const graded = isExercise(card) && !expired;
+  const matches = book.cards.filter(item => {
+    if (mode === "Закладки") return state.saved.includes(item.number);
+    if (mode === "Ошибки") return state.results[item.number] === false;
+    if (mode === "Без ответа") return isExercise(item) && state.results[item.number] === undefined;
+    if (mode === "Для чтения") return !isExercise(item);
+    return true;
+  });
+  const text = query.trim().toLowerCase();
+  const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? q.number === +text : q.prompt.toLowerCase().includes(text)));
+  const next = matches.find(q => q.number > card.number) ?? matches.find(q => q.number < card.number);
+  const move = (number: number) => {
+    setState(value => ({...value, current: number}));
+    setChecked(false); setSelected([]); setList(false); setQuery("");
+  };
+  const check = () => {
+    if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
+    if (Date.now() >= Date.parse(book.expires)) { setNow(Date.now()); return; }
+    setChecked(true);
+    setState(value => ({...value, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
+  };
+  const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary underline underline-offset-4";
+  return <>
+    <div className="shrink-0 border-b px-4 py-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <span>Отвечено <b>{scores.length} из {count}</b> · Верно {correct}</span>
+        <Button type="button" variant="ghost" size="sm" className="h-8 text-primary" onClick={() => setList(!list)}>
+          {list ? <ArrowLeft/> : <List/>}{list ? "К вопросу" : "Все вопросы"}{!list && " · " + book.cards.length}
+        </Button>
+      </div>
+      <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width: (100*scores.length/count)+"%"}} /></div>
+    </div>
+    <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
+      {expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре. Доступно только чтение вопросов.</p>}
+      {list ? <div className="space-y-3">
+        <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
+        <div className="flex flex-wrap gap-1">{modes.map(m =>
+          <Button size="sm" variant={m === mode ? "default" : "outline"} key={m} aria-pressed={m === mode} onClick={() => {setMode(m); setQuery("");}}>
+            {m}{m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+          </Button>)}</div>
+        {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
+        <div className="divide-y">{filtered.map(q =>
+          <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
+            <span className="shrink-0 font-semibold text-primary">№ {q.number}</span>
+            <span className="min-w-0 flex-1">{q.prompt}
+              <span className="block text-xs text-muted-foreground">{!isExercise(q) ? "Только чтение" : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
+            </span>{state.saved.includes(q.number) && <Bookmark size={15} aria-label="В закладках"/>}
+          </button>)}</div>
+      </div> : <>
+        <div className="mb-2 flex items-center justify-between gap-1">
+          <p className="text-sm font-semibold text-primary">Вопрос № {card.number}{mode !== "Все" && " · "+mode}</p>
+          <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
+            ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
+          }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>
+        </div>
+        {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
+        <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
+        {graded && isExercise(card) ? <>
+          <fieldset className="mt-3 min-w-0 space-y-2" aria-labelledby={group} disabled={checked}>
+            <legend className="mb-2 text-sm text-muted-foreground">{card.solution.length === 1 ? "Один ответ" : "Выберите вариантов — "+card.solution.length}</legend>
+            {card.choices.map((choice,i) => {
+              const picked = selected.includes(i);
+              const right = checked && card.solution.includes(i);
+              const wrong = checked && picked && !right;
+              return <label key={i} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm focus-within:ring-2 focus-within:ring-primary",picked && !checked && "border-primary bg-primary/5",right && "border-emerald-600 bg-emerald-500/10",wrong && "border-destructive bg-destructive/10")}>
+                <input type={card.solution.length === 1 ? "radio" : "checkbox"} name={group} checked={picked}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={() => setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i])}/>
+                <span className="flex-1">{choice}</span>
+                {right ? <Check size={18} className="shrink-0" aria-label="Правильный вариант"/> : wrong ? <X size={18} className="shrink-0" aria-label="Неверный вариант"/> : null}
+              </label>;
+            })}
+          </fieldset>
+          {!checked && selected.length > card.solution.length && <p role="alert" className="mt-2 text-sm text-destructive">Снимите лишние отметки.</p>}
+          {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
+            <h4 className="font-semibold">{state.results[card.number] ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
+            <p className="whitespace-pre-wrap">{card.why}</p>
+            <h5 className="pt-1 font-semibold">Основание</h5>
+            {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}
+          </div>}
+        </> : !expired && <p className="mt-3 rounded-lg bg-muted p-3 text-sm">Только для чтения. Ответ проходит проверку. В статистику этот вопрос не входит.</p>}
+      </>}
+      <div className="mt-5 space-y-1 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+        <a href={book.source+(list ? "" : "#page="+card.page)} className={linkStyle} target="_blank" rel="noopener noreferrer"><BookOpen size={15}/>{list ? "Перечень Ростехнадзора" : "Исходный вопрос в PDF"}<ExternalLink size={13}/></a>
+        <p>Перечень сверен {formatDate(book.observedAt)}. Варианты и разборы подготовлены СИНТАГМОЙ. Для чтения без оценки — {book.cards.length-count}.</p>
+        {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+        <p>{!storageKey ? "Предпросмотр без сохранения." : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия." : "Ошибки и закладки сохраняются в этом браузере."}</p>
+      </div>
+    </div>
+    {!list && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
+      <Button size="sm" variant="outline" aria-label="Предыдущий вопрос" disabled={!matches.some(q => q.number < card.number)}
+        onClick={() => move(matches.filter(q => q.number < card.number).pop()!.number)}><ArrowLeft/></Button>
+      {checked && graded && <Button size="sm" variant="ghost" onClick={() => {move(card.number); pane.current?.scrollTo?.(0,0);}}>Ещё раз</Button>}
+      {!checked && graded && isExercise(card)
+        ? <Button size="sm" onClick={check} disabled={selected.length !== card.solution.length}>Проверить ответ</Button>
+        : <Button size="sm" onClick={() => next ? move(next.number) : setList(true)}>{next ? "Далее" : "К списку"}<ArrowRight/></Button>}
+    </div>}
+  </>;
+}

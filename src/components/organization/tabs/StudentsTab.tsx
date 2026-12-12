@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { WithdrawalDialog } from "../education-issuance/WithdrawalDialog";
 import React, { useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -854,7 +855,7 @@ export const StudentsTab = React.memo(function StudentsTab(props: StudentsTabPro
                 <SelectTrigger><SelectValue placeholder="Выберите курс" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Без привязки к курсу</SelectItem>
-                  {courses.map(course => <SelectItem key={course.id} value={course.id}>{course.title}</SelectItem>)}
+                  {courses.map(course => <SelectItem key={course.id} value={course.id}>{classifiedCourseTitle(course.title, course.id)}</SelectItem>)}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-1">Название программы, часы и форма обучения подставятся из курса; их можно изменить в настройках группы.</p>

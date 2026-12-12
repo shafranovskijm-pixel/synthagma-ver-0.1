@@ -1,5 +1,6 @@
 import type { PublicCatalogCourse, PublicCatalogGroup } from '@/lib/publicCourseCatalog';
 import { MARKETPLACE_ORG_ID } from '@/constants/marketplace';
+import { matchesClassifiedCourse, parseCourseCodeSearch } from '@/lib/courseClassification';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,9 +17,11 @@ function searchable(value: string) {
 
 /** Search only the already-authorized public DTO. Never fetch or infer additional courses. */
 export function filterPublicCourses(groups: readonly PublicCatalogGroup[], query: string, direction = ''): PublicCatalogCourse[] {
-  const tokens = searchable(query).split(' ').filter(Boolean);
+  const codeSearch = parseCourseCodeSearch(publicCourseText(query));
+  const tokens = searchable(codeSearch?.rest ?? query).split(' ').filter(Boolean);
   return groups.flatMap(group => direction && group.title !== direction ? [] : group.courses)
     .filter(course => {
+      if (codeSearch && !matchesClassifiedCourse(course.title, codeSearch.code, course.courseId)) return false;
       const haystack = searchable(`${course.title} ${course.description ?? ''} ${course.categoryName}`);
       return tokens.every(token => haystack.includes(token));
     });

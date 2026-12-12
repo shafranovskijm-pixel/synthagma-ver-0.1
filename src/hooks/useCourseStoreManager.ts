@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { showLimitToast } from "@/utils/limitToast";
 import { isPlatformCourseListing } from "@/lib/platformCourseCatalog";
+import { matchesClassifiedCourse } from "@/lib/courseClassification";
 import type { CourseCatalogReadScope } from "@/lib/publicCourseExplorer";
 import { acquireAndRefreshOwnFreeCourse, type ConfirmedFreeCourseReceipt } from "@/lib/freeCourseReceipt";
 import {
@@ -406,7 +407,7 @@ export function useCourseStoreManager({ organizationId, userRole = 'organization
   };
 
   const filteredCatalog = catalogCourses.filter(c =>
-    c.course?.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (c.course && matchesClassifiedCourse(c.course.title, searchQuery, c.course.id)) ||
     c.organization?.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 

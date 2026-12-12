@@ -4,7 +4,9 @@ import { TestAttemptStatus } from '@/components/course-learning/TestAttemptStatu
 import { Capacitor } from '@capacitor/core';
 import { NativeWebMaterial } from '@/mobile/NativeWebMaterial';
 import { VideoIdentification } from '@/components/student/VideoIdentification';
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, lazy, Suspense } from "react";
+import { classifiedCourseTitle } from "@/lib/courseClassification";
+import { findWorkbook } from "@/lib/practiceWorkbook";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
@@ -50,6 +52,7 @@ import { usePostpaidLessonActivity } from "@/hooks/usePostpaidLessonActivity";
 import { usePlatformHomeworkTaskProof } from "@/hooks/usePlatformHomeworkTaskProof";
 import { TestAttemptHistory } from "@/components/course-learning/TestAttemptHistory";
 
+const PracticeWorkbook = lazy(() => import("@/components/course-learning/PracticeWorkbook"));
 const CourseLearning = () => {
   const { courseId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -123,6 +126,14 @@ const CourseLearning = () => {
     searchParams.get("view"),
   );
   const libraryOpen = libraryView.open;
+  const [workbookView, setWorkbookView] = useReactState<string | null>(null);
+  const workbook = courseId && course?.id === courseId ? findWorkbook(courseId, courseDocuments) : null;
+  const workbookScope = JSON.stringify([historyKey, fileViewGeneration, workbook?.document]);
+  const canPractice = workbook && user?.id && !isOfflineMode && !isTestActive && !testSubmitting &&
+    !managedRtnBridge?.blockOrdinaryTest && (isAdminView || (learningRun?.enrollmentId &&
+      learningRun.userId === user.id && learningRun.courseId === courseId));
+  const workbookOpen = canPractice && workbookView === workbookScope;
+  const files = courseDocuments.filter(doc => doc.id !== workbook?.document);
   const { scope: homeworkTaskScope, proof: homeworkTaskProof } = usePlatformHomeworkTaskProof({
     scope: { routeCourseId: courseId, course, lesson: currentLesson, actorId: user?.id },
     content: currentLesson?.content, lessonType: currentLesson?.type,
@@ -213,7 +224,7 @@ const CourseLearning = () => {
   }
 
   const sidebarProps = {
-    courseTitle: course.title,
+    courseTitle: classifiedCourseTitle(course.title, course.id),
     lessons, currentLessonIndex, completedCount, progressPercent,
     getLessonIcon, isLessonCompleted, isLessonAccessible, goToLesson: selectLesson,
     resetCourseProgress, onNavigateBack: () => navigate('/student'),
@@ -282,6 +293,15 @@ const CourseLearning = () => {
           </div>
         </header>
 
+        {canPractice && workbook && <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-primary/5 px-3 py-2 sm:px-6">
+          <span className="text-sm font-semibold text-primary">{workbook.code}<span className="hidden pl-2 sm:inline">· Эксплуатация подъёмных сооружений</span></span>
+          <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => setWorkbookView(workbookScope)}>
+            <BookCheck aria-hidden="true"/>Обучающий тренажёр
+          </Button>
+        </div>}
+        {workbookOpen && workbook && <Suspense fallback={<div role="status">Открываем тренажёр…</div>}>
+          <PracticeWorkbook key={workbookScope} release={workbook} scope={isAdminView ? undefined : historyKey} close={() => setWorkbookView(null)} />
+        </Suspense>}
         {isOfflineMode && <OfflineBanner cachedAt={offlineCachedAt} />}
         <ScrollArea className="flex-1" ref={contentRef}>
           <div 
@@ -512,7 +532,7 @@ const CourseLearning = () => {
             )}
 
             {/* Course file assignments retain their target IDs; the live gateway checks availability. */}
-            {courseDocuments.length > 0 && <LessonAttachments attachments={courseDocuments} onPreview={openMaterial} />}
+            {files.length > 0 && <LessonAttachments attachments={files} onPreview={openMaterial} />}
             {materialsError && <p role="status" className="text-sm text-muted-foreground">Не удалось подтвердить список файлов. Подключитесь к Интернету и обновите страницу.</p>}
             {testMediaHeld && <CourseFileHeldNotice />}
             {/* Attachments */}

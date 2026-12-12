@@ -1,4 +1,5 @@
 import { ManagedRtnCourseManager } from "@/components/organization/ManagedRtnCourseManager";
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React, { lazy, Suspense, useRef, useState, useEffect } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreVertical, ImagePlus, Wand2 } from "lucide-react";
@@ -255,7 +256,7 @@ export function CourseDetailsContent({
           <div className="absolute inset-x-0 bottom-0 p-5 md:p-6">
             <div className="flex items-end justify-between gap-4 flex-wrap">
               <div className="min-w-0">
-                <h2 className="text-white text-2xl md:text-3xl font-semibold drop-shadow-md mb-2 truncate">{course.title}</h2>
+                <h2 className="text-white text-2xl md:text-3xl font-semibold drop-shadow-md mb-2 truncate">{classifiedCourseTitle(course.title, course.id)}</h2>
                 <div className="flex items-center gap-3 text-sm text-white/90 flex-wrap">
                   <span className={cn(
                     "px-2 py-1 rounded-full text-xs font-medium backdrop-blur-md border",

@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeInvoke } from "@/utils/safeInvoke";
 import { toast } from "sonner";
 import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import type { MarketplaceCourse, MarketplaceOrder, Course, CourseRequest } from "./useCourseStoreManager";
 
 interface FetchCallbacks {
@@ -16,6 +17,12 @@ interface FetchCallbacks {
   userId?: string;
 }
 
+function displayListing(row: MarketplaceCourse): MarketplaceCourse {
+  if (!row.course || row.course.id !== row.course_id) return row;
+  const title = classifiedCourseTitle(row.course.title, row.course.id);
+  return title === row.course.title ? row : { ...row, course: { ...row.course, title } };
+}
+
 export async function fetchCatalog(organizationId: string, setCatalogCourses: (v: MarketplaceCourse[]) => void) {
   const { data, error } = await supabase
     .from('marketplace_courses')
@@ -24,7 +31,7 @@ export async function fetchCatalog(organizationId: string, setCatalogCourses: (v
     .eq('is_validated', true)
     .neq('organization_id', organizationId);
   if (error) { console.error('Error fetching catalog:', error); return; }
-  setCatalogCourses(data || []);
+  setCatalogCourses((data || []).map(displayListing));
 }
 
 export async function fetchMyCourses(organizationId: string, setMyCourses: (v: MarketplaceCourse[]) => void) {
@@ -33,7 +40,7 @@ export async function fetchMyCourses(organizationId: string, setMyCourses: (v: M
     .select(`*, course:courses(id, title, description, duration, cover_image_url)`)
     .eq('organization_id', organizationId);
   if (error) { console.error('Error fetching my courses:', error); return; }
-  setMyCourses(data || []);
+  setMyCourses((data || []).map(displayListing));
 }
 
 export async function fetchOrders(
@@ -56,7 +63,8 @@ export async function fetchAvailableCourses(organizationId: string, setAvailable
   const existingIds = new Set((existing || []).map(e => e.course_id));
   const { data: courses, error } = await supabase.from('courses').select('id, title, description, duration').eq('organization_id', organizationId).eq('is_published', true);
   if (error) { console.error('Error fetching available courses:', error); return; }
-  setAvailableCourses((courses || []).filter(c => !existingIds.has(c.id)));
+  setAvailableCourses((courses || []).filter(c => !existingIds.has(c.id))
+    .map(c => ({ ...c, title: classifiedCourseTitle(c.title, c.id) })));
 }
 
 export async function fetchCourseRequests(setCourseRequests: (v: CourseRequest[]) => void) {

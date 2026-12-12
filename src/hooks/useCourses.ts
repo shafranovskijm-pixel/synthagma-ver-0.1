@@ -1,3 +1,4 @@
+import { matchesClassifiedCourse } from "@/lib/courseClassification";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -195,7 +196,7 @@ export function useCourses(organizationId: string | null, options?: UseCoursesOp
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesSearch = 
-          course.title.toLowerCase().includes(query) ||
+          matchesClassifiedCourse(course.title, query, course.id) ||
           (course.description && course.description.toLowerCase().includes(query));
         if (!matchesSearch) return false;
       }

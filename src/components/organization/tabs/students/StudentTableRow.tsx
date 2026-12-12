@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -159,9 +160,9 @@ export const StudentTableRow = React.memo(function StudentTableRow({
       </td>
       <td className="px-6 py-4 text-sm max-w-[200px]">
         {enrollmentsCount === 0 ? <span className="text-muted-foreground italic">Не зачислен</span> :
-         enrollmentsCount === 1 ? <span className="truncate block">{student.course}</span> : (
+         enrollmentsCount === 1 ? <span className="truncate block">{student.course && classifiedCourseTitle(student.course, student.course_id)}</span> : (
           <div className="space-y-1">
-            {student.enrollments?.slice(0, 2).map(e => <span key={e.id} className="block truncate text-xs">{e.course_title}</span>)}
+            {student.enrollments?.slice(0, 2).map(e => <span key={e.id} className="block truncate text-xs">{classifiedCourseTitle(e.course_title, e.course_id)}</span>)}
             {enrollmentsCount > 2 && <span className="text-xs text-muted-foreground">+{enrollmentsCount - 2} ещё</span>}
           </div>
         )}

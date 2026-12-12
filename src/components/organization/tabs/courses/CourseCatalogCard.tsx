@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React from "react";
 import { CountValue } from "./courseCountsState";
 
@@ -24,6 +25,7 @@ interface Props {
 
 export const CourseCatalogCard = React.memo(function CourseCatalogCard({ course, onCourseClick, onDuplicate, onCoverUpload, onGenerateCover, generatingCoverForCourse, getCategoryById, isAdminView, onTransfer, categories, onMoveToCategory }: Props) {
   const category = getCategoryById(course.category_id);
+  const displayTitle = classifiedCourseTitle(course.title, course.id);
 
   return (
     <div
@@ -32,7 +34,7 @@ export const CourseCatalogCard = React.memo(function CourseCatalogCard({ course,
     >
       <div className="relative h-44 bg-gradient-to-br from-primary/10 via-muted to-accent/10 flex items-center justify-center overflow-hidden">
         {course.cover_image_url ? (
-          <img src={course.cover_image_url} alt={course.title} className="w-full h-full object-cover" />
+          <img src={course.cover_image_url} alt={displayTitle} className="w-full h-full object-cover" />
         ) : (
           <BookOpen className="w-12 h-12 text-primary/30" />
         )}
@@ -130,7 +132,7 @@ export const CourseCatalogCard = React.memo(function CourseCatalogCard({ course,
               onCourseClick(course);
             }}
           >
-            {course.title}
+            {displayTitle}
           </a>
         </h3>
         {course.description && <p className="text-sm text-muted-foreground line-clamp-3">{course.description}</p>}

@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AdmissionDocumentSettingsPanel } from './documents/AdmissionDocumentSettingsPanel';
@@ -461,7 +462,7 @@ export function GroupSettingsDialog({ open, onOpenChange, groupId, organizationI
                           >
                             <option value="">Не выбран</option>
                             {courses.map(c => (
-                              <option key={c.id} value={c.id}>{c.title}</option>
+                              <option key={c.id} value={c.id}>{classifiedCourseTitle(c.title, c.id)}</option>
                             ))}
                           </select>
                           <p className="text-xs text-muted-foreground mt-1">
