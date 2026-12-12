@@ -44,17 +44,19 @@ describe('free own-course receipt notification — actual handler and actual aut
     expect(state.traces.some((t: any[]) => t[0] === 'query' && t[2] === 'profiles' && t[3].organization_id)).toBe(false);
     expect(state.traces).toContainEqual(['client', 'caller', 'Bearer original-purchaser-jwt']);
   });
-  it('N02: an authenticated delivered zero-price order with a seller but empty profiles still reaches Telegram', async () => {
+  it('N02: an authenticated delivered zero-price order with a seller without a registered email still reaches Telegram', async () => {
     sellerOrder(0);
     const result = await invoke();
     expect(result.response.status).toBe(200); expect(state.telegram).toHaveLength(1); expect(state.smtp).toHaveLength(0);
     expect(state.telegram[0].body.text).toContain('Продавец &lt;центр&gt;');
   });
-  it('N03: existing paid client order retains only its seller email recipients and fixed support chat', async () => {
-    sellerOrder(); state.profiles = [{ email: 'seller@example.invalid' }, { email: null }];
+  it('N03: existing paid client order retains only its seller organization mailbox and fixed support chat', async () => {
+    sellerOrder(); state.sellerEmail = ' sales@training-center.ru ';
+    state.profiles = [{ email: 'test.sintagma@student.local' }, { email: 'student@training-center.ru' }];
     const result = await invoke();
     expect(result.body).toEqual({ success: true, recipientsCount: 1 });
-    expect(state.smtp.map((r: any) => r.to)).toEqual(['seller@example.invalid']);
+    expect(state.smtp.map((r: any) => r.to)).toEqual(['sales@training-center.ru']);
+    expect(state.traces.some((t: any[]) => t[0] === 'query' && t[2] === 'profiles' && t[3].organization_id)).toBe(false);
     expect(state.smtp[0].subject).toContain('Новая заявка на курс');
     expect(state.telegram[0].body.text).toContain('Новая заявка на курс!');
     expect(state.telegram[0].body.text).not.toContain('не подтверждает банковский платёж');
@@ -75,7 +77,7 @@ describe('free own-course receipt notification — actual handler and actual aut
     expect(claims('telegram')[0][3]._key).not.toContain('local-chat');
   });
   it('N06: SMTP transport throws only after Telegram was attempted; no raw mail error is logged', async () => {
-    sellerOrder(); state.profiles = [{ email: 'seller@example.invalid' }]; state.smtpThrows = true;
+    sellerOrder(); state.sellerEmail = 'sales@training-center.ru'; state.smtpThrows = true;
     const result = await invoke();
     expect(result.response.status).toBe(500); expect(state.telegram).toHaveLength(1);
     expect(state.traces.findIndex((t: any[]) => t[0] === 'telegram')).toBeLessThan(state.traces.findIndex((t: any[]) => t[0] === 'smtp'));
@@ -135,8 +137,8 @@ describe('free own-course receipt notification — actual handler and actual aut
     state.telegramThrows = true; await invoke(); state.telegramThrows = false; await invoke();
     expect(state.telegram).toHaveLength(1); expect(claims('telegram')).toHaveLength(2);
   });
-  it('N21: seller email lookup error skips email but still attempts the fixed Telegram destination', async () => {
-    sellerOrder(); state.profilesError = { message: 'local-email-query-private-diagnostic' };
+  it('N21: invalid registered seller address skips email but still attempts the fixed Telegram destination', async () => {
+    sellerOrder(); state.sellerEmail = 'local-email-query-private-diagnostic@student.local';
     expect((await invoke()).response.status).toBe(200);
     expect(state.telegram).toHaveLength(1); expect(state.smtp).toHaveLength(0);
     expect(state.telegram[0].body.chat_id).toBe('local-chat');
@@ -165,8 +167,9 @@ describe('free own-course receipt notification — actual handler and actual aut
     expect(state.telegram).toHaveLength(1);
     expect(state.telegram[0].body.text.includes('\n')).toBe(true);
     expect(state.telegram[0].body.text.includes('\\n')).toBe(false);
-  });  it('N25: free seller email uses simple receipt wording without bank/payment implementation disclaimers', async () => {
-    sellerOrder(0); state.profiles = [{ email: 'seller@example.invalid' }];
+  });
+  it('N25: free seller email uses simple receipt wording without bank/payment implementation disclaimers', async () => {
+    sellerOrder(0); state.sellerEmail = 'sales@training-center.ru';
     expect((await invoke()).response.status).toBe(200);
     expect(state.smtp).toHaveLength(1);
     expect(state.smtp[0].subject).toContain('Курс получен бесплатно');
@@ -174,5 +177,44 @@ describe('free own-course receipt notification — actual handler and actual aut
     expect(state.smtp[0].html).not.toContain('банковский');
     expect(state.smtp[0].html).not.toContain('оплачено');
     expect(state.telegram[0].body.text).toContain('Тип: Организация');
+  });
+  it.each([0, 1000])('N26: explicit platform UUID, price %i, never selects profiles, email or SMTP claims', async price => {
+    state.listing.organization_id = ids.platform;
+    state.order.price = price;
+    state.sellerEmail = 'sales@training-center.ru';
+    state.profiles = [{ email: 'test.sintagma@student.local' }, { email: 'student@training-center.ru' }];
+    const forged = { sellerOrganizationId: ids.seller, email: state.sellerEmail };
+    expect((await invoke(forged)).body).toEqual({ success: true, recipientsCount: 0 });
+    await invoke(forged);
+    expect(state.traces.some((t: any[]) => t[0] === 'query' &&
+      ((t[2] === 'profiles' && t[3].organization_id) || (t[2] === 'organizations' && t[3].id === ids.platform)))).toBe(false);
+    expect(state.smtp).toHaveLength(0); expect(claims('smtp')).toHaveLength(0);
+    expect(state.telegram).toHaveLength(1); expect(state.telegram[0].body.chat_id).toBe('local-chat');
+    expect(state.telegram[0].body.text).toContain('СИНТАГМА');
+  });
+  it('N27: platform cannot fall back to email if Telegram is unconfigured', async () => {
+    state.listing.organization_id = ids.platform;
+    delete state.env.TELEGRAM_BOT_TOKEN;
+    expect((await invoke()).response.status).toBe(200); assertNoDelivery();
+    expect(claims('smtp')).toHaveLength(0);
+  });
+  it.each([null, ' ', 'test.sintagma@student.local', ' test@STUDENT.LOCAL ', 'a@localhost',
+    'a@company.test', 'a@example.com', 'a@sales.example.org', 'a@site.invalid', 'a@host.local.',
+    'a@site.ru,b@site.ru', 'a@site.ru\r\nBcc: b@site.ru', 'a@site.ru\n', 'a@bad..ru', 'x <a@site.ru>'])
+    ('N28: unusable or unsafe seller mailbox %j cannot select a profile or alternate address', async email => {
+      sellerOrder(0); state.sellerEmail = email; state.profiles = [{ email: 'student@training-center.ru' }];
+      expect((await invoke({ email: 'sales@training-center.ru' })).body.recipientsCount).toBe(0);
+      expect(state.telegram).toHaveLength(1); expect(state.smtp).toHaveLength(0); expect(claims('smtp')).toHaveLength(0);
+    });
+  it('N29: repeated paid order gives exactly one seller SMTP attempt and one Telegram attempt', async () => {
+    sellerOrder(); state.sellerEmail = 'sales@training-center.ru';
+    await invoke({ email: 'student@training-center.ru' }); await invoke();
+    expect(state.smtp.map((r: any) => r.to)).toEqual([state.sellerEmail]);
+    expect(state.telegram).toHaveLength(1);
+  });
+  it.each([[true, 403], [null, 503]] as const)('N30: billing hold or unknown billing state %j cannot trigger delivery', async (blocked, status) => {
+    state.billingBlocked = blocked;
+    expect((await invoke()).response.status).toBe(status);
+    assertNoDelivery(); expect(claims('smtp')).toHaveLength(0);
   });
 });

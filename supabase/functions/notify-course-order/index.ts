@@ -12,6 +12,18 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// Keep the ID aligned with the source ownership check in authorization.ts.
+const PLATFORM_SELLER_ID = "4ac2c05a-d8b5-4e72-ba31-f2c743091d95";
+
+function sellerMailbox(value: unknown): string | null {
+  if (typeof value !== "string" || /[\r\n]/.test(value)) return null;
+  const address = value.trim();
+  if (address.length > 254 || !/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(address)) return null;
+  const [local, domain] = address.split("@");
+  if (local.length > 64 || /(?:^|\.)(?:local|localhost|invalid|test|example|example\.(?:org|net|com))$/i.test(domain)) return null;
+  return address;
+}
+
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -38,26 +50,21 @@ const handler = async (req: Request): Promise<Response> => {
     const courseName = escapeOrderNotificationText(trusted.courseName);
     const buyerName = escapeOrderNotificationText(trusted.buyerName);
     const notes = trusted.notes === null ? null : escapeOrderNotificationText(trusted.notes);
-    // Recipient discovery affects seller email only. Platform-owned listings can have a NULL seller.
+    // Both platform listing formats use the fixed support Telegram destination only.
     let organizationName = "СИНТАГМА";
-    let emails: string[] = [];
-    if (sellerOrganizationId !== null) {
+    const emails: string[] = [];
+    if (sellerOrganizationId !== null && sellerOrganizationId !== PLATFORM_SELLER_ID) {
+      // Only the trusted seller's registered mailbox. Never enumerate students or use request fields.
       const { data: orgData, error: orgError } = await supabase
-        .from("organizations").select("name").eq("id", sellerOrganizationId).single();
+        .from("organizations").select("name,email").eq("id", sellerOrganizationId).single();
       if (orgError || !orgData || typeof orgData.name !== "string") {
-        // Do not guess seller recipients when their lookup fails. The support destination is already fixed.
         organizationName = "Организация продавца";
         logExternalOperation("error", "smtp_delivery_failed");
       } else {
         organizationName = escapeOrderNotificationText(orgData.name || "Ваша организация");
-        const { data: profiles, error: profilesError } = await supabase
-          .from("profiles").select("email, full_name")
-          .eq("organization_id", sellerOrganizationId).not("email", "is", null);
-        if (profilesError) {
-          logExternalOperation("error", "smtp_delivery_failed");
-        } else {
-          emails = (profiles ?? []).filter(p => p.email).map(p => p.email as string);
-        }
+        const email = sellerMailbox(orgData.email);
+        if (email) emails.push(email);
+        else if (orgData.email) logExternalOperation("error", "smtp_delivery_failed");
       }
     }
     logExternalOperation("log", "smtp_notification_started");
@@ -151,7 +158,7 @@ const handler = async (req: Request): Promise<Response> => {
       </html>
     `;
 
-    // Send to all organization members
+    // Seller mail is independent of the fixed support channel.
     const subject = `${freeReceipt ? "Курс получен бесплатно" : "Новая заявка на курс"} "${trusted.courseName.replace(/[\r\n]+/g, " ")}"`;
     // Send Telegram notification
     const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN");
