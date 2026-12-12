@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
-import {availableWorkbooks, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
 
@@ -220,6 +220,48 @@ const beforeCutoff = () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(Date.parse(cutoff) - 1500));
 };
+it("keeps stable edition numbers in same-day copies and drops grading from the header at expiry",()=>{
+  beforeCutoff();
+  const rows=releaseIndex.filter(r=>r.code==="Б.2.1");
+  const copy="copy", title="Требования промышленной безопасности в нефтяной и газовой промышленности (копия)";
+  const docs=rows.map(r=>({course_id:copy,id:"local-"+r.document,documentType:WORKBOOK_TYPE,name:r.label,visible_to_students:true}));
+  const [area]=availableWorkbooks(copy,docs,title,rows[0].course);
+  const [four,three,two,one]=[area,...area.previous!].map(practiceEditionNumber);
+  expect([four,three,two,one]).toEqual([4,3,2,1]);
+  const [sparse]=availableWorkbooks(copy,docs.filter(d=>d.id===area.previous![0].document),title,rows[0].course);
+  expect(practiceEditionNumber(sparse)).toBe(3);
+  expect(sparse.archived).toBe(true);
+  expect(practiceEditionNumber({...area,sha256:"f".repeat(64)})).toBeUndefined();
+  const switchTo=vi.fn();
+  const view=render(<Drill book={{...book,expires:cutoff}} edition={{area,release:area,switchTo}}/>);
+  expect(screen.getByText("Редакция 4 от 12.12.2026 · С проверкой 315 из 405")).toBeVisible();
+  expect(screen.getByText("Проверка ответов до 01.01.2027, 00:00 МСК.")).toBeVisible();
+  fireEvent.click(screen.getByText("Предыдущие редакции"));
+  click("Редакция 3 от 12.12.2026 · 307 из 405 · Мои отметки");
+  expect(switchTo).toHaveBeenCalledWith(sparse.document);
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(screen.queryByText(/С проверкой 315|Проверка ответов до/)).toBeNull();
+  expect(screen.getByText("Редакция 4 от 12.12.2026 · На пересмотре · Только чтение")).toBeVisible();
+  view.unmount();
+  render(<Drill book={book} archive edition={{area:sparse,release:sparse,switchTo}}/>);
+  expect(screen.getByText("Архив · Редакция 3 от 12.12.2026 · Только чтение")).toBeVisible();
+  expect(screen.queryByText("Предыдущие редакции")).toBeNull();
+  expect(screen.queryByRole("button",{name:"Проверить ответ"})).toBeNull();
+});
+it("distinguishes newly authored cases from changes in checking an official list",()=>{
+  beforeCutoff();
+  render(<Drill book={{...book,kind:"authored",expires:cutoff,addedChecks:[2]}}/>);
+  click(/Все вопросы/); click("Новые ситуации · 1");
+  expect(screen.getAllByRole("button",{name:/№/})).toHaveLength(1);
+  expect(screen.getByText(/добавлены учебные ситуации с разбором/)).toBeVisible();
+  expect(screen.queryByText(/уже были в перечне/)).toBeNull();
+  click(/Два ответа/);
+  expect(screen.getByText("Вопрос № 2 · Новые ситуации")).toBeVisible();
+  click(/Все вопросы/);
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(screen.queryByRole("button",{name:/Новые ситуации/})).toBeNull();
+  expect(screen.getByRole("button",{name:"Для чтения"})).toHaveAttribute("aria-pressed","true");
+});
 it("switches an open area picker exactly at the Moscow deadline and retains the later edition",()=>{
   beforeCutoff();
   const releases = releaseIndex.filter(r=>r.code==="Б.9.3" || r.code==="Б.1.1");
