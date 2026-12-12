@@ -68,4 +68,64 @@ describe('manual recovery survives the outer ErrorBoundary unmounting Sonner', (
     expect(screen.getByText('TEST recovered')).toBeTruthy();
     expect(recovery.listeners.size).toBe(0); expect(update).not.toHaveBeenCalled();
   });
+  it('offers one manual reload for a missing lazy module and keeps the exact worker consent', async () => {
+    vi.useFakeTimers(); vi.spyOn(console, 'error').mockImplementation(() => {});
+    let waiting: object | null = {};
+    let active: object | null = null;
+    const skip = vi.fn(), reload = vi.fn();
+    const coordinator = createApplicationUpdateCoordinator({
+      waiting: () => waiting, active: () => active, skipWaiting: skip, reload,
+      notice: value => { for (const listener of recovery.listeners) listener(value); },
+      later: (callback, ms) => setTimeout(callback, ms), cancel: timer => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    });
+    coordinator.markReady(); recovery.available.mockImplementation(() => coordinator.available());
+    const load = vi.fn().mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: https://example.test/assets/StudentDashboard-old.js'));
+    const Failed = lazyWithRetry(load);
+    render(<ErrorBoundary><Suspense fallback={<p>loading</p>}><Failed /></Suspense></ErrorBoundary>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading').textContent).toBe('Не удалось загрузить раздел');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText('Попробовать снова')).toBeNull();
+    expect(screen.getByText(/Проверьте интернет/).textContent).not.toContain('StudentDashboard');
+    expect(reload).not.toHaveBeenCalled(); expect(skip).not.toHaveBeenCalled();
+    const button = screen.getByRole('button', {name: 'Перезагрузить'});
+    waiting = {};
+    fireEvent.click(button);
+    expect(skip).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(skip).toHaveBeenCalledExactlyOnceWith(waiting);
+    await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
+    expect(screen.getByRole('status').textContent).toContain('Обновление не завершилось');
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    active = waiting;
+    act(() => coordinator.activated(active!));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it.each(['Importing a module script failed.', 'error loading dynamically imported module: /assets/lesson.js', 'Loading chunk 124 failed.'])('recovers after a click without a waiting worker for %s', message => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn(), skip = vi.fn();
+    const coordinator = createApplicationUpdateCoordinator<object>({
+      waiting: () => null, active: () => null, skipWaiting: skip, reload,
+      notice: value => { for (const listener of recovery.listeners) listener(value); },
+      later: vi.fn(), cancel: vi.fn(),
+    });
+    coordinator.markReady(); recovery.available.mockImplementation(() => coordinator.available());
+    function Broken(): never { throw new TypeError(message); }
+    render(<ErrorBoundary><Broken /></ErrorBoundary>);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(reload).not.toHaveBeenCalled();
+    const button = screen.getByRole('button', {name: 'Перезагрузить'});
+    fireEvent.click(button); fireEvent.click(button);
+    expect(reload).toHaveBeenCalledTimes(1); expect(skip).not.toHaveBeenCalled();
+  });
+  it('retains ordinary retry for a failed API request', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    recovery.available.mockImplementation(() => {});
+    function Broken(): never { throw new TypeError('Failed to fetch'); }
+    render(<ErrorBoundary><Broken /></ErrorBoundary>);
+    expect(screen.getByText('Произошла ошибка')).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Попробовать снова'})).toBeTruthy();
+  });
 });

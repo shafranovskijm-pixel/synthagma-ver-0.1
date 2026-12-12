@@ -62,7 +62,7 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
       <div className="space-y-2">{releases.map(r => <button type="button" key={r.document}
           className="flex w-full items-start gap-3 rounded-xl border p-3 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
           onClick={() => choose(r.document)}>
-        <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary">{r.code}</span>
+        <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary dark:text-foreground">{r.code}</span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
           <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(r.expires))
             ? "На пересмотре · Для чтения " + r.total
@@ -108,23 +108,23 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
     <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl p-0">
       <DialogHeader className="border-b px-4 py-3 pr-11 text-left sm:px-6">
         <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
-          <span className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary">{release.code}</span>
+          <span className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary dark:text-foreground">{release.code}</span>
           Обучающий тренажёр
         </DialogTitle>
         <DialogDescription className="text-xs">{release.name} · Без оценки и расхода попыток.</DialogDescription>
       </DialogHeader>
-      {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
+      {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary dark:text-foreground sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
       {!!area.previous?.length && <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-muted/30 px-4 py-2 text-xs sm:px-6">
         {release === area ? <>
           <span>{area.archived ? "Архив" : "Учебная редакция"}{area.releasedOn && " от " + formatDate(area.releasedOn)} · С проверкой {area.graded} из {area.total}</span>
-          <details className="text-primary">
+          <details className="text-primary dark:text-foreground">
             <summary className="cursor-pointer py-1 font-medium">Предыдущие редакции</summary>
             <div className="max-h-24 overflow-y-auto">{area.previous.map((old, index) =>
               <button key={old.document} type="button" className="block w-full py-2 text-left underline underline-offset-4" onClick={() => switchTo(old.document)}>
                 {old.releasedOn ? formatDate(old.releasedOn) : "Версия " + (area.previous!.length - index)} · {old.graded} из {old.total} · Мои отметки
               </button>)}</div>
           </details>
-        </> : <button type="button" className="flex items-center gap-1 py-1 font-medium text-primary" onClick={() => switchTo()}>
+        </> : <button type="button" className="flex items-center gap-1 py-1 font-medium text-primary dark:text-foreground" onClick={() => switchTo()}>
           <ArrowLeft size={15}/>{area.archived ? "К последней доступной редакции" : "К текущей редакции"}
         </button>}
       </div>}
@@ -208,12 +208,12 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     setChecked(true);
     recordResult(card.number, matchesSolution(card, selected));
   };
-  const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary underline underline-offset-4";
+  const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary dark:text-foreground underline underline-offset-4";
   return <>
     <div className="shrink-0 border-b px-4 py-2 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
         <span>{expired ? "Ранее отвечено" : "Отвечено"} <b>{scores.length} из {count}</b> · Верно {correct}</span>
-        <Button type="button" variant="ghost" size="sm" className="h-8 text-primary" onClick={() => setList(!list)}>
+        <Button type="button" variant="ghost" size="sm" className="h-8 text-primary dark:text-foreground" onClick={() => setList(!list)}>
           {list ? <ArrowLeft/> : <List/>}{list ? "К вопросу" : "Все вопросы"}{!list && " · " + book.cards.length}
         </Button>
       </div>
@@ -224,7 +224,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
       {book.kind !== "authored" && book.source && <div className="mb-3 space-y-1 text-xs leading-relaxed text-muted-foreground">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary underline-offset-4 hover:underline"
+          <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary dark:text-foreground underline-offset-4 hover:underline"
             target="_blank" rel="noopener noreferrer" href={book.source+"#page=1"}>
             <BookOpen className="shrink-0" size={14}/>
             {approval ? "Перечень от " + formatDate(approval.date) + " № " + approval.order : "Первая страница перечня"}
@@ -247,7 +247,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
         <div className="divide-y">{filtered.map(q =>
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
-            <span className="shrink-0 font-semibold text-primary">№ {q.sourceNumber ?? q.number}</span>
+            <span className="shrink-0 font-semibold text-primary dark:text-foreground">№ {q.sourceNumber ?? q.number}</span>
             <span className="min-w-0 flex-1">{q.prompt}
               <span className="block text-xs text-muted-foreground">{expired
                 ? (state.results[q.number] === false ? "Только чтение · Ранее была ошибка" :
@@ -257,10 +257,10 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && " · "+currentMode}</p>
+          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && " · "+currentMode}</p>
           {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
             ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
-          }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
+          }))}><Bookmark className={marked ? "fill-primary text-primary dark:text-foreground" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
         </div>
         {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
         <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
@@ -315,7 +315,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
           status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>
-        {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}
+        {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary dark:text-foreground underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}
       </div>
     </div>
     {!list && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
