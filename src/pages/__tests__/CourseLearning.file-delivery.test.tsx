@@ -1,6 +1,9 @@
 import { forwardRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { releaseIndex } from "@/lib/practiceReleaseIndex";
+import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
+const practiceOverrides = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 const retry = vi.hoisted(() => ({ visible: false, open: vi.fn() }));
 const mocks = vi.hoisted(() => ({ kind: "text", content: "", legacy: false, library: false, download: false, image: false, generation: 1, course: "course-a", dialog: vi.fn(), reader: vi.fn(), video: vi.fn(), slider: vi.fn(), blocks: vi.fn(), complete: vi.fn(), submit: vi.fn(), answers: vi.fn(), mobile: false, lessonCount: 1, accessible: [0], completed: [] as number[], current: 0, run: null as { enrollmentId: string; epoch: string } | null, offline: false, admin: false, go: vi.fn(), history: vi.fn() }));
 vi.mock("react-router-dom", () => ({ useParams: () => ({ courseId: mocks.course }), useSearchParams: () => [new URLSearchParams(mocks.library ? "view=library" : ""), vi.fn()] }));
@@ -19,8 +22,10 @@ vi.mock("@/hooks/useCourseLearning", () => ({ getOptionText: (value: any) => val
   lessonAttachments: {}, courseDocuments: [{ id: mocks.course === "3ef04715-2be1-4981-a5c1-c84e6b57087c" ? "03c82cee-b700-4f23-ac8f-d4ce8c9a6906" : "stable-document", course_id: mocks.course, organization_id: "actual-course-org", lesson_id: null, module_id: null, reference_kind: "course_document", name: "Программа.pdf", file_url: null, file_type: "pdf", file_size: null, category: "material", visible_to_students: true, allow_download: true }], materialsError: false,
   courseFileDeliveryMode: mocks.legacy ? { state: "legacy", context: { mode: "legacy" } } : { state: "frozen_required", context: { mode: "frozen_required", cohort: null } }, fileEffectiveUserId: "actor", fileViewGeneration: mocks.generation,
   isOfflineMode: mocks.offline, isAdminView: mocks.admin, learningRun: mocks.run, completedCount: 0, progressPercent: 0, chatMessages: [], chatInput: "", chatScrollRef: { current: null }, isChatOpen: false,
+  ...practiceOverrides.value,
   ...(retry.visible ? {course: null, retryOpen: retry.open} : {}),
 }) }));
+vi.mock("@/components/course-learning/PracticeWorkbook", () => ({ default: () => <div data-testid="open-workbook" /> }));
 vi.mock("@/components/course-learning/FilePreviewDialog", () => ({ FilePreviewDialog: (props: unknown) => { mocks.dialog(props); return null; } }));
 vi.mock("@/components/course-library/CourseLibraryReader", () => ({ CourseLibraryReader: (props: unknown) => { mocks.reader(props); return <p>Библиотека</p>; } }));
 vi.mock("@/components/course-learning/VideoPlayerInline", () => ({ VideoPlayerInline: (props: unknown) => { mocks.video(props); return <video src="/raw-video" />; } }));
@@ -41,6 +46,7 @@ vi.mock("@/components/course-learning/ManagedRtnCourseTest", () => ({ ManagedRtn
 import CourseLearning from "../CourseLearning";
 beforeEach(() => { vi.clearAllMocks(); mocks.kind = "text"; mocks.content = "Учебный текст"; mocks.legacy = false; mocks.library = false; mocks.download = false; mocks.image = false; mocks.generation = 1; mocks.course = "course-a"; mocks.mobile = false; mocks.lessonCount = 1; mocks.accessible = [0]; mocks.completed = []; mocks.current = 0; mocks.run = null; mocks.offline = false; mocks.admin = false; });
 afterEach(cleanup);
+afterEach(() => { practiceOverrides.value = {}; });
 describe("learner file delivery page integration", () => {
   it("shows a practice lesson's existing blocks instead of an empty page", () => {
     mocks.kind = "practice"; mocks.legacy = true;
@@ -134,6 +140,46 @@ it("keeps practice separate from assessment, offline data and other actors", () 
   mocks.kind = "text"; mocks.run = {...mocks.run, userId: "other"} as NonNullable<typeof mocks.run>;
   tree.rerender(<CourseLearning />);
   expect(trainer()).not.toBeInTheDocument();
+  expect(mocks.submit).not.toHaveBeenCalled();
+  expect(mocks.complete).not.toHaveBeenCalled();
+});
+it('discards the open workbook when a copy changes organisation, assignment or programme', async () => {
+  const origin = releaseIndex.find(r => r.code === "Б.2.1")!;
+  mocks.course = "copy";
+  mocks.run = {enrollmentId: "enrollment", epoch: "0", userId: "actor", courseId: mocks.course} as NonNullable<typeof mocks.run>;
+  const configure = (org: string, docOrg = org, supplement = true, parent: string = origin.course, fileOrg = org) => {
+    const base = { course_id: mocks.course, organization_id: docOrg, id: "base", name: origin.label,
+      documentType: WORKBOOK_TYPE, file_url: null, visible_to_students: true };
+    const extra = {...base, id: "extra", name: "Б.2.1 · Дополнение к перечню для чтения"};
+    practiceOverrides.value = {
+      fileOrganizationId: fileOrg,
+      course: { id: mocks.course, organization_id: org, source_course_id: parent,
+        title: "Требования промышленной безопасности в нефтяной и газовой промышленности" },
+      courseDocuments: supplement ? [base, extra] : [base],
+    };
+  };
+  configure("A");
+  const tree = render(<CourseLearning />);
+  const trainer = () => screen.queryByRole("button", {name: "Обучающий тренажёр"});
+  const open = async () => {
+    fireEvent.click(trainer()!);
+    expect(await screen.findByTestId("open-workbook")).toBeInTheDocument();
+  };
+  const refreshClosed = (visible: boolean) => {
+    tree.rerender(<CourseLearning />);
+    expect(!!trainer()).toBe(visible);
+    expect(screen.queryByTestId("open-workbook")).toBeNull();
+  };
+  await open();
+  configure("B", "A"); refreshClosed(false);
+  configure("A"); refreshClosed(true);
+  await open();
+  configure("B"); refreshClosed(true);
+  await open();
+  configure("B", "B", false); refreshClosed(true);
+  await open();
+  configure("B", "B", false, "unrelated"); refreshClosed(false);
+  configure("B", "B", true, origin.course, "A"); refreshClosed(false);
   expect(mocks.submit).not.toHaveBeenCalled();
   expect(mocks.complete).not.toHaveBeenCalled();
 });

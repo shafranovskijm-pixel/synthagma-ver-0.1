@@ -76,16 +76,26 @@ register('Минприроды № 755', 'Деятельность по сбор
 register('ОКПДТР 105432', 'Штамповщик 3-го разряда: листовая штамповка и контроль качества', '75d7f2be-83bc-4609-bca8-e07cc8cf56bc');
 
 function classification(title: string, courseId?: string | null, sourceCourseId?: string | null) {
-  if (!courseId) return;
+  if (!courseId || !title) return;
   // A copy has its own ID. Use only its direct source for display and search.
   // An independently registered course always keeps its own programme scope.
-  const known = labels.get(courseId.toLowerCase()) ??
-    (typeof sourceCourseId === 'string' ? labels.get(sourceCourseId.toLowerCase()) : undefined);
+  const own = courseId.toLowerCase();
+  const origin = labels.has(own) ? own : typeof sourceCourseId === 'string' ? sourceCourseId.toLowerCase() : undefined;
+  if (!origin) return;
+  const known = labels.get(origin);
   if (!known) return;
   const prefix = known.label + ' · ';
   const base = title.startsWith(prefix) ? title.slice(prefix.length) : title;
-  if (normalized(base).replace(/^новые\s*·\s*/, '') !== known.title) return;
-  return { ...known, display: prefix + base };
+  // The built-in duplicate action appends this literal suffix. A title
+  // alone (without a confirmed parent) never creates a programme binding.
+  const programme = origin === own ? base : base.replace(/(?: \(копия\))+$/, '');
+  if (normalized(programme).replace(/^новые\s*·\s*/, '') !== known.title) return;
+  return { ...known, display: prefix + base, origin };
+}
+
+/** The registered programme used for both its label and its training releases. */
+export function classifiedCourseOrigin(title: string, courseId: string, sourceCourseId?: string | null) {
+  return classification(title, courseId, sourceCourseId)?.origin;
 }
 
 export function classifiedCourseTitle(title: string, courseId?: string | null, sourceCourseId?: string | null): string {

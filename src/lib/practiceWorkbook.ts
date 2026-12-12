@@ -1,5 +1,5 @@
 import { releaseIndex } from "./practiceReleaseIndex";
-import { classifiedCourseTitle } from "./courseClassification";
+import { classifiedCourseOrigin } from "./courseClassification";
 import { liftingReadingNotes } from "./practiceReadingNotes";
 
 // A private self-study document is loaded only by the enrolled course.
@@ -11,13 +11,14 @@ export interface WorkbookRelease {
   course: string;
   code: string;
   sha256: string;
+  expires?: string;
   name?: string;
   label?: string;
   graded?: number;
   total?: number;
   kind?: "authored" | "official";
 }
-type DocumentRef = {id: string; course_id: string; name?: string; documentType?: string; visible_to_students?: boolean};
+type DocumentRef = {id: string; course_id: string; name?: string; documentType?: string; visible_to_students?: boolean; file_url?: string | null};
 const releases: readonly WorkbookRelease[] = releaseIndex;
 // Only the digest and assignment of the supplement are public. The questions
 // are fetched under the same enrolled-course policy as the main workbook.
@@ -32,29 +33,24 @@ export function availableWorkbooks(courseId: string, documents: DocumentRef[], t
   const books: WorkbookRelease[] = [];
   // A copied course needs an identified source, an unchanged programme name
   // and its own readable assignment. Never fetch documents across courses.
-  const origin = releases.some(r => r.course === courseId) ? courseId : parent;
-  if (!origin || (title !== undefined && !matchesProgramme(title, origin))) return books;
-  const direct = origin === courseId;
+  const origin = title === undefined ? courseId : classifiedCourseOrigin(title, courseId, parent);
+  if (!origin) return books;
+  const direct = origin === courseId.toLowerCase();
+  // Mirror the workbook reader's NULL-file requirement, including the supplement.
+  const local = documents.filter(d => d.id && d.course_id === courseId && d.visible_to_students === true && d.file_url == null);
   for (const release of releases) {
     if (release.course !== origin || books.some(b => b.code === release.code)) continue;
-    const found = documents.filter(d => d.course_id === courseId && d.visible_to_students === true &&
-      (direct ? d.id === release.document && (!d.documentType || d.documentType === WORKBOOK_TYPE) :
-        title && d.documentType === WORKBOOK_TYPE && d.name === release.label));
+    const found = local.filter(d => direct
+      ? d.id === release.document && (d.documentType === undefined || d.documentType === WORKBOOK_TYPE)
+      : d.documentType === WORKBOOK_TYPE && !!release.label && d.name === release.label);
     if (found.length !== 1) continue;
     const assigned = direct ? release : {...release, course: courseId, document: found[0].id};
-    const reading = release.sha256 === readingIndex.base ? documents.filter(d =>
-      d.course_id === courseId && d.documentType === WORKBOOK_TYPE && d.visible_to_students === true &&
+    const reading = release.sha256 === readingIndex.base ? local.filter(d =>
+      d.documentType === WORKBOOK_TYPE &&
       d.name === readingIndex.label && (direct ? d.id === readingIndex.document : d.id !== assigned.document)) : [];
     books.push(reading.length === 1 ? {...assigned, readingDocument:reading[0].id} : assigned);
   }
   return books;
-}
-
-function matchesProgramme(title: string, course: string) {
-  // Use the same exact ID and normalised title rule as the catalogue, also for a prefixed title.
-  return !!title && classifiedCourseTitle(title, course) !== title ||
-    (!!title && title.includes(" · ") &&
-      classifiedCourseTitle(title.slice(title.indexOf(" · ")+3),course) === title);
 }
 
 export function findWorkbook(courseId: string, documents: DocumentRef[]) {
@@ -91,6 +87,7 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
   const hash = await sha256(body);
   if (hash !== release.sha256) throw Error("workbook_revision_mismatch");
   const book = JSON.parse(body) as Workbook;
+  if (release.expires !== undefined && book.expires !== release.expires) throw Error("workbook_expiry_mismatch");
   const authored = book.kind === "authored";
   const seen = new Set<number>();
   if (book.schema !== 1 || book.code !== release.code || authored !== (release.kind === "authored") ||

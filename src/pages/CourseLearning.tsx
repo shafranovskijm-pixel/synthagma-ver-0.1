@@ -4,7 +4,7 @@ import { TestAttemptStatus } from '@/components/course-learning/TestAttemptStatu
 import { Capacitor } from '@capacitor/core';
 import { NativeWebMaterial } from '@/mobile/NativeWebMaterial';
 import { VideoIdentification } from '@/components/student/VideoIdentification';
-import { useRef, useEffect, lazy, Suspense } from "react";
+import { useRef, useEffect, useMemo, lazy, Suspense } from "react";
 import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { availableWorkbooks, WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -127,11 +127,19 @@ const CourseLearning = () => {
     searchParams.get("view"),
   );
   const libraryOpen = libraryView.open;
-  const [workbookView, setWorkbookView] = useReactState<string | null>(null);
-  const workbooks = courseId && course?.id === courseId
-    ? availableWorkbooks(courseId, courseDocuments, course.title, course.source_course_id) : [];
+  // CourseMaterialFile retains the course organisation observed when the list loaded.
+  // A refresh can replace the programme before replacing that list.
+  const workbooks = courseId && course?.id === courseId && course.title &&
+    currentFileOrganizationId && course.organization_id === currentFileOrganizationId
+    ? availableWorkbooks(courseId, courseDocuments.filter(doc =>
+        doc.organization_id === currentFileOrganizationId && doc.file_url === null
+      ), course.title, course.source_course_id) : [];
   const workbook = workbooks[0];
-  const workbookScope = JSON.stringify([historyKey, fileViewGeneration, workbooks.map(r => r.document)]);
+  const workbookKey = JSON.stringify([historyKey, fileViewKey, course?.source_course_id, course?.title,
+    workbooks.map(r => [r.document, r.readingDocument, r.sha256])]);
+  // Returning to the same programme must not reopen a previous selection.
+  const workbookScope = useMemo(() => ({ key: workbookKey }), [workbookKey]);
+  const [workbookView, setWorkbookView] = useReactState<typeof workbookScope | null>(null);
   const practiceScope = !isAdminView && !isOfflineMode && learningRun && user?.id === learningRun.userId &&
     course?.id === learningRun.courseId && course.organization_id ? {
       userId: learningRun.userId, enrollmentId: learningRun.enrollmentId, courseId: learningRun.courseId,
@@ -315,7 +323,7 @@ const CourseLearning = () => {
           </Button>
         </div>}
         {workbookOpen && workbook && <Suspense fallback={<div role="status">Открываем тренажёр…</div>}>
-          <PracticeWorkbook key={workbookScope} releases={workbooks} sync={practiceScope} scope={isAdminView ? undefined : historyKey} close={() => setWorkbookView(null)} />
+          <PracticeWorkbook key={workbookScope.key} releases={workbooks} sync={practiceScope} scope={isAdminView ? undefined : historyKey} close={() => setWorkbookView(null)} />
         </Suspense>}
         {isOfflineMode && <OfflineBanner cachedAt={offlineCachedAt} />}
         <ScrollArea className="flex-1" ref={contentRef}>
