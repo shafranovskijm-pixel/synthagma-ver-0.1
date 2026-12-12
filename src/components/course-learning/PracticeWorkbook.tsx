@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  isExercise, matchesSolution, readWorkbook, WORKBOOK_TYPE,
+  isExercise, matchesSolution, readWorkbook, sourceApproval, WORKBOOK_TYPE,
   type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
@@ -150,6 +150,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const available = expired ? 0 : count;
   const currentMode = expired && mode === "Без ответа" ? "Для чтения" : mode;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
+  const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const matches = book.cards.filter(item => {
@@ -186,6 +187,19 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
     </div>
     <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
       {expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
+      {book.kind !== "authored" && book.source && <div className="mb-3 space-y-1 text-xs leading-relaxed text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary underline-offset-4 hover:underline"
+            target="_blank" rel="noopener noreferrer" href={book.source+"#page=1"}>
+            <BookOpen className="shrink-0" size={14}/>
+            {approval ? "Перечень от " + formatDate(approval.date) + " № " + approval.order : "Первая страница перечня"}
+            <ExternalLink className="shrink-0" size={12}/>
+          </a>
+          {!approval && <span>Дата утверждения не подтверждена</span>}
+          <span>PDF получен {formatDate(book.observedAt)} (МСК)</span>
+        </div>
+        {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+      </div>}
       {list ? <div className="space-y-3">
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
         <div className="flex flex-wrap gap-1">{modes.filter(m => !expired || m !== "Без ответа").map(m =>
@@ -246,11 +260,11 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
       <div className="mt-5 space-y-1 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
         {book.kind === "authored" ? <p>Практикум СИНТАГМЫ · Авторские учебные ситуации. Подготовлено {formatDate(book.observedAt)}. {!expired && "Основание открывается после ответа."}</p> : <>
           <a href={book.source+(list || !card.page ? "" : "#page="+card.page)} className={linkStyle} target="_blank" rel="noopener noreferrer"><BookOpen size={15}/>{list || !card.page ? "Перечень Ростехнадзора" : "Исходный вопрос в PDF"}<ExternalLink size={13}/></a>
-          <p>Оригинал получен {formatDate(book.observedAt)}. Варианты и разборы подготовлены СИНТАГМОЙ.</p>
+          <p>Варианты и разборы подготовлены СИНТАГМОЙ.</p>
           <p>В перечне {book.total ?? book.cards.length} · С проверкой {available} · Для чтения {book.cards.length-available}
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
-        {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+        {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
         <p>{!storageKey ? "Предпросмотр без сохранения." : status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
           status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>

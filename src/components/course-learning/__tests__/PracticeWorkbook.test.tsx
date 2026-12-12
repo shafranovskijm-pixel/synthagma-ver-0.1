@@ -2,7 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
-import {availableWorkbooks, findWorkbook, restoreDrill, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {availableWorkbooks, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {readingNoteFor} from "@/lib/practiceReadingNotes";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
 
 const source = "https://minjust.consultant.ru/files/25513#page=57";
@@ -107,6 +108,59 @@ it("reads expired editions without scoring and tolerates unavailable storage",()
 });
 
 const cutoff = "2026-12-31T21:00:00Z";
+
+it.each([
+  ["Б.1.1","3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53","01.08.2024","72-рп"],
+  ["Б.2.1","0f184dbaf5a992651b90197895a91b5b906662ea57910508e3775755da98776a","30.07.2024","70-рп"],
+  ["Б.9.1","a4e7c18b0465b82b32f2c1ad82d8943fd7829d48c99952ecccfc05973751ddd4","10.07.2024","54-рп"],
+])("uses the stamp of the specific PDF of %s, independently of receipt and review", (code,sourceHash,date,order)=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-13T00:00:00Z"));
+  const edition = {...book, code, sourceHash, observedAt:"2026-12-06T22:00:00Z"};
+  render(<Drill book={edition}/>);
+  const stamp=screen.getByRole("link",{name:"Перечень от "+date+" № "+order});
+  expect(stamp).toHaveAttribute("href", book.source+"#page=1");
+  expect(stamp).toHaveAttribute("rel","noopener noreferrer");
+  expect(screen.getByText("PDF получен 07.12.2026 (МСК)")).toBeVisible();
+  expect(screen.getByText(/Плановая сверка от 11.12.2026/)).toBeVisible();
+  expect(screen.getByRole("link",{name:/Исходный вопрос/})).toHaveAttribute("href",book.source+"#page=1");
+  click(/Все вопросы/);
+  click(/Без ключа/);
+  expect(screen.getByRole("link",{name:/Исходный вопрос/})).toHaveAttribute("href",book.source+"#page=2");
+  expect(stamp).toHaveAttribute("href",book.source+"#page=1");
+  expect(sourceApproval({...edition,code:"Б.9.3"})).toBeUndefined();
+  expect(sourceApproval({...edition,sourceHash:"f".repeat(64)})).toBeUndefined();
+  expect(sourceApproval({...edition,kind:"authored"})).toBeUndefined();
+});
+it("never calls a download an approval and keeps authored practices separate", ()=>{
+  const view=render(<Drill book={book}/>);
+  expect(screen.getByText("Дата утверждения не подтверждена")).toBeVisible();
+  expect(screen.getByText("PDF получен 06.12.2026 (МСК)")).toBeVisible();
+  expect(screen.getByRole("link",{name:"Первая страница перечня"})).toHaveAttribute("href",book.source+"#page=1");
+  view.unmount();
+  render(<Drill book={{...book,kind:"authored"}}/>);
+  expect(screen.queryByText(/Дата утверждения|PDF получен/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("link",{name:/перечня/})).not.toBeInTheDocument();
+});
+it("only links reviewed notes to their verified ungraded numbers",()=>{
+  const hash=(code:string)=>releaseIndex.find(r=>r.code===code)!.sha256;
+  for(const number of [10,18,78,87,106]){
+    const note=readingNoteFor(hash("Б.1.1"),number)!;
+    expect(note.number).toBe(number);
+    expect(note.sources.length).toBeGreaterThan(0);
+    expect(note.sources.every(validCitation)).toBe(true);
+    expect(note).not.toHaveProperty("solution");
+  }
+  for(const [local,other] of [[134,5],[115,108],[108,119],[71,172],[122,194]]){
+    const note=readingNoteFor(hash("Б.9.5"),local)!;
+    expect(note.number).toBe(local);
+    expect(note.why).toBe(readingNoteFor(hash("Б.9.3"),other)?.why);
+    expect(note.sources.every(validCitation)).toBe(true);
+  }
+  expect(readingNoteFor(hash("Б.9.5"),5)).toBeUndefined();
+  expect(readingNoteFor(hash("Б.2.1"),10)).toBeUndefined();
+  expect(readingNoteFor("f".repeat(64),108)).toBeUndefined();
+});
 const beforeCutoff = () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(Date.parse(cutoff) - 1500));
