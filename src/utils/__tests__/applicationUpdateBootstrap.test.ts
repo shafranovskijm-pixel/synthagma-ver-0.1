@@ -67,7 +67,8 @@ describe('release bootstrap does not erase an open form', () => {
     expect(main).not.toContain('virtual:pwa-register');
     expect(main).toContain('if (privatePolicyRequired) installPrivateRuntimeFetchFence();');
     expect(main).toContain('if (privatePolicyRequired) await startAfterPrivateRuntimePolicy(prepare, start);');
-    expect(main).toContain('applicationUpdates.markReady()');
+    // React may not have mounted the notification subscriber when render() returns.
+    expect(main).not.toContain('applicationUpdates.markReady()');
   });
   it.each([false, true])('a failed private-policy gate offers exact-worker manual startup recovery without App (legacy entry: %s)', async legacyEntry => {
     const main = readFileSync(resolve(process.cwd(), 'src/main.tsx'), 'utf8');

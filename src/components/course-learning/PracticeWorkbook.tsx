@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import {
   isExercise, matchesSolution, readWorkbook, sourceApproval, WORKBOOK_TYPE,
-  type Workbook, type WorkbookRelease,
+  locatePracticeReference, type PracticeReference, type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
 import {usePracticeSync, type PracticeSyncScope} from "@/lib/usePracticeSync";
@@ -41,11 +41,12 @@ function useRevisionClock(deadline: number) {
 export default function PracticeWorkbook({releases, scope, sync, close}: Props) {
   const [chosen, setChosen] = useState<string>();
   const [historyId, setHistoryId] = useState<string>();
+  const [target, setTarget] = useState<PracticeReference>();
   const area = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
-  if (!area) return <AreaPicker releases={releases} choose={id => { setHistoryId(undefined); setChosen(id); }} close={close}/>;
+  if (!area) return <AreaPicker releases={releases} choose={id => { setTarget(undefined); setHistoryId(undefined); setChosen(id); }} close={close}/>;
   const release = area.previous?.find(r => r.document === historyId) ?? area;
   return <BookDialog key={release.document + release.sha256} release={release} close={close} scope={scope} sync={sync}
-    area={area} switchTo={setHistoryId}
+    area={area} target={target} switchTo={(id, question) => { setTarget(question); setHistoryId(id); }}
     choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
 }
 
@@ -72,8 +73,9 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
   </Dialog>;
 }
 
-function BookDialog({release, area, switchTo, scope, sync, close, choose}: Omit<Props, "releases"> & {
-  area: WorkbookRelease; switchTo: (id?: string) => void;
+function BookDialog({release, area, switchTo, target, scope, sync, close, choose}: Omit<Props, "releases"> & {
+  area: WorkbookRelease; switchTo: (id?: string, question?: PracticeReference) => void;
+  target?: PracticeReference;
   release: WorkbookRelease; choose?: () => void;
 }) {
   const [book, setBook] = useState<Workbook>();
@@ -129,20 +131,27 @@ function BookDialog({release, area, switchTo, scope, sync, close, choose}: Omit<
       {error ? <div role="alert" className="space-y-3 p-5">
         <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
         <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
-      </div> : book ? <Drill book={book} archive={release.archived} sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
+      </div> : book ? <Drill book={book} archive={release.archived} target={target}
+          onRevisit={release !== area && !area.archived ? question => switchTo(undefined, question) : undefined}
+          sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
         <p role="status" className="p-5">Загружаем вопросы…</p>}
     </DialogContent>
   </Dialog>;
 }
 
-const modes = ["Все", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
+const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
-export function Drill({book, storageKey, sync, archive = false}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean}) {
+export function Drill({book, storageKey, sync, archive = false, target, onRevisit}: {
+  book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
+  target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
+}) {
   const {state, setState, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync, archive);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
-  const [preview, setPreview] = useState<number>();
+  const [destination] = useState(() => locatePracticeReference(book, target));
+  const [preview, setPreview] = useState<number | undefined>(destination);
+  const [unmatched, setUnmatched] = useState(!!target && !destination);
   const current = preview ?? answering ?? state.current;
   const [selected, setSelected] = useState<number[]>([]);
   const [checked, setChecked] = useState(false);
@@ -167,12 +176,13 @@ export function Drill({book, storageKey, sync, archive = false}: {book: Workbook
   const marked = state.saved.includes(card.number);
   const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
-  const currentMode = expired && mode === "Без ответа" ? "Для чтения" : mode;
+  const currentMode = expired && (mode === "Без ответа" || mode === "Добавлена проверка") ? "Для чтения" : mode;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const matches = book.cards.filter(item => {
+    if (currentMode === "Добавлена проверка") return !expired && isExercise(item) && book.addedChecks?.includes(sourceNo(item));
     if (currentMode === "Закладки") return state.saved.includes(item.number);
     if (currentMode === "Ошибки") return state.results[item.number] === false;
     if (currentMode === "Без ответа") return !expired && isExercise(item) && state.results[item.number] === undefined;
@@ -185,7 +195,11 @@ export function Drill({book, storageKey, sync, archive = false}: {book: Workbook
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
   const move = (number: number) => {
     if (archive) setPreview(number);
-    else setState(value => ({...value, current: number}));
+    else {
+      setPreview(undefined);
+      setState(value => ({...value, current: number}));
+    }
+    setUnmatched(false);
     setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
   };
   const check = () => {
@@ -221,12 +235,15 @@ export function Drill({book, storageKey, sync, archive = false}: {book: Workbook
         </div>
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
       </div>}
+      {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
       {list ? <div className="space-y-3">
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
-        <div className="flex flex-wrap gap-1">{modes.filter(m => !expired || m !== "Без ответа").map(m =>
+        <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Добавлена проверка" ?
+          !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
           <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setMode(m); setQuery("");}}>
-            {m}{m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+            {m}{m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
+        {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">Эти вопросы уже были в перечне. В этой учебной редакции появились проверка ответа и разбор.</p>}
         {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
         <div className="divide-y">{filtered.map(q =>
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
@@ -249,6 +266,11 @@ export function Drill({book, storageKey, sync, archive = false}: {book: Workbook
         <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
         {archive && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
           state.results[card.number] ? "Ранее верно" : "Ранее была ошибка"}</p>}
+        {archive && onRevisit && book.sourceHash && <Button variant="outline" size="sm" type="button"
+          className="mt-3 h-auto whitespace-normal" onClick={() => onRevisit({code:book.code, hash:book.sourceHash!,
+            sourceNumber:sourceNo(card), page:card.page, prompt:card.prompt})}>
+          Открыть № {sourceNo(card)} в текущей редакции<ArrowRight/>
+        </Button>}
         {graded && isExercise(card) ? <>
           <fieldset className="mt-3 min-w-0 space-y-2" aria-labelledby={group} disabled={checked}>
             <legend className="mb-2 text-sm text-muted-foreground">{card.solution.length === 1 ? "Один ответ" : "Выберите вариантов — "+card.solution.length}</legend>

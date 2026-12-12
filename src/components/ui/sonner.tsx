@@ -1,10 +1,17 @@
+import { useEffect } from "react";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, toast } from "sonner";
+import { applicationUpdates } from "@/utils/applicationUpdatePrompt";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
+
+  // Sonner subscribes in its child effect. An earlier toast can be lost at startup.
+  useEffect(() => {
+    applicationUpdates.markReady();
+  }, []);
 
   return (
     <Sonner

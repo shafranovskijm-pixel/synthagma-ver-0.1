@@ -111,6 +111,16 @@ function pin(book: Workbook) {
   return {body, release:{...update,sha256:createHash("sha256").update(body).digest("hex")}};
 }
 describe("standalone Б.2.1", () => {
+  it("restricts the new-check filter to a unique ordered list of actual exercises",async () => {
+    const raw = fixture();
+    raw.addedChecks=[3,14,291];
+    const ok=pin(raw);
+    expect((await readWorkbook(ok.body,ok.release)).addedChecks).toEqual([3,14,291]);
+    for(const changes of [[],[1,1],[2,1],[0],[4.2],[292],[406]]) {
+      const bad=pin({...raw,addedChecks:changes});
+      await expect(readWorkbook(bad.body,bad.release)).rejects.toThrow("workbook_changes_invalid");
+    }
+  });
   beforeEach(() => { vi.stubGlobal("crypto",webcrypto); });
   afterEach(() => { vi.unstubAllGlobals(); });
   it("binds the full sequence to its own digest and never adds the old supplement",async () => {

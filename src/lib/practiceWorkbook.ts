@@ -127,8 +127,21 @@ export type Card = Reading | Exercise;
 export type Workbook = {
   schema: number; code: string; revision: string; source?: string; sourceHash?: string;
   total?: number; kind?: "authored" | "official";
+  addedChecks?: number[];
   observedAt: string; reviewDue: string; expires: string; cards: Card[];
 };
+
+// Older editions used sparse PDF numbers and appended their reading cards.
+// Never interpret a previous browser slot as the same slot in a newer book.
+export type PracticeReference = {
+  code: string; hash: string; sourceNumber: number; page: number; prompt: string;
+};
+export function locatePracticeReference(book: Workbook, target?: PracticeReference) {
+  if (!target || !target.hash || book.kind === "authored" ||
+      book.sourceHash !== target.hash || book.code !== target.code) return;
+  return book.cards.find(c => (c.sourceNumber ?? c.number) === target.sourceNumber &&
+    c.page === target.page && c.prompt === target.prompt)?.number;
+}
 
 // A catalogue heading, a download and a publication are different events.
 // Only identify an approval for the exact official PDF carrying its stamp.
@@ -164,6 +177,11 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
       readingBody !== undefined || !Number.isSafeInteger(release.total) || book.total !== release.total ||
       !Array.isArray(book.cards) || book.cards.length !== release.total)) throw Error("workbook_invalid");
   const seen = new Set<number>();
+  if (book.addedChecks !== undefined && (!fullOil || !Array.isArray(book.addedChecks)
+      || !book.addedChecks.length || book.addedChecks.length > book.cards.length
+      || !book.addedChecks.every((n,i,list) => Number.isSafeInteger(n) && n > (i ? list[i-1] : 0)
+        && n <= book.cards.length && book.cards[n-1]?.number === n && isExercise(book.cards[n-1]))))
+    throw Error("workbook_changes_invalid");
   if (book.schema !== 1 || book.code !== release.code || authored !== (release.kind === "authored") ||
       !book.revision || !Number.isFinite(Date.parse(book.observedAt)) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(book.reviewDue) || !Number.isFinite(Date.parse(book.expires)) ||

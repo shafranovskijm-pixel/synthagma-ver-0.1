@@ -15,6 +15,44 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
 afterEach(()=>{ cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); });
 
+it("opens the new checks as a focused set, keeps read-only items out, and hides the set in the archive",()=>{
+  const extended={...book,addedChecks:[2]};
+  const mounted=render(<Drill book={extended}/>);
+  click(/Все вопросы/); click("Добавлена проверка · 1");
+  expect(screen.getAllByRole("button",{name:/№/})).toHaveLength(1);
+  expect(screen.getByText(/Эти вопросы уже были в перечне/)).toBeVisible();
+  click(/Два ответа/);
+  expect(screen.getByText("Условие задачи.")).toBeInTheDocument();
+  expect(screen.getByText(/Вопрос № 2 · Добавлена проверка/)).toBeInTheDocument();
+  mounted.unmount();
+  render(<Drill book={extended} archive/>);
+  click(/Все вопросы/);
+  expect(screen.queryByRole("button",{name:/Добавлена проверка/})).toBeNull();
+});
+
+it("locates the archived PDF card independently of its old storage slot and leaves marks isolated",()=>{
+  const archive:Workbook={...book,cards:[{...book.cards[2],number:1,sourceNumber:2,prompt:"Два ответа",page:1}]};
+  const target=vi.fn();
+  const from=render(<Drill book={archive} archive onRevisit={target}/>);
+  click("Открыть № 2 в текущей редакции");
+  expect(target).toHaveBeenCalledTimes(1);
+  const ref=target.mock.calls[0][0];
+  from.unmount();
+  const current=render(<Drill book={book} target={ref}/>);
+  expect(screen.getByText("Вопрос № 2")).toBeVisible();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+  expect(screen.getByText("0 из 2")).toBeVisible();
+  click("Предыдущий вопрос");
+  expect(screen.getByText("Вопрос № 1")).toBeVisible();
+  current.unmount();
+  for (const changed of [{sourceNumber:1},{hash:"other"},{code:"other"},{page:3},{prompt:"Новая формулировка"}]) {
+    const rejected=render(<Drill book={book} target={{...ref,...changed}}/>);
+    expect(screen.getByText(/вопрос изменился или отсутствует/)).toBeVisible();
+    expect(screen.getByText("Вопрос № 1")).toBeVisible();
+    rejected.unmount();
+  }
+});
+
 it("keeps archived results and bookmarks visible without changing them while browsing",()=>{
   const old=JSON.stringify({current:2,saved:[2],results:{1:true,2:false}});
   localStorage.setItem("archive",old);
