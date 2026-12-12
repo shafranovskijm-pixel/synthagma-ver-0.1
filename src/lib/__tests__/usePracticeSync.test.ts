@@ -96,28 +96,47 @@ it("confirmed base remains local if a read lags, and a new edit still writes",as
   expect(JSON.parse(m.upload.mock.calls[1][1]).results[1][2]).toBe(true);
 });
 
-it("gets a fresh copy after an overwrite using the listed version, without changing the key",async()=>{
-  const slot="b".repeat(32)+".json";
-  let version=1700000000000;
-  m.list.mockImplementation(async()=>({data:[{name:slot,updated_at:new Date(version).toISOString()}],error:null}));
-  m.download.mockImplementation(async(p:string)=>p.endsWith("?cacheNonce="+version)
-    ?blob(remoteMarks(version)):blob(JSON.stringify(empty())));
+it.each([1700000000000, null])("uses one fresh read per known replica on entry and demand even for a lagging LIST (%s)",async version=>{
+  const name="b".repeat(32)+".json";
+  const updated_at=version ? new Date(version).toISOString() : null;
+  m.list.mockResolvedValue({data:[{name,updated_at}],error:null});
+  let now=100;
+  m.download.mockImplementation(async(p:string)=>p.includes("-devices/")
+    ? blob(/\?cacheNonce=read-[a-f0-9]{16}$/.test(p) ? remoteMarks(now) : JSON.stringify(empty()))
+    : blob(JSON.stringify(empty())));
   const r=start(); await flush(r);
-  expect(r.result.current.state.current).toBe(2);
+  expect(r.result.current.state.saved).toEqual([3]);
   const first=m.download.mock.calls[1][0] as string;
-  expect(first).toMatch(/-devices\/b{32}\.json\?cacheNonce=1700000000000$/);
-  version+=10;
+  expect(first).toMatch(/-devices\/b{32}\.json\?cacheNonce=read-[a-f0-9]{16}$/);
+  now=210;
   await flush(r);
-  expect(m.download.mock.calls[3][0]).toBe(first.split("?")[0]+"?cacheNonce="+version);
+  const next=m.download.mock.calls[3][0] as string;
+  expect(next.split("?")[0]).toBe(first.split("?")[0]);
+  expect(next).not.toBe(first);
+  expect(JSON.parse(localStorage.getItem("marks")!)._marks.saved[3][0]).toBe(210);
+  expect(m.list).toHaveBeenCalledTimes(2);
+  expect(m.download).toHaveBeenCalledTimes(4);
   expect(m.upload).not.toHaveBeenCalled();
   expect(r.result.current.readBack).toBe(true);
+});
+
+it("keeps the listed version on routine edits without changing the stored path",async()=>{
+  const name="b".repeat(32)+".json";
+  const version=1700000000000;
+  m.list.mockResolvedValue({data:[{name,updated_at:new Date(version).toISOString()}],error:null});
+  m.download.mockResolvedValue(blob(remoteMarks(100)));
+  const r=start(); await flush(r);
+  edit(r); await flush(r);
+  expect(m.download.mock.calls[3][0]).toMatch(/-devices\/b{32}\.json\?cacheNonce=1700000000000$/);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(m.upload.mock.calls[0][0]).not.toContain("?");
 });
 it("never forwards untrusted listing text to a download URL",async()=>{
   const slot="a".repeat(32)+".json";
   m.list.mockResolvedValue({data:[{name:slot,updated_at:"not-a-date&path=other"}],error:null});
   m.download.mockResolvedValue(blob(JSON.stringify(empty())));
   const r=start(); await flush(r);
-  expect(m.download.mock.calls[1][0]).toMatch(/-devices\/a{32}\.json$/);
+  expect(m.download.mock.calls[1][0]).toMatch(/-devices\/a{32}\.json\?cacheNonce=read-[a-f0-9]{16}$/);
   expect(m.upload).not.toHaveBeenCalled();
 });
 it("reads an archive without creating slots, migrating or mutating old marks",async()=>{
@@ -343,9 +362,9 @@ it("syncs both Б.2.1 exercises without overwriting a remote reading position or
   expect(merged.results[3]).toBeUndefined();
   base.unmount();
   m.list.mockResolvedValue({data:[{name:path.split('/').pop()}],error:null});
-  m.download.mockImplementation(async (p:string)=>blob(p===path ? payload : JSON.stringify(extraMarks)));
+  m.download.mockImplementation(async (p:string)=>blob(p.split("?")[0]===path ? payload : JSON.stringify(extraMarks)));
   const full=startB21(fullB21,"b21-other-device"); await flush(full);
-  expect(m.download).toHaveBeenLastCalledWith(path);
+  expect(m.download.mock.calls[m.download.mock.calls.length-1][0].split("?")[0]).toBe(path);
   expect(full.result.current.state).toEqual({current:3,saved:[2,3],results:{1:false,2:true}});
   expect(m.upload).toHaveBeenCalledTimes(1);
 });
@@ -397,7 +416,7 @@ it("does not replace a concurrent writer or the legacy save", async () => {
   const files = new Map<string,string>();
   m.list.mockImplementation(async()=>({data:[...files.keys()].map(name=>({name})),error:null}));
   m.download.mockImplementation(async (p:string)=>p.includes("-devices/")
-    ? blob(files.get(p.split("/").pop()!)!) : blob(legacy));
+    ? blob(files.get(p.split("?")[0].split("/").pop()!)!) : blob(legacy));
   m.upload.mockImplementation(async (p:string,data:string)=>{
     // This write was not visible in our snapshot when flush started.
     if(!files.size) files.set(other,JSON.stringify({...empty(),results:{1:[20,"bbbbbbbbbbbbbbbb",false]}}));
@@ -487,7 +506,10 @@ it.each([true,false])("does not reuse the unconfirmed slot after a late write, l
     ? {request:async (_key:string, action:()=>Promise<void>)=>action()} : undefined});
   try {
     const cloud=new Map<string,string>();
-    m.download.mockImplementation(async(p:string)=>cloud.has(p)?blob(cloud.get(p)!):missing);
+    m.download.mockImplementation(async(url:string)=>{
+      const p=url.split("?")[0];
+      return cloud.has(p)?blob(cloud.get(p)!):missing;
+    });
     m.list.mockImplementation(async(folder:string)=>({data:[...cloud.keys()].filter(p=>p.startsWith(folder+"/"))
       .map(p=>({name:p.slice(folder.length+1)})),error:null}));
     let finishLate:()=>void;
