@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import {
   isExercise, matchesSolution, readWorkbook, sourceApproval, WORKBOOK_TYPE,
-  locatePracticeReference, type PracticeReference, type Workbook, type WorkbookRelease,
+  locatePracticeReference, practiceEditionNumber, type PracticeReference, type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
 import {usePracticeSync, type PracticeSyncScope} from "@/lib/usePracticeSync";
@@ -13,6 +13,10 @@ import { readCourseMaterial } from "@/lib/readCourseMaterial";
 type Sync = Omit<PracticeSyncScope, "sha256">;
 interface Props { releases: WorkbookRelease[]; sync?: Sync; scope?: string; close: () => void }
 const formatDate = (date: string) => new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
+
+const formatDeadline = (date: string) => formatDate(date) + ", " + new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow", hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+}).format(new Date(date)) + " МСК";
 
 // Wake at the actual boundary, including in an already-open picker. The
 // periodic check also accounts for clock changes and resumed background tabs.
@@ -73,6 +77,35 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
   </Dialog>;
 }
 
+interface Edition {
+  release: WorkbookRelease;
+  area: WorkbookRelease;
+  switchTo: (id?: string) => void;
+}
+
+function editionLabel(release: WorkbookRelease) {
+  const number = practiceEditionNumber(release);
+  return "Редакция" + (number ? " " + number : "") + (release.releasedOn ? " от " + formatDate(release.releasedOn) : "");
+}
+
+function EditionBar({release, area, switchTo, expired}: Edition & {expired?: boolean}) {
+  if (!release.releasedOn && !release.archived && !area.previous?.length) return null;
+  return <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-muted/30 px-4 py-2 text-xs sm:px-6">
+    <span>{release.archived && "Архив · "}{editionLabel(release)}
+      {release.archived ? " · Только чтение" : expired ? " · На пересмотре · Только чтение" :
+        expired === false && " · С проверкой " + release.graded + " из " + release.total}</span>
+    {release !== area ? <button type="button" className="flex items-center gap-1 py-1 font-medium text-primary dark:text-foreground" onClick={() => switchTo()}>
+      <ArrowLeft size={15}/>{area.archived ? "К последней доступной редакции" : "К текущей редакции"}
+    </button> : !!area.previous?.length && <details className="text-primary dark:text-foreground">
+      <summary className="cursor-pointer py-1 font-medium">Предыдущие редакции</summary>
+      <div className="max-h-24 overflow-y-auto">{area.previous.map(old =>
+        <button key={old.document} type="button" className="block w-full py-2 text-left underline underline-offset-4" onClick={() => switchTo(old.document)}>
+          {editionLabel(old)} · {old.graded} из {old.total} · Мои отметки
+        </button>)}</div>
+    </details>}
+  </div>;
+}
+
 function BookDialog({release, area, switchTo, target, scope, sync, close, choose}: Omit<Props, "releases"> & {
   area: WorkbookRelease; switchTo: (id?: string, question?: PracticeReference) => void;
   target?: PracticeReference;
@@ -114,24 +147,11 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
         <DialogDescription className="text-xs">{release.name} · Без оценки и расхода попыток.</DialogDescription>
       </DialogHeader>
       {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary dark:text-foreground sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
-      {!!area.previous?.length && <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-muted/30 px-4 py-2 text-xs sm:px-6">
-        {release === area ? <>
-          <span>{area.archived ? "Архив" : "Учебная редакция"}{area.releasedOn && " от " + formatDate(area.releasedOn)} · С проверкой {area.graded} из {area.total}</span>
-          <details className="text-primary dark:text-foreground">
-            <summary className="cursor-pointer py-1 font-medium">Предыдущие редакции</summary>
-            <div className="max-h-24 overflow-y-auto">{area.previous.map((old, index) =>
-              <button key={old.document} type="button" className="block w-full py-2 text-left underline underline-offset-4" onClick={() => switchTo(old.document)}>
-                {old.releasedOn ? formatDate(old.releasedOn) : "Версия " + (area.previous!.length - index)} · {old.graded} из {old.total} · Мои отметки
-              </button>)}</div>
-          </details>
-        </> : <button type="button" className="flex items-center gap-1 py-1 font-medium text-primary dark:text-foreground" onClick={() => switchTo()}>
-          <ArrowLeft size={15}/>{area.archived ? "К последней доступной редакции" : "К текущей редакции"}
-        </button>}
-      </div>}
+      {!book && <EditionBar area={area} release={release} switchTo={switchTo}/>}
       {error ? <div role="alert" className="space-y-3 p-5">
         <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
         <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
-      </div> : book ? <Drill book={book} archive={release.archived} target={target}
+      </div> : book ? <Drill book={book} edition={{area, release, switchTo}} archive={release.archived} target={target}
           onRevisit={release !== area && !area.archived ? question => switchTo(undefined, question) : undefined}
           sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
         <p role="status" className="p-5">Загружаем вопросы…</p>}
@@ -142,7 +162,8 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
 const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
-export function Drill({book, storageKey, sync, archive = false, target, onRevisit}: {
+export function Drill({book, storageKey, sync, archive = false, target, onRevisit, edition}: {
+  edition?: Edition;
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
   target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
 }) {
@@ -178,6 +199,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
   const currentMode = expired && (mode === "Без ответа" || mode === "Добавлена проверка") ? "Для чтения" : mode;
+  const modeLabel = (m: Mode) => m === "Добавлена проверка" && book.kind === "authored" ? "Новые ситуации" : m;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
@@ -212,6 +234,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   };
   const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary dark:text-foreground underline underline-offset-4";
   return <>
+    {edition && <EditionBar {...edition} expired={expired}/>}
     <div className="shrink-0 border-b px-4 py-2 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
         <span>{expired ? "Ранее отвечено" : "Отвечено"} <b>{scores.length} из {count}</b> · Верно {correct}</span>
@@ -223,7 +246,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     </div>
     <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
       {archive ? <p className="mb-3 rounded-lg bg-muted p-3 text-sm">Архив · Здесь остались прежние отметки и закладки. Просмотр их не меняет.</p>
-        : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
+        : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDeadline(book.expires)}. Доступно только чтение вопросов.</p>}
       {book.kind !== "authored" && book.source && <div className="mb-3 space-y-1 text-xs leading-relaxed text-muted-foreground">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary dark:text-foreground underline-offset-4 hover:underline"
@@ -243,9 +266,11 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
           <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setMode(m); setQuery("");}}>
-            {m}{m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+            {modeLabel(m)}{m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
-        {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">Эти вопросы уже были в перечне. В этой учебной редакции появились проверка ответа и разбор.</p>}
+        {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">{book.kind === "authored"
+          ? "В этой редакции добавлены учебные ситуации с разбором. Выберите любую, чтобы начать."
+          : "Эти вопросы уже были в перечне. В этой учебной редакции появились проверка ответа и разбор."}</p>}
         {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
         <div className="divide-y">{filtered.map(q =>
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
@@ -259,7 +284,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && matches.includes(card) && " · "+currentMode}</p>
+          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && matches.includes(card) && " · "+modeLabel(currentMode)}</p>
           {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => {
             setPreview(card.number);
             setState(s => ({
@@ -314,6 +339,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           <p>В перечне {book.total ?? book.cards.length} · С проверкой {available} · Для чтения {book.cards.length-available}
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
+        {!expired && <p>Проверка ответов до {formatDeadline(book.expires)}.</p>}
         {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
         <p>{!storageKey ? "Предпросмотр без сохранения." : archive ?
           (status === "syncing" ? "Загружаем прежние отметки…" : status === "synced" ? "Прежние отметки загружены." : "Доступны только отметки этого устройства.") :
