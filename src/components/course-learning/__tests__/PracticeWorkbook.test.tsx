@@ -232,10 +232,69 @@ it("only links reviewed notes to their verified ungraded numbers",()=>{
       expect(n).not.toHaveProperty("solution");
     }
   });
+it("binds oil and gas reading notes to the twenty ungraded slots of edition five only",()=>{
+  const editions=releaseIndex.filter(r=>r.code==="Б.2.1");
+  const current="1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61";
+  const expected=[2,5,13,17,25,26,44,63,74,76,117,149,155,174,256,262,272,323,336,365];
+  expect(editions.find(r=>r.sha256===current)).toMatchObject({total:405,graded:385});
+  for(const edition of editions){
+    const found:number[]=[];
+    for(let n=1;n<=edition.total;n++){
+      const note=readingNoteFor(edition.sha256,n);
+      if(!note)continue;
+      found.push(n);
+      expect(note.number).toBe(n);
+      expect(note.why.trim()).not.toBe("");
+      expect(note.sources.length).toBeGreaterThan(0);
+      expect(note.sources.every(validCitation)).toBe(true);
+      expect(note).not.toHaveProperty("choices");
+      expect(note).not.toHaveProperty("solution");
+    }
+    expect(found).toEqual(edition.sha256===current?expected:[]);
+  }
+});
+
+it("shows the contradictory wording with the rule and bookmark but no grading action",()=>{
+  const note=readingNoteFor("1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61",272)!;
+  const sample:Workbook={...book,code:"Б.2.1",cards:[single,{number:2,sourceNumber:272,prompt:"Сопоставьте формулировки",page:31,note}]};
+  render(<Drill book={sample}/>);
+  click(/Все вопросы/);
+  click(/Сопоставьте формулировки/);
+  expect(screen.getByText(/Только для чтения.*В статистику/)).toBeVisible();
+  expect(screen.getByText(note.why)).toBeVisible();
+  expect(note.why).toContain("не должна исключать");
+  expect(note.why).toContain("«должна исключать»");
+  for(const ref of note.sources){
+    const link=screen.getByRole("link",{name:ref.citation});
+    expect(link).toHaveAttribute("href",ref.url);
+    expect(link).toHaveAttribute("rel","noopener noreferrer");
+  }
+  expect(screen.queryByRole("button",{name:"Проверить ответ"})).toBeNull();
+  click("В закладки");
+  expect(screen.getByText("В закладках")).toBeVisible();
+  expect(screen.getByText(/С проверкой 1 · Для чтения 1/)).toBeVisible();
+});
+
 const beforeCutoff = () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(Date.parse(cutoff) - 1500));
 };
+it("hides the time-limited explanation and all amendment links in an open oil card at expiry",()=>{
+  beforeCutoff();
+  const note=readingNoteFor("1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61",155)!;
+  const prompt="Пределы применения правила";
+  const sample:Workbook={...book,code:"Б.2.1",expires:cutoff,cards:[{number:1,sourceNumber:155,prompt,page:17,note}]};
+  render(<Drill book={sample}/>);
+  expect(note.sources).toHaveLength(4);
+  expect(screen.getByText(note.why)).toBeVisible();
+  for(const ref of note.sources)expect(screen.getByRole("link",{name:ref.citation})).toBeVisible();
+  click("В закладки");
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(screen.queryByText(note.why)).toBeNull();
+  for(const ref of note.sources)expect(screen.queryByRole("link",{name:ref.citation})).toBeNull();
+  expect(screen.getByText(prompt)).toBeVisible();
+  expect(screen.getByText("В закладках")).toBeVisible();
+});
 it("keeps stable edition numbers in same-day copies and drops grading from the header at expiry",()=>{
   beforeCutoff();
   const rows=releaseIndex.filter(r=>r.code==="Б.2.1");
