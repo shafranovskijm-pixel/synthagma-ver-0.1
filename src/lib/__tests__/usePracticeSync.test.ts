@@ -58,7 +58,7 @@ it("rechecks only a missing acknowledged slot before confirming the other device
   const [path,body]=m.upload.mock.calls[0];
   const name=path.split("/").pop();
   m.list.mockResolvedValueOnce({data:[],error:null}).mockResolvedValue({data:[{name}],error:null});
-  m.download.mockImplementation(async(p:string)=>p===path?blob(body):base);
+  m.download.mockImplementation(async(p:string)=>p.split("?")[0]===path?blob(body):base);
   await flush(r);
   expect(m.list).toHaveBeenLastCalledWith(path.slice(0,path.lastIndexOf("/")),expect.objectContaining({search:name,limit:1}));
   expect(m.upload).toHaveBeenCalledTimes(1);
@@ -72,7 +72,7 @@ it("a new answer during delayed visibility cannot overwrite an unread slot",asyn
   const [path]=m.upload.mock.calls[0];
   m.list.mockResolvedValueOnce({data:[],error:null}).mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
   m.download.mockImplementation(async(p:string)=>{
-    if (p!==path) return blob(remoteMarks(100));
+    if (p.split("?")[0]!==path) return blob(remoteMarks(100));
     r.result.current.recordResult(1,true);
     return missing;
   });
@@ -96,6 +96,30 @@ it("confirmed base remains local if a read lags, and a new edit still writes",as
   expect(JSON.parse(m.upload.mock.calls[1][1]).results[1][2]).toBe(true);
 });
 
+it("gets a fresh copy after an overwrite using the listed version, without changing the key",async()=>{
+  const slot="b".repeat(32)+".json";
+  let version=1700000000000;
+  m.list.mockImplementation(async()=>({data:[{name:slot,updated_at:new Date(version).toISOString()}],error:null}));
+  m.download.mockImplementation(async(p:string)=>p.endsWith("?cacheNonce="+version)
+    ?blob(remoteMarks(version)):blob(JSON.stringify(empty())));
+  const r=start(); await flush(r);
+  expect(r.result.current.state.current).toBe(2);
+  const first=m.download.mock.calls[1][0] as string;
+  expect(first).toMatch(/-devices\/b{32}\.json\?cacheNonce=1700000000000$/);
+  version+=10;
+  await flush(r);
+  expect(m.download.mock.calls[3][0]).toBe(first.split("?")[0]+"?cacheNonce="+version);
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(r.result.current.readBack).toBe(true);
+});
+it("never forwards untrusted listing text to a download URL",async()=>{
+  const slot="a".repeat(32)+".json";
+  m.list.mockResolvedValue({data:[{name:slot,updated_at:"not-a-date&path=other"}],error:null});
+  m.download.mockResolvedValue(blob(JSON.stringify(empty())));
+  const r=start(); await flush(r);
+  expect(m.download.mock.calls[1][0]).toMatch(/-devices\/a{32}\.json$/);
+  expect(m.upload).not.toHaveBeenCalled();
+});
 it("reads an archive without creating slots, migrating or mutating old marks",async()=>{
   const old = JSON.stringify({current:1,results:{2:false},saved:[2]});
   localStorage.setItem("archive",old);

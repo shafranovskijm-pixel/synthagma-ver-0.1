@@ -190,6 +190,7 @@ type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
 async function readReplicas(bucket: OwnBucket, folder: string, check: () => Promise<void>,
   active: () => boolean, book: Workbook, base: Marks) {
   const names = new Set<string>();
+  const versions = new Map<string, number>();
   const limit = 100;
   for (let offset = 0; ; offset += limit) {
     const page = await readCourseMaterial(async () => {
@@ -202,6 +203,10 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
       if (typeof entry?.name !== "string" || !/^[a-f0-9]{32}\.json$/.test(entry.name)
         || names.has(entry.name)) throw Error("invalid_replica");
       names.add(entry.name);
+      // Supabase Storage cacheNonce (Smart CDN). The object key is unchanged.
+      // Only a numeric revision from the authenticated listing goes in the URL.
+      const version = typeof entry.updated_at === "string" ? Date.parse(entry.updated_at) : NaN;
+      if (Number.isSafeInteger(version) && version > 0) versions.set(entry.name, version);
     }
     if (page.data.length < limit) break;
     if (!active()) throw Error("inactive");
@@ -211,7 +216,8 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
     if (!active()) throw Error("inactive");
     const part = await readCourseMaterial(async () => {
       await check();
-      return bucket.download(folder + "/" + name);
+      const version = versions.get(name);
+      return bucket.download(folder + "/" + name + (version ? "?cacheNonce=" + version : ""));
     }, active);
     if (part.error) throw part.error;
     if (!part.data || part.data.size > 256 * 1024) throw Error("oversized_marks");
@@ -294,7 +300,10 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         await check();
       }
       if (!slot || listed) {
-        const part = await bucket.download(slot ? folder + "/" + slot : path);
+        // A lagging list can still carry the old timestamp. This one recheck
+        // must not reuse the previous response, even on a freshly opened tab.
+        const target = slot ? folder + "/" + slot : path;
+        const part = await bucket.download(target + "?cacheNonce=verify-" + randomId(8));
         if (part.error) {
           if (!await missing(part.error)) throw part.error;
           // A concurrent edit may allow an upload below. A listing alone
