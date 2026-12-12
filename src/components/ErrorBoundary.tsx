@@ -12,6 +12,14 @@ interface State {
   hasError: boolean;
   error: Error | null;
   updateAction: (() => void) | null;
+  updateFailed?: boolean;
+}
+
+// React.lazy retains a rejected module. Resetting this boundary alone would
+// immediately render the same failure. Keep ordinary request errors separate.
+function isModuleLoadFailure(error: Error | null) {
+  return error?.name === "ChunkLoadError" ||
+    /^(?:Failed to fetch dynamically imported module:|error loading dynamically imported module:|Importing a module script failed\.?$|Loading chunk [\w-]+ failed\b)/i.test(error?.message ?? "");
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -19,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
   private stopUpdateNotice?: () => void;
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error, updateAction: null };
+    return { hasError: true, error, updateAction: null, updateFailed: false };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -29,8 +37,8 @@ export class ErrorBoundary extends Component<Props, State> {
     // The outer boundary unmounts Sonner. Keep its existing manual action
     // connected to the same exact waiting worker without relying on a toast.
     this.stopUpdateNotice?.();
-    this.stopUpdateNotice = presentApplicationRecoveryUpdates(({ update }) => {
-      this.setState({ updateAction: update });
+    this.stopUpdateNotice = presentApplicationRecoveryUpdates(({ update, failed }) => {
+      this.setState({ updateAction: update, updateFailed: failed });
     });
   }
 
@@ -66,6 +74,7 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
+      const missingModule = isModuleLoadFailure(this.state.error);
 
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-6">
@@ -73,23 +82,29 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="mx-auto w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center">
               <AlertTriangle className="w-7 h-7 text-destructive" />
             </div>
-            <h2 className="text-xl font-bold">Произошла ошибка</h2>
+            <h2 className="text-xl font-bold">{missingModule ? "Не удалось загрузить раздел" : "Произошла ошибка"}</h2>
             <p className="text-sm text-muted-foreground">
-              {this.state.error?.message || "Неизвестная ошибка в приложении"}
+              {missingModule
+                ? "Возможно, сайт обновился или прервалось соединение. Проверьте интернет и перезагрузите страницу."
+                : this.state.error?.message || "Неизвестная ошибка в приложении"}
             </p>
+            {missingModule && this.state.updateFailed && (
+              <p role="status" className="text-sm">Обновление не завершилось. Попробуйте ещё раз.</p>
+            )}
             <div className="flex gap-3 justify-center pt-2">
-              <button
+              {!missingModule && <button
                 onClick={this.handleReset}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
               >
                 <RefreshCw className="w-4 h-4" />
                 Попробовать снова
-              </button>
+              </button>}
               <button
                 onClick={this.state.updateAction || undefined}
                 disabled={!this.state.updateAction}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${missingModule ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-secondary"}`}
               >
+                {missingModule && <RefreshCw className="w-4 h-4" />}
                 Перезагрузить
               </button>
             </div>
