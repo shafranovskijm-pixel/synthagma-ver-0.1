@@ -56,6 +56,55 @@ async function renderLearner() {
 }
 
 describe("effective staff role refresh", () => {
+  it("restores a learner in a second tab without an intermediate role removal or a cached grant", async () => {
+    localStorage.setItem("user_role", "student");
+    const remove = vi.spyOn(Storage.prototype, "removeItem");
+    const role = deferred<{ data: string; error: null }>();
+    mocks.rpc.mockReturnValueOnce(role.promise);
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1));
+    expect(result.current.userRole).toBeNull();
+    expect(localStorage.getItem("user_role")).toBe("student");
+    await act(async () => { role.resolve({ data: "student", error: null }); });
+    expect(result.current.userRole).toBe("student");
+    expect(remove).not.toHaveBeenCalledWith("user_role");
+    expect(localStorage.getItem("user_role")).toBe("student");
+  });
+
+  it("drops the initial learner hint if the server cannot confirm it", async () => {
+    localStorage.setItem("user_role", "student");
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "Unavailable" } });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.authError).toBe("ROLE_UNAVAILABLE"));
+    expect(result.current.userRole).toBeNull();
+    expect(localStorage.getItem("user_role")).toBeNull();
+  });
+
+  it("clears a different cached role while waiting for a fresh server decision", async () => {
+    localStorage.setItem("user_role", "admin");
+    const role = deferred<{ data: string; error: null }>();
+    mocks.rpc.mockReturnValueOnce(role.promise);
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem("user_role")).toBeNull();
+    expect(result.current.userRole).toBeNull();
+    await act(async () => { role.resolve({ data: "student", error: null }); });
+    expect(result.current.userRole).toBe("student");
+  });
+
+  it("invalidates the learner hint immediately on actual account replacement", async () => {
+    localStorage.setItem("user_role", "student");
+    const { result } = await renderLearner();
+    const role = deferred<{ data: string; error: null }>();
+    mocks.rpc.mockReturnValueOnce(role.promise);
+    act(() => onAuthChange("SIGNED_IN", { user: { id: "other-account" } } as Session));
+    expect(result.current.userRole).toBeNull();
+    expect(localStorage.getItem("user_role")).toBeNull();
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(2));
+    await act(async () => { role.resolve({ data: "organization", error: null }); });
+    expect(result.current.userRole).toBe("organization");
+  });
+
   it("updates an existing learner to the server's organization role on window focus", async () => {
     const { result } = await renderLearner();
     mocks.rpc.mockResolvedValue({ data: "organization", error: null });

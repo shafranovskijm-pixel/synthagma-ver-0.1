@@ -54,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     active: boolean;
   } | null>(null);
   const authInitialized = useRef(false);
+  const pendingLearnerHint = useRef(false);
   const authUserId = useRef<string | null>(null);
   const authRevision = useRef(0);
   const mounted = useRef(false);
@@ -63,13 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetAdminPreviewForAuth(authUserId.current, nextUserId, authInitialized.current);
     setOfflineAuthActor(nextUserId);
     if (authUserId.current !== nextUserId) {
+      // A new tab must not broadcast student -> null -> student to an open
+      // course. The hint never grants a role. Wait for the server as usual.
+      pendingLearnerHint.current = !authInitialized.current && authUserId.current === null
+        && !!nextUserId && localStorage.getItem('user_role') === 'student';
       authRevision.current += 1;
       authUserId.current = nextUserId;
       if (roleFetchInFlight.current) { roleFetchInFlight.current.active = false; roleFetchInFlight.current.controller.abort(); }
       roleFetchInFlight.current = null;
       setAuthError(null);
       setUserRole(null);
-      localStorage.removeItem('user_role');
+      if (!pendingLearnerHint.current) localStorage.removeItem('user_role');
       void clearPrivateRuntimeCaches();
     }
     setSession(nextSession);
@@ -101,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await withTimeout(Promise.resolve(abortable), AUTH_REQUEST_TIMEOUT_MS, 'role_timeout');
         if (!request.active || roleFetchInFlight.current !== request || !mounted.current || authRevision.current !== revision || authUserId.current !== userId) return null;
         if (error?.code === '42501' && error.message === 'organization_access_suspended') {
+          pendingLearnerHint.current = false;
           setUserRole(null);localStorage.removeItem('user_role');
           setOfflineAuthActor(null);void clearPrivateRuntimeCaches();
           setAuthError('ACCESS_SUSPENDED');return null;
@@ -112,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           clearDisallowedAdminPreviews(role ?? '');
           observeOfflineAccess(userId, `server-role:${role}`);
           setUserRole(role);
+          pendingLearnerHint.current = false;
           localStorage.setItem('user_role', role!);
           return role;
         }
@@ -122,6 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (request.active && mounted.current && authRevision.current === revision && authUserId.current === userId) setAuthError('ROLE_UNAVAILABLE');
         return null;
       } finally {
+        // A failed initial lookup must not leave a stale hint behind. A late
+        // request for an old account cannot clear the next account's hint.
+        if (pendingLearnerHint.current && roleFetchInFlight.current === request
+          && mounted.current && authRevision.current === revision && authUserId.current === userId) {
+          pendingLearnerHint.current = false;
+          if (localStorage.getItem('user_role') === 'student') localStorage.removeItem('user_role');
+        }
         request.active = false;
         request.controller.abort();
         if (roleFetchInFlight.current === request) roleFetchInFlight.current = null;
