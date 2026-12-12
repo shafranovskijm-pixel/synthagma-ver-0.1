@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { releaseIndex } from '@/lib/practiceReleaseIndex';
 import { duplicateCourse } from '../courses';
 
 const state = vi.hoisted(() => ({
@@ -22,7 +23,7 @@ vi.mock('@/integrations/supabase/client', () => ({
           ? { id: 'course-copy', ...state.inserted }
           : state.original, error: null };
         if (table === 'course_documents') {
-          return inserted ? {data: state.failBatch ? null : state.writes.at(-1)?.payload, error:state.failBatch ? {} : null}
+          return inserted ? {data: state.failBatch ? null : state.writes[state.writes.length-1]?.payload, error:state.failBatch ? {} : null}
                           : {data:state.materials,error:null};
         }
         if (table === 'lessons') return { data: inserted ? { id: 'lesson-copy' } : [state.lesson], error: null };
@@ -125,6 +126,53 @@ describe("practice inside local drafts",()=>{
     expect(state.writes[0].payload).not.toHaveProperty("source_course_id");
     expect(state.writes.some(w=>w.table==="course_documents")).toBe(false);
     expect(state.verify).not.toHaveBeenCalled();
+  });
+  it("warns about a missing release while preserving the ordinary unlinked draft", async()=>{
+    const warning=vi.fn();
+    state.materials=[];
+    const copy=await duplicateCourse(source,undefined,warning);
+    expect(copy).toMatchObject({is_published:false});
+    expect(copy).not.toHaveProperty("source_course_id");
+    expect(warning).toHaveBeenCalledWith("Не перенесены тренажёры Б.2.1.");
+    expect(state.writes.some(w=>w.table==="course_documents")).toBe(false);
+  });
+  it("reports an archive once and only after a confirmed batch", async()=>{
+    const warning=vi.fn();
+    await duplicateCourse(source,undefined,warning);
+    expect(warning).toHaveBeenCalledExactlyOnceWith("Только архив — Б.2.1.");
+    warning.mockClear();
+    state.failBatch=true;
+    await expect(duplicateCourse(source,undefined,warning)).rejects.toMatchObject({draftCreated:true});
+    expect(warning).not.toHaveBeenCalled();
+  });
+  it.each(["absent","ambiguous","current","expired"])("reports coverage for %s lifting material in a local copy", async scenario=>{
+    const original="3ef04715-2be1-4981-a5c1-c84e6b57087c";
+    const base=state.materials[0];
+    state.original={...state.original,id:"local",source_course_id:original,title:"Требования промышленной безопасности к подъёмным сооружениям (копия)"};
+    const all=releaseIndex.filter(r=>r.course===original);
+    const versions=all.filter(r=>!all.some(other=>"supersedes" in other && other.supersedes===r.sha256));
+    state.materials=versions.flatMap(r=>{
+      const doc={...base,course_id:"local",name:r.label,id:"copy-"+r.document};
+      if(r.code==="Б.9.3" && scenario==="absent") return [];
+      if(r.code==="Б.9.3" && scenario==="ambiguous") return [doc,{...doc,id:"another-copy"}];
+      return [doc];
+    });
+    const cutoff=Math.max(...versions.map(r=>Date.parse(r.expires)));
+    const warning=vi.fn();
+    const clock=vi.spyOn(Date,"now").mockReturnValue(scenario==="expired"?cutoff:Date.parse("2026-12-13"));
+    try {
+      const copy=await duplicateCourse("local",undefined,warning);
+      expect(copy).toMatchObject({is_published:false,source_course_id:original});
+      if(scenario==="current") expect(warning).not.toHaveBeenCalled();
+      else if(scenario==="expired") {
+        expect(warning).toHaveBeenCalledTimes(1);
+        for(const r of versions) expect(warning.mock.calls[0][0]).toContain(r.code);
+        expect(warning.mock.calls[0][0]).toContain("На пересмотре");
+      } else {
+        expect(warning).toHaveBeenCalledExactlyOnceWith("Не перенесены тренажёры Б.9.3.");
+        expect(state.writes.find(w=>w.table==="course_documents")?.payload).toHaveLength(versions.length-1);
+      }
+    } finally { clock.mockRestore(); }
   });
   it("stops before creating a draft on verification error",async()=>{
     state.verify.mockRejectedValueOnce(new Error("wrong hash"));
