@@ -75,7 +75,8 @@ const CourseLearning = () => {
     goToNextLesson, goToPrevLesson, goToLesson, markLessonComplete, resetCourseProgress,
     submitTest, retryTest, retryCourseCompletion,
     getLessonIcon, lessonButtonRefs, lessonAttachments,
-    isOfflineMode, offlineCachedAt, isAdminView, learningRun, onLearningProgressReset, courseDocuments = [], materialsError = false, courseFileDeliveryMode, fileEffectiveUserId, fileViewGeneration, fileOrganizationId } = useCourseLearning();
+    isOfflineMode, offlineCachedAt, isAdminView, learningRun, onLearningProgressReset, courseDocuments = [], materialsError = false, retryMaterials, courseFileDeliveryMode, fileEffectiveUserId, fileViewGeneration, fileOrganizationId } = useCourseLearning();
+  const [retryingFiles, setRetryingFiles] = useReactState(false);
 
   // Async child callbacks retain the view that created them. A reset, access
   // transition or lesson switch must not relabel that work as the next run.
@@ -543,7 +544,13 @@ const CourseLearning = () => {
 
             {/* Course file assignments retain their target IDs; the live gateway checks availability. */}
             {files.length > 0 && <LessonAttachments attachments={files} onPreview={openMaterial} />}
-            {materialsError && <p role="status" className="text-sm text-muted-foreground">Не удалось подтвердить список файлов. Подключитесь к Интернету и обновите страницу.</p>}
+            {materialsError && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span role="status">Не удалось подтвердить список файлов. Часть материалов может быть недоступна.</span>
+              <Button type="button" size="sm" variant="outline" disabled={retryingFiles} onClick={async () => {
+                setRetryingFiles(true);
+                try { await retryMaterials(); } finally { setRetryingFiles(false); }
+              }}>{retryingFiles ? "Обновляем…" : "Обновить материалы"}</Button>
+            </div>}
             {testMediaHeld && <CourseFileHeldNotice />}
             {/* Attachments */}
             {currentLesson && lessonAttachments[currentLesson.id] && lessonAttachments[currentLesson.id].length > 0 && (

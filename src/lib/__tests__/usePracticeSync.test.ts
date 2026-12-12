@@ -206,4 +206,12 @@ it("keeps a valid cloud state when browser storage is unavailable",async()=>{
   expect(r.result.current.state.saved).toEqual([3]);
   expect(m.upload).not.toHaveBeenCalled();
 });
+it("recovers from a transient read and never overwrites an unread server state", async()=>{
+  m.download.mockResolvedValueOnce({error:{message:"Failed to fetch"}}).mockResolvedValue(blob(remoteMarks(300)));
+  const r=start(); await flush(r);
+  expect(m.download).toHaveBeenCalledTimes(2);
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(r.result.current.state.saved).toEqual([3]);
+  expect(r.result.current.status).toBe("synced");
+});
 

@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { supabase } from "@/integrations/supabase/client";
+import { readCourseMaterial } from "@/lib/readCourseMaterial";
 import { safeInvoke } from "@/utils/safeInvoke";
 import { toast } from "sonner";
 import { cacheCourseData, getCachedCourseData, captureOfflineActor, isOfflineActorCurrent,
@@ -538,7 +539,12 @@ export function useCourseLearning() {
 
   useEffect(() => {
     if (!user || authLoading || isAdminView) return;
-    const refresh = () => { if (document.visibilityState !== "hidden") void fetchCourseData(); };
+    // focus and visibilitychange normally arrive as a pair. A second identical
+    // fetch must not supersede a pending authorized load. Resets still supersede it.
+    const refresh = () => {
+      if (document.visibilityState !== "hidden" && courseFetchRequestRef.current !== requestRef.current)
+        void fetchCourseData();
+    };
     window.addEventListener("focus", refresh); window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     const timer = window.setInterval(() => { void pollCourseProgress(); }, 30000);
@@ -550,11 +556,11 @@ export function useCourseLearning() {
     if (!courseId || !user || authLoading || !effectiveUserId) return;
     const generation = identityRef.current.generation;
     const request = ++requestRef.current;
-    courseFetchRequestRef.current = request;
     const mutation = progressMutationRef.current;
     const actorId = user.id;
     const actorRevision = captureOfflineActor(actorId);
     if (actorRevision === null) return;
+    courseFetchRequestRef.current = request;
     const current = () => generation === identityRef.current.generation && request === requestRef.current && mutation === progressMutationRef.current
       && isOfflineActorCurrent(actorId, actorRevision);
     const mode = isAdminView ? 'preview' as const : 'learner' as const;
@@ -700,9 +706,9 @@ export function useCourseLearning() {
           ? supabase.from('lesson_progress').select('lesson_id, completed').eq('user_id', lookupUserId).in('lesson_id', courseLessonIds)
           : Promise.resolve({ data: [], error: null }),
         courseLessonIds.length > 0
-          ? supabase.from('lesson_attachments').select('id, lesson_id, name, file_url, file_type, file_size, category, order_index').in('lesson_id', courseLessonIds).order('order_index')
+          ? readCourseMaterial(() => supabase.from('lesson_attachments').select('id, lesson_id, name, file_url, file_type, file_size, category, order_index').in('lesson_id', courseLessonIds).order('order_index'), current)
           : Promise.resolve({ data: [], error: null }),
-        supabase.from('course_documents').select('id, course_id, name, type, file_url, module_id, visible_to_students, allow_download, library_document_id, library_category, sort_order').eq('course_id', courseId).order('sort_order'),
+        readCourseMaterial(() => supabase.from('course_documents').select('id, course_id, name, type, file_url, module_id, visible_to_students, allow_download, library_document_id, library_category, sort_order').eq('course_id', courseId).order('sort_order'), current),
       ]);
       if (!current()) return;
       if (progressResult.error) throw progressResult.error;
@@ -728,7 +734,7 @@ export function useCourseLearning() {
       setLessonAttachments(attMap); setCourseDocuments(documents);
       setMaterialsError(!!attachmentsResult.error || !!documentsResult.error);
       if (generation === identityRef.current.generation && request === requestRef.current && isOfflineActorCurrent(actorId, actorRevision)) {
-        cacheCandidate.current = { generation, actorId, actorRevision, effectiveUserId, course: courseData,
+        cacheCandidate.current = (attachmentsResult.error || documentsResult.error) ? null : { generation, actorId, actorRevision, effectiveUserId, course: courseData,
           lessons: lessonsData, progress: progressData, attachments: attMap, documents, enrollmentId: enrollment?.id ?? null, run: authoritativeProgress ? snapshotRun(authoritativeProgress) : null };
         setLoadedGeneration(generation);
       }
@@ -847,6 +853,10 @@ export function useCourseLearning() {
     progressPercent: privateVisible ? progressPercent : 0, isMobile, user, courseId, lessonAttachments: privateVisible ? lessonAttachments : {},
     isOfflineMode, offlineCachedAt, onLearningProgressReset: handleProgressReset, learningRun: privateVisible && !isAdminView && !isOfflineMode && progressAuthorityRef.current.fence.capture()?.run.epoch === learningRun?.epoch ? learningRun : null,
     courseDocuments: privateVisible ? courseDocuments : [], materialsError: privateVisible && materialsError,
+    retryMaterials: async () => {
+      if (privateVisible && materialsError && !isOfflineMode && courseFetchRequestRef.current !== requestRef.current)
+        await fetchCourseData();
+    },
     fileOrganizationId: privateVisible ? course?.organization_id ?? ((courseFileDeliveryMode.state === "legacy" || courseFileDeliveryMode.state === "frozen_required") ? courseFileDeliveryMode.context.organization_id : null) : null,
     courseFileDeliveryMode, fileEffectiveUserId: privateVisible ? effectiveUserId : null, fileViewGeneration: identityRef.current.generation,
     isAdminView, adminViewStudentName: adminView?.name || '',

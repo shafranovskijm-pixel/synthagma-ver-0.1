@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { isExercise, restoreDrill, type DrillState, type Workbook } from "./practiceWorkbook";
+import { readCourseMaterial } from "./readCourseMaterial";
 
 export type PracticeSyncScope = Readonly<{
   userId: string; organizationId: string; courseId: string;
@@ -151,7 +152,10 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
   async function exchange(retryCreate = true): Promise<void> {
     if (!scope || !path || (!mounted && !dirty)) return;
     const {bucket, check, headers} = await openOwnMarks(scope);
-    const response = await bucket.download(path);
+    const response = await readCourseMaterial(async () => {
+      await check();
+      return bucket.download(path);
+    }, () => mounted || dirty);
     let remote = seed();
     if (response.error) {
       if (!await missing(response.error)) throw response.error;

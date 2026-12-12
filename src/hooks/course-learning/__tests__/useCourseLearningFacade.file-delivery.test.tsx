@@ -68,6 +68,38 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); setOfflineAuthActor(null); }
 
 
 describe('learner stable files and cache classification wiring', () => {
+  it('joins focus and visibility, and only retries the missing material request', async () => {
+    const pendingCourse = pending();
+    mocks.courseResponses = [pendingCourse.promise];
+    let requests = 0;
+    mocks.from.mockImplementation(table => {
+      const q = new Query(table);
+      if (table === "course_documents" && ++requests === 1)
+        q.response = () => Promise.resolve({data:null, error:{message:"Failed to fetch"}, status:0});
+      return q;
+    });
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(mocks.courseResponses).toHaveLength(0));
+    act(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
+    await act(async () => pendingCourse.resolve(resultCourse("first")));
+    await waitFor(() => expect(hook.result.current.courseDocuments).toHaveLength(1), {timeout:2500});
+    expect(hook.result.current.materialsError).toBe(false);
+    expect(requests).toBe(2);
+    expect(mocks.selections.filter(([table])=>table === "courses")).toHaveLength(1);
+    expect(mocks.selections.filter(([table])=>table === "lesson_attachments")).toHaveLength(1);
+  });
+  it('never retries an access denial automatically or caches the failed list', async () => {
+    mocks.materialsDenied = true;
+    mocks.mode = { state:'legacy', context:{mode:'legacy'} };
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(hook.result.current.materialsError).toBe(true));
+    expect(mocks.selections.filter(([table])=>table === "course_documents")).toHaveLength(1);
+    expect(mocks.cache).not.toHaveBeenCalled();
+    mocks.materialsDenied = false;
+    await act(async () => {await hook.result.current.retryMaterials();});
+    expect(hook.result.current.materialsError).toBe(false);
+    expect(hook.result.current.courseDocuments).toHaveLength(1);
+  });
   it('selects download policy explicitly and retains target IDs, NULL URLs and row download denial', async () => {
     const hook = renderHook(() => useCourseLearning()); await waitFor(() => expect(hook.result.current.course?.id).toBe('course'));
     expect(mocks.selections.find(row => row[0] === 'courses')?.[1]).toContain('allow_materials_download');
