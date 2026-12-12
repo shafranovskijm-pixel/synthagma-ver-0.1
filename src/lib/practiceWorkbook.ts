@@ -1,6 +1,6 @@
 import { releaseIndex } from "./practiceReleaseIndex";
 import { classifiedCourseOrigin } from "./courseClassification";
-import { liftingReadingNotes } from "./practiceReadingNotes";
+import { readingNoteFor } from "./practiceReadingNotes";
 
 // A private self-study document is loaded only by the enrolled course.
 // Registry entries contain identifiers and hashes, never assessment answers.
@@ -73,6 +73,18 @@ export type Workbook = {
   total?: number; kind?: "authored" | "official";
   observedAt: string; reviewDue: string; expires: string; cards: Card[];
 };
+
+// A catalogue heading, a download and a publication are different events.
+// Only identify an approval for the exact official PDF carrying its stamp.
+export function sourceApproval(book: Pick<Workbook, "kind" | "code" | "sourceHash">) {
+  if (book.kind === "authored") return;
+  if (book.code === "Б.1.1" && book.sourceHash === "3958886072a2f6781c29e4a23cbd6c9bc4cb6d6aa5590912bf50ffb55635ef53")
+    return {date: "2024-08-01", order: "72-рп"};
+  if (book.code === "Б.2.1" && book.sourceHash === "0f184dbaf5a992651b90197895a91b5b906662ea57910508e3775755da98776a")
+    return {date: "2024-07-30", order: "70-рп"};
+  if (book.code === "Б.9.1" && book.sourceHash === "a4e7c18b0465b82b32f2c1ad82d8943fd7829d48c99952ecccfc05973751ddd4")
+    return {date: "2024-07-10", order: "54-рп"};
+}
 export const isExercise = (c: Card): c is Exercise => "choices" in c;
 export const matchesSolution = (exercise: Exercise, selected: number[]) =>
   selected.length === exercise.solution.length && exercise.solution.every(i => selected.includes(i));
@@ -112,8 +124,8 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
   // A subset retains the numbers in the original PDF. Navigation uses
   // sequential local keys only within this immutable digest.
   book.cards = book.cards.map((card, i) => {
-    const note = !isExercise(card) && hash === "4ec4d81ee6935083ec9a78717036b7334b9ab867a021a42ee12967e2321016bd"
-      ? liftingReadingNotes.find(n => n.number === card.number) : undefined;
+    const note = !isExercise(card) ? readingNoteFor(hash, card.number) : undefined;
+    if (note && (!note.sources.length || !note.sources.every(validCitation))) throw Error("invalid_reading_note");
     return {...card, number:i+1, sourceNumber:card.number, ...(note && {note})};
   });
   if (release.readingDocument) {
