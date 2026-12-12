@@ -14,7 +14,7 @@ import {
 // headers here; historical workbook bodies can be several MB per course.
 export async function fetchPracticeScope(courseId: string) {
   const { data, error } = await supabase.from("courses")
-    .select("id,organization_id,title,source_course_id,practice:course_documents!course_documents_course_id_fkey(id,course_id,name,type,file_url,visible_to_students)")
+    .select("id,organization_id,title,source_course_id,practice:course_documents!course_documents_course_id_fkey(id,course_id,name,type,file_url,visible_to_students,library_document_id,library_category)")
     .eq("id", courseId).eq("practice.type", WORKBOOK_TYPE).maybeSingle();
   if (error) {
     // A missing nested projection must not hide ordinary course files.
@@ -23,7 +23,8 @@ export async function fetchPracticeScope(courseId: string) {
     return { organizationId, origin: undefined, failed: true, areas: [], missing: [], unmatched: [] };
   }
   if (data?.id !== courseId || !data.organization_id) return null;
-  const docs = data.practice.filter(d => d.course_id === courseId && d.type === WORKBOOK_TYPE);
+  const docs = data.practice.filter(d => d.course_id === courseId && d.type === WORKBOOK_TYPE &&
+    d.library_document_id === null && d.library_category === null);
   const origin = classifiedCourseOrigin(data.title, courseId, data.source_course_id);
   const expected = [...new Set(releaseIndex.filter(r => r.course === origin).map(r => r.code))];
   const areas = availableWorkbooks(courseId, docs.map(d => ({ ...d, documentType: d.type })),
@@ -49,7 +50,8 @@ async function verifyFile(release: WorkbookRelease) {
   const load = async (id: string) => {
     const { data, error } = await supabase.from("course_documents").select("description")
       .eq("course_id", release.course).eq("id", id).eq("type", WORKBOOK_TYPE)
-      .eq("visible_to_students", true).is("file_url", null).maybeSingle();
+      .eq("visible_to_students", true).is("file_url", null)
+      .is("library_document_id", null).is("library_category", null).maybeSingle();
     if (error || !data?.description) throw new Error("unavailable");
     return data.description;
   };

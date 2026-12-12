@@ -413,7 +413,9 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
   function schedule() {
     if (!path) return;
     clearTimeout(timer);
-    timer = setTimeout(() => void flush(), 1200);
+    // A running exchange may have saved these edits before the timer fires.
+    // Only the edit timer is conditional. Explicit refresh still reads clean state.
+    timer = setTimeout(() => { if (dirty) void flush(); }, 1200);
   }
   const applyState = (action: SetStateAction<DrillState>, answered?: number, positioned = false) => {
     if (!mounted || archive) return;

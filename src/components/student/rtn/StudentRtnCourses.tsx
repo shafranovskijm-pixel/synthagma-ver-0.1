@@ -13,6 +13,39 @@ import { defaultRtnTrainingProvider, type RtnTrainingProvider } from "./rtnTrain
 export type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
 type EntryProps = { provider?: RtnTrainingProvider; scopeKey?: string; onSubmitted?: (result: RtnSubmission) => void; onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
 
+// Names identify sheets in an existing assignment. Never infer eligibility,
+// personnel category or an electrical group from the wording of a course.
+const energySheets = new Map([
+  ["ENERGY-I-AUTHORIAL-CORE", "I · Электрические сети"],
+  ["ENERGY-II-AUTHORIAL-CORE", "II · Электростанции"],
+  ["ENERGY-III-FIRST-AID", "III · Потребители тепла"],
+  ["ENERGY-IV-FIRST-AID", "IV · Теплоснабжение и тепловые сети"],
+  ["ENERGY-V-AUTHORIAL-CORE", "V · Потребители электроэнергии"],
+  ["ENERGY-V-NONINDUSTRIAL-CORE", "V · Непромышленные потребители"],
+  ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID", "VI · Оперативно-диспетчерское управление"],
+]);
+
+function learnerHeading(code: string, title: string) {
+  const sheet = energySheets.get(code);
+  if (!sheet) return `${code} ${title}`;
+  // Old releases include unspaced counts. Keep the actual version's numbers.
+  const display = title.replace(/,(?=\d+из\d+)/g, ", ").replace(/(\d+)из(\d+)/g, "$1 из $2");
+  return `${sheet}. ${display}`;
+}
+
+function dayLabel(value?: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0, 10) === value
+    ? value.split("-").reverse().join(".") : null;
+}
+
+function EnergyReview({ assignment }: { assignment: Pick<RtnStudentAssignment, "code" | "normative_status" | "editorial_status" | "editorial_review_before"> }) {
+  if (!energySheets.has(assignment.code) || assignment.normative_status === "review_required" ||
+      assignment.editorial_status !== "due") return null;
+  const due = dayLabel(assignment.editorial_review_before);
+  return <p className="text-sm text-muted-foreground">Плановая сверка{due && " от " + due} пока не подтверждена.</p>;
+}
+
 function requestError(error: unknown) {
   return error instanceof Error ? error.message : "Не удалось связаться с сервером. Повторите попытку.";
 }
@@ -52,7 +85,8 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
   return <section className="min-w-0 space-y-3" aria-label="Назначенные программы Ростехнадзора">
     <div><h2 className="text-lg font-semibold">Назначено: Ростехнадзор</h2><p className="text-sm text-muted-foreground">Учебные модули по официальным вопросам с проверенными учебными ответами</p></div>
     {accessConfirmed && <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{assignments.map(assignment => <article key={assignment.id} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary"><BookOpen className="h-5 w-5" /></div><h3 className="min-w-0 break-words font-semibold">{assignment.code} {assignment.title}</h3></div>
+      <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary"><BookOpen className="h-5 w-5" /></div><h3 className="min-w-0 break-words font-semibold">{learnerHeading(assignment.code, assignment.title)}</h3></div>
+      <EnergyReview assignment={assignment} />
       {assignment.normative_status === "review_required" && <p className="text-sm text-muted-foreground">Редакция проходит повторную нормативную проверку. Новые попытки временно не открываются; начатые попытки и результаты сохранены.</p>}
       {typeof assignment.last_score === "number" && <p className="text-sm text-muted-foreground">Последняя попытка: {assignment.last_score}%{typeof assignment.last_passed === "boolean" ? assignment.last_passed ? " · Зачтено" : " · Не зачтено" : ""}</p>}
       {!assignment.access_allowed ? <p className="text-sm text-muted-foreground">Доступ к обучению сейчас не подтверждён. Обратитесь в учебный центр.</p> : <div className="mt-auto flex flex-wrap gap-2">
@@ -60,7 +94,7 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
       </div>}
     </article>)}</div>}
     {!accessConfirmed && <p role="alert" className="text-sm text-muted-foreground">Не удалось подтвердить доступ. Открытая попытка сохранена в этом окне; действия приостановлены до повторной проверки. <button className="text-primary underline" disabled={query.isFetching} onClick={() => void query.refetch()}>Проверить доступ</button></p>}
-    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened?.assignment.code} {opened?.displayTitle || (opened?.mode === "start" ? opened.assignment.title : "Учебная попытка")}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={opened} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
+    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened && learnerHeading(opened.assignment.code, opened.displayTitle || (opened.mode === "start" ? opened.assignment.title : "Учебная попытка"))}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={opened} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
   </section>;
 }
 
@@ -111,7 +145,20 @@ function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfi
   if (query.isError || !query.data) return <div role="alert" className="space-y-3"><p className="text-sm">{requestError(query.error)}</p><Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Повторить загрузку</Button></div>;
   const detail = query.data;
   if (!accessConfirmed) return <AccessRetry checking={accessChecking} onRetry={onRecheckAccess} />;
-  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции: {detail.release.question_count} вопросов.</p><p className="break-all text-xs text-muted-foreground">Редакция: {detail.release.id}</p>{httpsLink(detail.source.page_url) && <a href={httpsLink(detail.source.page_url)!} target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-primary underline underline-offset-4">Официальный источник вопросов Ростехнадзора</a>}{detail.materials.length ? <><CourseMaterials materials={detail.materials} /><MaterialActivity provider={provider} assignmentId={opened.assignment.id} releaseId={detail.release.id} /></> : <p role="alert" className="text-sm text-muted-foreground">Учебные материалы этой редакции пока не доступны. Обратитесь к преподавателю.</p>}{detail.assignment.normative_status === "review_required" && <p role="status" className="text-sm text-muted-foreground">Нужна повторная нормативная проверка этой редакции. Новая попытка откроется после выпуска проверенного обновления.</p>}{start.isError && <p role="alert" className="text-sm text-destructive">{requestError(start.error)}</p>}<Button disabled={detail.assignment.can_start !== true || !detail.materials.length || start.isPending || query.isFetching} className="h-auto min-h-10 gap-2 whitespace-normal" onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ClipboardCheck className="h-4 w-4 shrink-0" />}{start.isError ? "Повторить открытие учебных вопросов" : "Перейти к учебным вопросам"}</Button><p className="text-xs text-muted-foreground">Начатая попытка закрепляется за редакцией. Обновления банка не меняют её вопросы и результат.</p></div>;
+  const energy = energySheets.has(detail.assignment.code);
+  const effective = dayLabel(detail.release.effective_from);
+  const approval = dayLabel(detail.source.approved_on);
+  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции: {detail.release.question_count} вопросов.</p>
+    {energy ? <div className="space-y-1 text-sm text-muted-foreground">
+      {effective && <p>Учебная редакция применяется с {effective}.</p>}
+      <p>{approval ? "Перечень утверждён " + approval + "." : "Дата утверждения перечня не подтверждена."}</p>
+      <EnergyReview assignment={detail.assignment} />
+      <details className="text-xs"><summary className="cursor-pointer">Код модуля и редакции</summary>
+        <p className="break-all">{detail.assignment.code}</p>
+        <p className="break-all">Редакция: {detail.release.id}</p>
+      </details>
+    </div> : <p className="break-all text-xs text-muted-foreground">Редакция: {detail.release.id}</p>}
+    {httpsLink(detail.source.page_url) && <a href={httpsLink(detail.source.page_url)!} target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-primary underline underline-offset-4">Официальный источник вопросов Ростехнадзора</a>}{detail.materials.length ? <><CourseMaterials materials={detail.materials} /><MaterialActivity provider={provider} assignmentId={opened.assignment.id} releaseId={detail.release.id} /></> : <p role="alert" className="text-sm text-muted-foreground">Учебные материалы этой редакции пока не доступны. Обратитесь к преподавателю.</p>}{detail.assignment.normative_status === "review_required" && <p role="status" className="text-sm text-muted-foreground">Нужна повторная нормативная проверка этой редакции. Новая попытка откроется после выпуска проверенного обновления.</p>}{start.isError && <p role="alert" className="text-sm text-destructive">{requestError(start.error)}</p>}<Button disabled={detail.assignment.can_start !== true || !detail.materials.length || start.isPending || query.isFetching} className="h-auto min-h-10 gap-2 whitespace-normal" onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <ClipboardCheck className="h-4 w-4 shrink-0" />}{start.isError ? "Повторить открытие учебных вопросов" : "Перейти к учебным вопросам"}</Button><p className="text-xs text-muted-foreground">Начатая попытка закрепляется за редакцией. Обновления банка не меняют её вопросы и результат.</p></div>;
 }
 
 function initialAnswers(attempt: RtnAttempt): RtnAnswers {

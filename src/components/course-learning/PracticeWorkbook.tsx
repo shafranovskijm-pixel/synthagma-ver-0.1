@@ -123,7 +123,8 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
       const load = async (id:string) => {
         const result = await readCourseMaterial(() => supabase.from("course_documents").select("description")
           .eq("course_id", release.course).eq("id", id).eq("type", WORKBOOK_TYPE)
-          .eq("visible_to_students", true).is("file_url", null).maybeSingle(), () => active);
+          .eq("visible_to_students", true).is("file_url", null)
+          .is("library_document_id", null).is("library_category", null).maybeSingle(), () => active);
         if (result.error || !result.data?.description) throw Error("unavailable");
         return result.data.description;
       };

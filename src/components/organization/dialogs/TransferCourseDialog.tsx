@@ -78,7 +78,21 @@ export function TransferCourseDialog({
         return;
       }
       if (publishImmediately) {
-        await supabase.from("courses").update({ is_published: true }).eq("id", newCourse.id);
+        let published = false;
+        try {
+          const result = await supabase.from("courses").update({ is_published: true })
+            .eq("id", newCourse.id).eq("organization_id", selectedOrgId).eq("is_published", false)
+            .select("id,is_published").maybeSingle();
+          published = !result.error && result.data?.id === newCourse.id && result.data.is_published === true;
+        } catch {
+          // The update may have reached the server. Do not duplicate or publish again.
+        }
+        if (!published) {
+          toast.error("Курс скопирован, но публикация не подтверждена. Проверьте копию в организации получателя.");
+          onTransferred?.();
+          onOpenChange(false);
+          return;
+        }
       }
       toast.success(`Курс «${courseTitle}» скопирован в организацию «${selectedOrg?.name}»`);
       onTransferred?.();

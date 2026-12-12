@@ -226,9 +226,13 @@ type DraftPracticeDocument = {
   allow_download: false;
   sort_order: number;
 };
-export class PracticeCopyError extends Error {
-  constructor(readonly draftCreated: boolean) {
-    super(draftCreated
+export class CourseCopyError extends Error {
+  constructor(readonly draftCreated: boolean, message: string) { super(message); }
+}
+
+export class PracticeCopyError extends CourseCopyError {
+  constructor(draftCreated: boolean) {
+    super(draftCreated, draftCreated
       ? "Черновик создан, но перенос тренажёра не подтверждён. Проверьте черновик перед публикацией."
       : "Не удалось проверить тренажёр исходного курса. Копия не создана.");
   }
@@ -311,6 +315,109 @@ async function prepareDraftPractice(course: {
   return {origin, documents, warning, checkReturnedBody};
 }
 
+// A partial draft must never be reported as complete or published by the transfer dialog.
+async function copyDraftLessons(courseId: string, draftId: string) {
+  let section = "уроков";
+  try {
+    const { data: lessons, count: lessonCount, error: lessonsError } = await supabase
+      .from("lessons")
+      .select("*", { count: "exact" })
+      .eq("course_id", courseId)
+      .order("order_index");
+
+    if (lessonsError || !lessons || (lessonCount != null && lessonCount !== lessons.length)) throw new Error();
+    if (lessons.length > 0) {
+      // Insert lessons one by one to get ID mapping
+      const lessonMapping = new Map<string, string>();
+      const identities = new Set(lessons.map(l => l.id));
+
+      for (const lesson of lessons) {
+        const { data: newLesson, error: lessonError } = await supabase
+          .from("lessons")
+          .insert({
+            course_id: draftId,
+            title: lesson.title,
+            type: lesson.type,
+            content: lesson.content,
+            order_index: lesson.order_index,
+            test_questions_count: lesson.test_questions_count,
+            test_passing_score: lesson.test_passing_score,
+            test_questions_to_show: lesson.test_questions_to_show,
+            test_max_attempts: lesson.test_max_attempts ?? null,
+            test_max_attempts_per_day: lesson.test_max_attempts_per_day ?? null,
+            test_show_answers: lesson.test_show_answers ?? true,
+            is_locked: lesson.is_locked ?? false,
+          })
+          .select("id")
+          .single();
+
+        if (lessonError || !newLesson?.id || identities.has(newLesson.id)) throw new Error();
+        identities.add(newLesson.id);
+        lessonMapping.set(lesson.id, newLesson.id);
+      }
+
+      section = 'вопросов теста';
+      const testLessons = lessons.filter(l => l.type === "test");
+      for (const lesson of testLessons) {
+        const newLessonId = lessonMapping.get(lesson.id);
+        if (!newLessonId) throw new Error();
+
+        const { data: questions, count, error } = await supabase
+          .from("test_questions")
+          .select("*", { count: "exact" })
+          .eq("lesson_id", lesson.id);
+
+        if (error || !questions || (count != null && count !== questions.length)) throw new Error();
+        if (questions.length > 0) {
+          const newQuestions = questions.map(q => ({
+            lesson_id: newLessonId,
+            question: q.question,
+            options: q.options,
+            correct_answer: q.correct_answer,
+            order_index: q.order_index,
+            explanation: q.explanation,
+            image_url: q.image_url,
+            is_bank_question: q.is_bank_question,
+          }));
+
+          const saved = await supabase.from("test_questions").insert(newQuestions, { count: "exact" });
+          if (saved.error || (saved.count != null && saved.count !== newQuestions.length)) throw new Error();
+        }
+      }
+
+      section = 'вложений';
+      for (const lesson of lessons) {
+        const newLessonId = lessonMapping.get(lesson.id);
+        if (!newLessonId) throw new Error();
+
+        const { data: attachments, count, error } = await supabase
+          .from("lesson_attachments")
+          .select("*", { count: "exact" })
+          .eq("lesson_id", lesson.id);
+
+        if (error || !attachments || (count != null && count !== attachments.length)) throw new Error();
+        if (attachments.length > 0) {
+          const newAttachments = attachments.map(a => ({
+            lesson_id: newLessonId,
+            name: a.name,
+            file_url: a.file_url,
+            file_type: a.file_type,
+            file_size: a.file_size,
+            category: a.category,
+            order_index: a.order_index,
+          }));
+
+          const saved = await supabase.from("lesson_attachments").insert(newAttachments, { count: "exact" });
+          if (saved.error || (saved.count != null && saved.count !== newAttachments.length)) throw new Error();
+        }
+      }
+    }
+  } catch {
+    // The server may already have committed a write. Keep the draft and avoid blind retries.
+    throw new CourseCopyError(true, `Черновик создан. Не удалось подтвердить перенос ${section}. Проверьте копию перед публикацией.`);
+  }
+}
+
 export async function duplicateCourse(
   courseId: string,
   targetOrganizationId?: string,
@@ -367,94 +474,10 @@ export async function duplicateCourse(
     throw new PracticeCopyError(true);
   }
 
-  // Copy lessons
-  const { data: lessons } = await supabase
-    .from("lessons")
-    .select("*")
-    .eq("course_id", courseId)
-    .order("order_index");
-
-  if (lessons && lessons.length > 0) {
-    // Insert lessons one by one to get ID mapping
-    const lessonMapping: Record<string, string> = {};
-
-    for (const lesson of lessons) {
-      const { data: newLesson } = await supabase
-        .from("lessons")
-        .insert({
-          course_id: newCourse.id,
-          title: lesson.title,
-          type: lesson.type,
-          content: lesson.content,
-          order_index: lesson.order_index,
-          test_questions_count: lesson.test_questions_count,
-          test_passing_score: lesson.test_passing_score,
-          test_questions_to_show: lesson.test_questions_to_show,
-          test_max_attempts: lesson.test_max_attempts ?? null,
-          test_max_attempts_per_day: lesson.test_max_attempts_per_day ?? null,
-          test_show_answers: lesson.test_show_answers ?? true,
-          is_locked: lesson.is_locked ?? false,
-        })
-        .select("id")
-        .single();
-
-      if (newLesson) {
-        lessonMapping[lesson.id] = newLesson.id;
-      }
-    }
-
-    // Copy test questions for test-type lessons
-    const testLessons = lessons.filter(l => l.type === "test");
-    for (const lesson of testLessons) {
-      const newLessonId = lessonMapping[lesson.id];
-      if (!newLessonId) continue;
-
-      const { data: questions } = await supabase
-        .from("test_questions")
-        .select("*")
-        .eq("lesson_id", lesson.id);
-
-      if (questions && questions.length > 0) {
-        const newQuestions = questions.map(q => ({
-          lesson_id: newLessonId,
-          question: q.question,
-          options: q.options,
-          correct_answer: q.correct_answer,
-          order_index: q.order_index,
-          explanation: q.explanation,
-          image_url: q.image_url,
-          is_bank_question: q.is_bank_question,
-        }));
-
-        await supabase.from("test_questions").insert(newQuestions);
-      }
-    }
-
-    // Copy lesson attachments
-    for (const lesson of lessons) {
-      const newLessonId = lessonMapping[lesson.id];
-      if (!newLessonId) continue;
-
-      const { data: attachments } = await supabase
-        .from("lesson_attachments")
-        .select("*")
-        .eq("lesson_id", lesson.id);
-
-      if (attachments && attachments.length > 0) {
-        const newAttachments = attachments.map(a => ({
-          lesson_id: newLessonId,
-          name: a.name,
-          file_url: a.file_url,
-          file_type: a.file_type,
-          file_size: a.file_size,
-          category: a.category,
-          order_index: a.order_index,
-        }));
-
-        await supabase.from("lesson_attachments").insert(newAttachments);
-      }
-    }
+  if (!newCourse.id || newCourse.id === courseId || newCourse.organization_id !== destOrgId || newCourse.is_published !== false) {
+    throw new CourseCopyError(true, "Не удалось подтвердить создание черновика. Проверьте список курсов перед повтором.");
   }
+  await copyDraftLessons(courseId, newCourse.id);
 
   if (practice?.documents.length) {
     try {

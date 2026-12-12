@@ -18,7 +18,8 @@ const oil = releaseIndex.filter(r => r.code === "Б.2.1");
 const title = "Требования промышленной безопасности в нефтяной и газовой промышленности";
 const source = oil[0].course;
 const row = (r: typeof oil[number]) => ({ id: "local-" + r.document, name: r.label,
-  course_id: "copy", type: WORKBOOK_TYPE, visible_to_students: true, file_url: null as string | null });
+  course_id: "copy", type: WORKBOOK_TYPE, visible_to_students: true,
+  library_document_id: null as string | null, library_category: null as string | null, file_url: null as string | null });
 const show = (id = "copy") => <CourseDocumentsManager courseId={id} courseName={title} embedded />;
 let headers = oil.map(row);
 let parent: string | null = source;
@@ -101,6 +102,7 @@ describe("Staff workbook list and scoped integrity check", () => {
     expect(queries.find(q => q.table === "courses")).toEqual({
       table:"courses", fields:expect.stringMatching(/practice:course_documents!/), where:{id:"copy","practice.type":WORKBOOK_TYPE},
     });
+    expect(queries.find(q => q.table === "courses")?.fields).toContain("library_document_id,library_category");
     expect(queries.find(q => q.table === "courses")?.fields).not.toMatch(/description|\*/);
     expect(queries.find(q => q.table === "course_documents")?.where).toEqual({course_id:"copy","!type":WORKBOOK_TYPE});
     expect(screen.getByText(/С разбором 385 из 405/)).toBeVisible();
@@ -109,7 +111,7 @@ describe("Staff workbook list and scoped integrity check", () => {
     expect(await screen.findByText(/Файл совпадает/)).toBeVisible();
     expect(queries).toHaveLength(3);
     expect(queries[2]).toEqual({table:"course_documents", fields:"description",where:{
-      id:headers[4].id, course_id:"copy", type:WORKBOOK_TYPE, visible_to_students:true, file_url:null,
+      id:headers[4].id, course_id:"copy", type:WORKBOOK_TYPE, visible_to_students:true, file_url:null, library_document_id:null, library_category:null,
     }});
     expect(mock.read).toHaveBeenCalledWith("private-body",expect.objectContaining({
       document:headers[4].id, course:"copy", sha256:oil[4].sha256 }),undefined);
@@ -119,8 +121,17 @@ describe("Staff workbook list and scoped integrity check", () => {
     expect(screen.queryByTitle("Удалить")).toBeNull();
   });
 
-  it.each(["absent","hidden","duplicate","file","foreign"])("cannot promote the previous version when the latest is %s", async mode => {
+  it("ignores a library reference with the same name as a local workbook", async () => {
+    headers.push({...headers[4], id:"library", library_document_id:"reference"});
+    render(show());
+    expect(await screen.findByRole("button",{name:"Сверить файл"})).toBeVisible();
+    expect(screen.getByText(/С разбором 385 из 405/)).toBeVisible();
+  });
+
+  it.each(["absent","hidden","duplicate","file","foreign","library","category"])("cannot promote the previous version when the latest is %s", async mode => {
     if (mode === "absent") headers.pop();
+    if (mode === "library") headers[4].library_document_id = "reference";
+    if (mode === "category") headers[4].library_category = "section";
     if (mode === "hidden") headers[4].visible_to_students = false;
     if (mode === "duplicate") headers.push({...headers[4],id:"conflict"});
     if (mode === "file") headers[4].file_url = "/not-a-workbook";
