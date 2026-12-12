@@ -232,6 +232,26 @@ it("only links reviewed notes to their verified ungraded numbers",()=>{
       expect(n).not.toHaveProperty("solution");
     }
   });
+it("binds the escalator references to the fourteen reading items without inventing a key",()=>{
+  const sha="60dbcfde0718ad34a39200f4d8f48433ec3bc3ff964e6c532dcee90c8482cb92";
+  const release=releaseIndex.find(r=>r.sha256===sha)!;
+  expect(release).toMatchObject({code:"Б.9.1",graded:117,total:131});
+  const expected=[1,2,32,49,57,67,74,92,107,120,123,124,130,131];
+  const notes=Array.from({length:release.total},(_,i)=>readingNoteFor(sha,i+1)).filter(Boolean);
+  expect(notes.map(n=>n!.number)).toEqual(expected);
+  expect(notes.flatMap(n=>n!.sources)).toHaveLength(30);
+  for(const note of notes){
+    expect(Object.keys(note!).sort()).toEqual(["number","sources","why"]);
+    expect(note!.sources.length).toBeGreaterThan(0);
+    expect(note!.sources.every(validCitation)).toBe(true);
+    expect(note!.why.trim().length).toBeGreaterThan(0);
+  }
+  const review=readingNoteFor(sha,49)!;
+  expect(review.sources.map(s=>s.citation)).toEqual(["Федеральный закон № 116-ФЗ, ст. 7, п. 2, абз. 4","Приказ № 420, п. 4, абз. 4","Приказ № 488, п. 181, для сопоставления · PDF, с. 53"]);
+  expect(review.why).toContain("свыше 10 лет");
+  expect(readingNoteFor("a".repeat(64),49)).toBeUndefined();
+});
+
 it("binds oil and gas reading notes to the twenty ungraded slots of edition five only",()=>{
   const editions=releaseIndex.filter(r=>r.code==="Б.2.1");
   const current="1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61";
