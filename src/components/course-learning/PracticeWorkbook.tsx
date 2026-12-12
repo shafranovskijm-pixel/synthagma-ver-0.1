@@ -9,6 +9,7 @@ import {
 } from "@/lib/practiceWorkbook";
 
 import {usePracticeSync, type PracticeSyncScope} from "@/lib/usePracticeSync";
+import { readCourseMaterial } from "@/lib/readCourseMaterial";
 type Sync = Omit<PracticeSyncScope, "sha256">;
 interface Props { releases: WorkbookRelease[]; sync?: Sync; scope?: string; close: () => void }
 const formatDate = (date: string) => new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
@@ -48,9 +49,9 @@ function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases
     setError(false);
     void (async () => {
       const {supabase} = await import("@/integrations/supabase/client");
-      const result = await supabase.from("course_documents").select("description")
+      const result = await readCourseMaterial(() => supabase.from("course_documents").select("description")
         .eq("course_id", release.course).eq("id", release.document).eq("type", WORKBOOK_TYPE)
-        .eq("visible_to_students", true).is("file_url", null).maybeSingle();
+        .eq("visible_to_students", true).is("file_url", null).maybeSingle(), () => active);
       if (!active) return;
       if (result.error || !result.data?.description) throw Error("unavailable");
       const verified = await readWorkbook(result.data.description, release);
@@ -82,7 +83,7 @@ const modes = ["Все", "Без ответа", "Ошибки", "Закладк�
 type Mode = typeof modes[number];
 
 export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope}) {
-  const {state, setState, volatile, status} = usePracticeSync(book, storageKey, sync);
+  const {state, setState, volatile, status, flush} = usePracticeSync(book, storageKey, sync);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const current = answering ?? state.current;
@@ -212,6 +213,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
         <p>{!storageKey ? "Предпросмотр без сохранения." : status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
           status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>
+        {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}
       </div>
     </div>
     {!list && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
