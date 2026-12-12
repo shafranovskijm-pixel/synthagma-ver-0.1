@@ -35,12 +35,22 @@ function seed(state?: DrillState): Marks {
   return m;
 }
 
+// Б.2.1 appends read-only slots after the immutable graded base. A browser
+// without the supplement must retain the full profile's coordinates without
+// presenting missing cards or ever accepting marks for answers on them.
+function validSlot(book: Workbook, n: number) {
+  if (!Number.isSafeInteger(n) || n < 1) return false;
+  if (book.cards[n - 1]?.number === n) return true;
+  return book.code === "Б.2.1" && n > book.cards.length &&
+    Number.isSafeInteger(book.total) && n <= (book.total ?? 0);
+}
+
 function decode(raw: unknown, book: Workbook): Marks {
   const m = raw as Marks;
   const valid = (x: unknown) => Array.isArray(x) && x.length === 3 && Number.isSafeInteger(x[0])
     && x[0] >= 0 && x[0] <= Date.now() + 86400000 && typeof x[1] === "string"
     && (x[0] === 0 ? x[1] === "" : /^[a-f0-9]{16}$/.test(x[1]));
-  if (m?.v !== 1 || !valid(m.current) || !Number.isInteger(m.current[2]) || !book.cards[m.current[2] - 1])
+  if (m?.v !== 1 || !valid(m.current) || !validSlot(book, m.current[2]))
     throw Error("invalid_position");
   const clean = seed();
   clean.current = m.current;
@@ -48,18 +58,18 @@ function decode(raw: unknown, book: Workbook): Marks {
     if (!m[field] || typeof m[field] !== "object" || Array.isArray(m[field])) throw Error("invalid_marks");
     for (const [key, x] of Object.entries(m[field])) {
       const card = book.cards[+key - 1];
-      if (!card || String(card.number) !== key || !valid(x) || typeof x[2] !== "boolean"
-        || (field === "results" && !isExercise(card))) throw Error("invalid_mark");
+      if (!validSlot(book, +key) || String(+key) !== key || !valid(x) || typeof x[2] !== "boolean"
+        || (field === "results" && (!card || !isExercise(card)))) throw Error("invalid_mark");
       clean[field][+key] = x;
     }
   }
   return clean;
 }
 
-function project(m: Marks): DrillState {
-  const state: DrillState = { current: m.current[2], results: {}, saved: [] };
+function project(m: Marks, visible = Infinity): DrillState {
+  const state: DrillState = { current: m.current[2] <= visible ? m.current[2] : 1, results: {}, saved: [] };
   for (const [key, value] of Object.entries(m.results)) state.results[+key] = value[2];
-  for (const [key, value] of Object.entries(m.saved)) if (value[2]) state.saved.push(+key);
+  for (const [key, value] of Object.entries(m.saved)) if (value[2] && +key <= visible) state.saved.push(+key);
   return state;
 }
 
@@ -129,7 +139,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     return seed(restoreDrill(book, key));
   };
   let marks = load();
-  let snapshot: Snapshot = {state: project(marks), volatile: false, status: path ? "syncing" : "local"};
+  let snapshot: Snapshot = {state: project(marks, book.cards.length), volatile: false, status: path ? "syncing" : "local"};
   let timer: ReturnType<typeof setTimeout> | undefined;
   let mounted = false;
   let dirty = false;
@@ -145,7 +155,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
         volatile = false;
       } catch { volatile = true; }
     }
-    snapshot = {state: project(marks), status, volatile};
+    snapshot = {state: project(marks, book.cards.length), status, volatile};
     listeners.forEach(listener => listener());
   }
 

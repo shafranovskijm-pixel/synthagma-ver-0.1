@@ -215,3 +215,86 @@ it("recovers from a transient read and never overwrites an unread server state",
   expect(r.result.current.status).toBe("synced");
 });
 
+// The Б.2.1 supplement appends reading slots. Losing access to the extra
+// document temporarily does not change the base digest or renumber exercises.
+const fullB21: Workbook = {...book, code:"Б.2.1", total:3, cards:[
+  {...exercise, sourceNumber:1},
+  {...exercise, number:2, sourceNumber:3},
+  {number:3, sourceNumber:2, page:1, prompt:"additional reading"},
+]};
+const baseB21: Workbook = {...fullB21, cards:fullB21.cards.slice(0,2)};
+const startB21 = (edition:Workbook, key="b21") => renderHook(()=>usePracticeSync(edition,key,scope));
+const extraMarks = {
+  v:1, current:[100,"1234567890abcdef",3],
+  saved:{3:[101,"1234567890abcdef",true]}, results:{1:[102,"1234567890abcdef",true]},
+};
+const editBase = (r:ReturnType<typeof startB21>) => act(()=>r.result.current.setState(prev=>({
+  ...prev, results:{1:false,2:true}, saved:[2],
+})));
+
+it("syncs both Б.2.1 exercises without overwriting a remote reading position or bookmark",async()=>{
+  m.download.mockResolvedValue(blob(JSON.stringify(extraMarks)));
+  const base=startB21(baseB21); await flush(base);
+  expect(base.result.current.status).toBe("synced");
+  expect([1,2]).toContain(base.result.current.state.current);
+  expect(base.result.current.state.saved).toEqual([]);
+  expect(base.result.current.state.results).toEqual({1:true});
+  expect(m.upload).not.toHaveBeenCalled();
+  editBase(base); await flush(base);
+  expect(base.result.current.status).toBe("synced");
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  const [path,payload]=m.upload.mock.calls[0];
+  const merged=JSON.parse(payload);
+  expect(merged.current).toEqual(extraMarks.current);
+  expect(merged.saved[3]).toEqual(extraMarks.saved[3]);
+  expect(merged.saved[2][2]).toBe(true);
+  expect(merged.results[1][2]).toBe(false);
+  expect(merged.results[2][2]).toBe(true);
+  expect(merged.results[3]).toBeUndefined();
+  base.unmount();
+  m.download.mockResolvedValue(blob(payload));
+  const full=startB21(fullB21,"b21-other-device"); await flush(full);
+  expect(m.download).toHaveBeenLastCalledWith(path);
+  expect(full.result.current.state).toEqual({current:3,saved:[2,3],results:{1:false,2:true}});
+  expect(m.upload).toHaveBeenCalledTimes(1);
+});
+
+it("retains local Б.2.1 reading marks through a base-only session when the network is unavailable",async()=>{
+  m.download.mockResolvedValueOnce(blob(JSON.stringify(extraMarks)))
+    .mockResolvedValue({data:null,error:{message:"Failed to fetch"}});
+  const full=startB21(fullB21); await flush(full);
+  expect(full.result.current.state).toEqual({current:3,saved:[3],results:{1:true}});
+  full.unmount();
+  vi.useFakeTimers();
+  const drain=async (r:ReturnType<typeof startB21>)=>act(async()=>{
+    const done=r.result.current.flush();
+    await vi.advanceTimersByTimeAsync(2500);
+    await done;
+  });
+  const base=startB21(baseB21); await drain(base);
+  expect(base.result.current.status).toBe("offline");
+  expect([1,2]).toContain(base.result.current.state.current);
+  expect(base.result.current.state.saved).toEqual([]);
+  editBase(base); await drain(base);
+  expect(base.result.current.state.results).toEqual({1:false,2:true});
+  base.unmount();
+  const restored=startB21(fullB21); await drain(restored);
+  expect(restored.result.current.status).toBe("offline");
+  expect(restored.result.current.state).toEqual({current:3,saved:[2,3],results:{1:false,2:true}});
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["out-of-range position",{current:[100,"1234567890abcdef",4]}],
+  ["out-of-range bookmark",{saved:{4:[101,"1234567890abcdef",true]}}],
+  ["score for reading slot",{results:{3:[102,"1234567890abcdef",false]}}],
+] as const)("rejects a Б.2.1 %s even with a missing supplement",async(_label,change)=>{
+  m.download.mockResolvedValue(blob(JSON.stringify({...extraMarks,...change})));
+  const base=startB21(baseB21); await flush(base);
+  expect(base.result.current.status).toBe("offline");
+  expect(base.result.current.state).toEqual({current:1,saved:[],results:{}});
+  editBase(base); await flush(base);
+  expect(base.result.current.status).toBe("offline");
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
