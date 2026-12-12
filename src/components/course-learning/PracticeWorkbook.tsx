@@ -14,10 +14,42 @@ type Sync = Omit<PracticeSyncScope, "sha256">;
 interface Props { releases: WorkbookRelease[]; sync?: Sync; scope?: string; close: () => void }
 const formatDate = (date: string) => new Date(date).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow" });
 
+// Wake at the actual boundary, including in an already-open picker. The
+// periodic check also accounts for clock changes and resumed background tabs.
+function useRevisionClock(deadline: number) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const current = Date.now();
+      setNow(current);
+      if (Number.isFinite(deadline) && current < deadline) timer = window.setTimeout(tick, Math.min(deadline - current, 30000));
+    };
+    tick();
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [deadline]);
+  return now;
+}
+
 export default function PracticeWorkbook({releases, scope, sync, close}: Props) {
   const [chosen, setChosen] = useState<string>();
   const release = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
-  if (!release) return <Dialog open onOpenChange={open => { if (!open) close(); }}>
+  if (!release) return <AreaPicker releases={releases} choose={setChosen} close={close}/>;
+  return <BookDialog key={release.document} release={release} close={close} scope={scope} sync={sync}
+    choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
+}
+
+function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close"> & {choose: (id: string) => void}) {
+  const nextExpiry = Math.min(...releases.map(r => Date.parse(r.expires ?? "")).filter(t => t > Date.now()));
+  const now = useRevisionClock(nextExpiry);
+  return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="max-h-[92dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl">
       <DialogHeader className="text-left">
         <DialogTitle>Выберите область подготовки</DialogTitle>
@@ -25,16 +57,16 @@ export default function PracticeWorkbook({releases, scope, sync, close}: Props) 
       </DialogHeader>
       <div className="space-y-2">{releases.map(r => <button type="button" key={r.document}
           className="flex w-full items-start gap-3 rounded-xl border p-3 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={() => setChosen(r.document)}>
+          onClick={() => choose(r.document)}>
         <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary">{r.code}</span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
-          <span className="text-xs text-muted-foreground">С проверкой ответа · {r.graded} из {r.total}</span>
+          <span className="text-xs text-muted-foreground">{r.expires && !(now < Date.parse(r.expires))
+            ? "На пересмотре · Для чтения " + r.total
+            : "С проверкой ответа · " + r.graded + " из " + r.total}</span>
         </span><ArrowRight className="mt-1 h-4 w-4 shrink-0"/>
       </button>)}</div>
     </DialogContent>
   </Dialog>;
-  return <BookDialog key={release.document} release={release} close={close} scope={scope} sync={sync}
-    choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
 }
 
 function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases"> & {
@@ -98,18 +130,14 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const [mode, setMode] = useState<Mode>("Все");
   const [list, setList] = useState(false);
   const [query, setQuery] = useState("");
-  const [now, setNow] = useState(Date.now);
+  const deadline = Date.parse(book.expires);
+  const now = useRevisionClock(deadline);
+  const [expiredAtSubmit, setExpiredAtSubmit] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const group = useId();
 
   useEffect(() => { setChecked(false); setSelected([]); }, [current]);
-  useEffect(() => {
-    const syncTime = () => setNow(Date.now());
-    const timer = window.setInterval(syncTime, 30000);
-    window.addEventListener("focus", syncTime);
-    return () => { clearInterval(timer); window.removeEventListener("focus", syncTime); };
-  }, []);
   useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [current, list]);
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
@@ -118,15 +146,17 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
   const marked = state.saved.includes(card.number);
-  const expired = now >= Date.parse(book.expires);
+  const expired = expiredAtSubmit || !(now < deadline);
+  const available = expired ? 0 : count;
+  const currentMode = expired && mode === "Без ответа" ? "Для чтения" : mode;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const graded = isExercise(card) && !expired;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const matches = book.cards.filter(item => {
-    if (mode === "Закладки") return state.saved.includes(item.number);
-    if (mode === "Ошибки") return state.results[item.number] === false;
-    if (mode === "Без ответа") return isExercise(item) && state.results[item.number] === undefined;
-    if (mode === "Для чтения") return !isExercise(item);
+    if (currentMode === "Закладки") return state.saved.includes(item.number);
+    if (currentMode === "Ошибки") return state.results[item.number] === false;
+    if (currentMode === "Без ответа") return !expired && isExercise(item) && state.results[item.number] === undefined;
+    if (currentMode === "Для чтения") return expired || !isExercise(item);
     return true;
   }).sort((a,b) => sourceNo(a)-sourceNo(b));
   const text = query.trim().toLowerCase();
@@ -139,7 +169,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   };
   const check = () => {
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
-    if (Date.now() >= Date.parse(book.expires)) { setNow(Date.now()); return; }
+    if (expired || !(Date.now() < deadline)) { setExpiredAtSubmit(true); return; }
     setChecked(true);
     setState(value => ({...value, current: card.number, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
   };
@@ -147,7 +177,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   return <>
     <div className="shrink-0 border-b px-4 py-2 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-        <span>Отвечено <b>{scores.length} из {count}</b> · Верно {correct}</span>
+        <span>{expired ? "Ранее отвечено" : "Отвечено"} <b>{scores.length} из {count}</b> · Верно {correct}</span>
         <Button type="button" variant="ghost" size="sm" className="h-8 text-primary" onClick={() => setList(!list)}>
           {list ? <ArrowLeft/> : <List/>}{list ? "К вопросу" : "Все вопросы"}{!list && " · " + book.cards.length}
         </Button>
@@ -155,11 +185,11 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
       <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width: (100*scores.length/count)+"%"}} /></div>
     </div>
     <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
-      {expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре. Доступно только чтение вопросов.</p>}
+      {expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
       {list ? <div className="space-y-3">
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
-        <div className="flex flex-wrap gap-1">{modes.map(m =>
-          <Button size="sm" variant={m === mode ? "default" : "outline"} key={m} aria-pressed={m === mode} onClick={() => {setMode(m); setQuery("");}}>
+        <div className="flex flex-wrap gap-1">{modes.filter(m => !expired || m !== "Без ответа").map(m =>
+          <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setMode(m); setQuery("");}}>
             {m}{m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
         {!filtered.length && <p role="status" className="py-4 text-sm text-muted-foreground">{query ? "В этой подборке совпадений нет." : "Здесь пока нет вопросов."}</p>}
@@ -167,12 +197,15 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
             <span className="shrink-0 font-semibold text-primary">№ {q.sourceNumber ?? q.number}</span>
             <span className="min-w-0 flex-1">{q.prompt}
-              <span className="block text-xs text-muted-foreground">{!isExercise(q) ? "Только чтение" : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
+              <span className="block text-xs text-muted-foreground">{expired
+                ? (state.results[q.number] === false ? "Только чтение · Ранее была ошибка" :
+                  state.results[q.number] ? "Только чтение · Ранее верно" : "Только чтение")
+                : !isExercise(q) ? "Только чтение" : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
             </span>{state.saved.includes(q.number) && <Bookmark size={15} aria-label="В закладках"/>}
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary">Вопрос № {card.sourceNumber ?? card.number}{mode !== "Все" && " · "+mode}</p>
+          <p className="text-sm font-semibold text-primary">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && " · "+currentMode}</p>
           <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
             ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
           }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>
@@ -211,10 +244,10 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
         </div>}
       </>}
       <div className="mt-5 space-y-1 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
-        {book.kind === "authored" ? <p>Практикум СИНТАГМЫ · Авторские учебные ситуации. Подготовлено {formatDate(book.observedAt)}. Основание открывается после ответа.</p> : <>
+        {book.kind === "authored" ? <p>Практикум СИНТАГМЫ · Авторские учебные ситуации. Подготовлено {formatDate(book.observedAt)}. {!expired && "Основание открывается после ответа."}</p> : <>
           <a href={book.source+(list || !card.page ? "" : "#page="+card.page)} className={linkStyle} target="_blank" rel="noopener noreferrer"><BookOpen size={15}/>{list || !card.page ? "Перечень Ростехнадзора" : "Исходный вопрос в PDF"}<ExternalLink size={13}/></a>
           <p>Оригинал получен {formatDate(book.observedAt)}. Варианты и разборы подготовлены СИНТАГМОЙ.</p>
-          <p>В перечне {book.total ?? book.cards.length} · С проверкой {count} · Для чтения {book.cards.length-count}
+          <p>В перечне {book.total ?? book.cards.length} · С проверкой {available} · Для чтения {book.cards.length-available}
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}

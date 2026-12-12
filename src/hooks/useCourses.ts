@@ -12,6 +12,7 @@ import {
   deleteCourse,
   publishCourse,
   duplicateCourse,
+  PracticeCopyError,
   createCategory,
   updateCategory,
   deleteCategory
@@ -293,7 +294,18 @@ export function useCourses(organizationId: string | null, options?: UseCoursesOp
   }, [invalidateCourseOverview]);
 
   const duplicate = useCallback(async (courseId: string): Promise<Course | null> => {
-    const course = await duplicateCourse(courseId);
+    let course: Course | null;
+    try {
+      course = await duplicateCourse(courseId);
+    } catch (error) {
+      if (!(error instanceof PracticeCopyError)) throw error;
+      if (error.draftCreated) {
+        setRefreshKey(prev => prev + 1);
+        invalidateSummaryAndOverview();
+      }
+      toast.error(error.message);
+      return null;
+    }
     if (course) {
       toast.success("Курс скопирован");
       setRefreshKey(prev => prev + 1);

@@ -204,6 +204,61 @@ export async function publishCourse(courseId: string, isPublished: boolean): Pro
   return !error && data?.is_published === isPublished;
 }
 
+// A local draft can inherit reviewed teaching documents, never an order or
+// practice marks. Do not opt other tenants or transferred courses into this pilot.
+const practiceOwner = "cdd87239-1b04-47c9-8cd6-7ad57af4c54b";
+type DraftPracticeDocument = {
+  name: string;
+  type: string;
+  description: string;
+  visible_to_students: true;
+  allow_download: false;
+  sort_order: number;
+};
+export class PracticeCopyError extends Error {
+  constructor(readonly draftCreated: boolean) {
+    super(draftCreated
+      ? "Черновик создан, но перенос тренажёра не подтверждён. Проверьте черновик перед публикацией."
+      : "Не удалось проверить тренажёр исходного курса. Копия не создана.");
+  }
+}
+
+async function prepareDraftPractice(course: {
+  id: string; title: string; source_course_id: string | null;
+}): Promise<{origin: string; documents: DraftPracticeDocument[]} | null> {
+  const { classifiedCourseOrigin } = await import("@/lib/courseClassification");
+  const origin = classifiedCourseOrigin(course.title, course.id, course.source_course_id);
+  if (!origin) return null;
+  const { releaseIndex } = await import("@/lib/practiceReleaseIndex");
+  const expected = releaseIndex.filter(r => r.course === origin);
+  if (!expected.length) return null;
+
+  const { WORKBOOK_TYPE, availableWorkbooks, readWorkbook } = await import("@/lib/practiceWorkbook");
+  const { data, error } = await supabase.from("course_documents")
+    .select("id,course_id,name,type,description,sort_order,file_url,library_document_id,library_category,module_id,visible_to_students,allow_download")
+    .eq("course_id", course.id).eq("type", WORKBOOK_TYPE).eq("visible_to_students", true);
+  if (error || !data) throw new PracticeCopyError(false);
+  const visible = data.filter(d => d.course_id === course.id && d.type === WORKBOOK_TYPE &&
+    d.visible_to_students && d.file_url === null && d.library_document_id === null &&
+    d.library_category === null && d.module_id === null && d.allow_download === false);
+  const releases = availableWorkbooks(course.id, visible.map(d => ({...d,documentType:d.type})), course.title, course.source_course_id);
+  if (!releases.length) return null;
+  const documents: DraftPracticeDocument[] = [];
+  const getBody = (id: string, label?: string) => {
+    const d = visible.find(doc => doc.id === id);
+    if (!d?.description || (label && d.name !== label)) throw new PracticeCopyError(false);
+    documents.push({name:d.name, type:WORKBOOK_TYPE, description:d.description,
+      visible_to_students:true, allow_download:false, sort_order:d.sort_order});
+    return d.description;
+  };
+  for (const release of releases) {
+    const body = getBody(release.document, release.label);
+    const extra = release.readingDocument ? getBody(release.readingDocument) : undefined;
+    await readWorkbook(body, release, extra);
+  }
+  return {origin, documents};
+}
+
 export async function duplicateCourse(
   courseId: string,
   targetOrganizationId?: string
@@ -220,11 +275,20 @@ export async function duplicateCourse(
   const destOrgId = targetOrganizationId || original.organization_id;
   const isTransfer = !!targetOrganizationId && targetOrganizationId !== original.organization_id;
 
+  let practice: Awaited<ReturnType<typeof prepareDraftPractice>> = null;
+  if (!isTransfer && destOrgId === practiceOwner && original.id === courseId && !original.source_order_id) {
+    try {
+      practice = await prepareDraftPractice(original);
+    } catch {
+      throw new PracticeCopyError(false);
+    }
+  }
   // Create new course
   const { data: newCourse, error } = await supabase
     .from("courses")
     .insert({
       organization_id: destOrgId,
+      ...(practice ? { source_course_id: practice.origin } : {}),
       title: isTransfer ? original.title : `${original.title} (копия)`,
       description: original.description,
       category_id: original.category_id,
@@ -333,6 +397,24 @@ export async function duplicateCourse(
     }
   }
 
+  if (practice) {
+    try {
+      if (newCourse.organization_id !== destOrgId || newCourse.source_course_id !== practice.origin ||
+          newCourse.id === original.id || newCourse.source_order_id || newCourse.is_published !== false) {
+        throw new PracticeCopyError(true);
+      }
+      // One atomic batch. Never retry an uncertain insert or delete a created draft.
+      const insert = practice.documents.map(d => ({...d,course_id:newCourse.id}));
+      const {data, error} = await supabase.from("course_documents").insert(insert)
+        .select("id,course_id,name,visible_to_students,allow_download");
+      if (error || data?.length !== insert.length || !insert.every(d => data.some(row =>
+          row.course_id === newCourse.id && row.name === d.name && row.visible_to_students && !row.allow_download))) {
+        throw new PracticeCopyError(true);
+      }
+    } catch {
+      throw new PracticeCopyError(true);
+    }
+  }
   return newCourse as Course;
 }
 

@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
-import {Drill} from "../PracticeWorkbook";
+import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import {availableWorkbooks, findWorkbook, restoreDrill, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
 
@@ -12,7 +12,7 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
   sourceHash:"hash", observedAt:"2026-12-06T19:26:43Z", reviewDue:"2026-12-11", expires:"2099-01-01T00:00:00Z",
   cards:[single, {...single,number:2,prompt:"Два ответа",context:"Учебное условие",choices:["А","Б","В"],solution:[0,2]}, {number:3,prompt:"Без ключа",page:2}]};
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
-afterEach(()=>{ cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(()=>{ cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); });
 
 it("binds reading only to its own visible assignment, including in a catalogue copy",()=>{
   const area = releaseIndex.find(x=>x.code==="Б.2.1")!;
@@ -104,4 +104,62 @@ it("reads expired editions without scoring and tolerates unavailable storage",()
   expect(screen.getByText(/на пересмотре/)).toBeInTheDocument();
   expect(screen.getByText(/не сохранил/)).toBeInTheDocument();
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
+const cutoff = "2026-12-31T21:00:00Z";
+const beforeCutoff = () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(Date.parse(cutoff) - 1500));
+};
+it("switches an open area picker exactly at the Moscow deadline and retains the later edition",()=>{
+  beforeCutoff();
+  const releases = releaseIndex.filter(r=>r.code==="Б.9.3" || r.code==="Б.1.1");
+  render(<PracticeWorkbook releases={releases} close={()=>{}}/>);
+  expect(screen.getByRole("button",{name:/Б\.9\.3 .*С проверкой ответа · 221 из 226/})).toBeVisible();
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(screen.getByRole("button",{name:/Б\.9\.3 .*На пересмотре · Для чтения 226/})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Б\.1\.1 .*С проверкой ответа · 171 из 176/})).toBeVisible();
+});
+it("keeps previous scores and bookmarks on expiry, moving the unanswered filter to read-only",()=>{
+  beforeCutoff();
+  localStorage.setItem("history",JSON.stringify({current:1,saved:[2],results:{1:false}}));
+  const edition={...book,expires:cutoff};
+  render(<Drill book={edition} storageKey="history"/>);
+  click(/Все вопросы/); click("Без ответа");
+  expect(screen.getByText("Два ответа")).toBeVisible();
+  expect(screen.queryByText("Найдите документ")).not.toBeInTheDocument();
+  act(()=>vi.advanceTimersByTime(1499));
+  expect(screen.getByText(/С проверкой 2 · Для чтения 1/)).toBeVisible();
+  act(()=>vi.advanceTimersByTime(1));
+  expect(screen.getByText(/на пересмотре с 01\.01\.2027/)).toBeVisible();
+  expect(screen.getByText(/С проверкой 0 · Для чтения 3/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Для чтения"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("button",{name:"Без ответа"})).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button",{name:/Только чтение/})).toHaveLength(3);
+  expect(screen.getByText(/Ранее отвечено/)).toBeVisible();
+  click("Ошибки · 1");click(/Найдите документ/);
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  click(/Все вопросы/); click("Закладки · 1");
+  expect(screen.getByText("Два ответа")).toBeVisible();
+  expect(restoreDrill(edition, "history")).toEqual({current:1,saved:[2],results:{1:false}});
+});
+it("refuses to grade a previously selected answer if the timer was asleep at expiry",()=>{
+  beforeCutoff();
+  const edition={...book,expires:cutoff};
+  render(<Drill book={edition} storageKey="pending"/>);
+  fireEvent.click(screen.getByLabelText("Второй"));
+  vi.setSystemTime(new Date(cutoff));
+  click("Проверить ответ");
+  expect(screen.getByText(/на пересмотре/)).toBeVisible();
+  expect(screen.queryByText(single.why)).not.toBeInTheDocument();
+  expect(restoreDrill(edition,"pending").results).toEqual({});
+});
+it("does not promise explanations or show a partial count after expiry",()=>{
+  const numbered=Array.from({length:405},(_,i)=>i<278?{...single,number:i+1}:{number:i+1,page:5,prompt:"Чтение"});
+  const past={...book,expires:"2020-01-01T00:00:00Z"};
+  const view=render(<Drill book={{...past,cards:numbered,total:405}}/>);
+  expect(screen.getByText(/В перечне 405 · С проверкой 0 · Для чтения 405/)).toBeVisible();
+  view.unmount();
+  render(<Drill book={{...past,kind:"authored"}}/>);
+  expect(screen.queryByText(/Основание открывается/)).not.toBeInTheDocument();
 });

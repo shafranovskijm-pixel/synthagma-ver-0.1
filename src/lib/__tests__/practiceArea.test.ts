@@ -1,5 +1,6 @@
-import {describe, expect, it} from 'vitest';
-import {availableWorkbooks, validCitation, WORKBOOK_TYPE} from '../practiceWorkbook';
+import {createHash, webcrypto} from 'node:crypto';
+import {describe, expect, it, vi} from 'vitest';
+import {availableWorkbooks, readWorkbook, validCitation, WORKBOOK_TYPE} from '../practiceWorkbook';
 import {releaseIndex} from '../practiceReleaseIndex';
 import {matchesClassifiedCourse} from '../courseClassification';
 
@@ -29,6 +30,41 @@ describe('independent practice assignments',()=>{
     expect(new Set(releaseIndex.map(r=>r.document)).size).toBe(releaseIndex.length);
     expect(new Set(releaseIndex.map(r=>r.course)).size).toBe(18);
     for (const r of releaseIndex) expect(r.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it('honours independently registered programmes even if a conflicting source is supplied',()=>{
+    const registered = '6959da6e-a8c7-5243-bf85-0f66e62fd413';
+    const local = {...docs[0], id:'local', file_url:null};
+    expect(availableWorkbooks(registered,[{...local,course_id:registered}],title,area.course)).toEqual([]);
+    expect(availableWorkbooks('copy',[{...local,course_id:'copy'}],'Б.9 · '+title,area.course)).toHaveLength(1);
+    expect(availableWorkbooks('copy',[{...local,course_id:'copy'}],title,registered)).toEqual([]);
+    expect(availableWorkbooks('copy',[{...local,course_id:'copy'}],title,'missing')).toEqual([]);
+    expect(availableWorkbooks('copy',[{...local,course_id:'copy'}],'Б.9.3 · '+title,area.course)).toEqual([]);
+  });
+  it.each(['','/private/object','https://example.test/workbook'])('rejects file-backed assignments and supplements (%s)', file_url=>{
+    const oil = releaseIndex.find(r=>r.code === 'Б.2.1')!;
+    const oilTitle = 'Требования промышленной безопасности в нефтяной и газовой промышленности';
+    for (const id of [oil.course,'copy']) {
+      const base = {...docs[0],course_id:id,id:id===oil.course?oil.document:'local',name:oil.label,file_url:null};
+      const extra = {...base,id:id===oil.course?'08c1237a-9b54-4a5b-8ecb-11e135594172':'extra',
+        name:'Б.2.1 · Дополнение к перечню для чтения'};
+      expect(availableWorkbooks(id,[base,extra],oilTitle,oil.course)[0].readingDocument).toBe(extra.id);
+      expect(availableWorkbooks(id,[base,{...extra,file_url}],oilTitle,oil.course)[0].readingDocument).toBeUndefined();
+      expect(availableWorkbooks(id,[{...base,file_url},extra],oilTitle,oil.course)).toEqual([]);
+    }
+  });
+  it('checks the exact registered expiry even when the workbook digest matches', async()=>{
+    const expires = '2027-01-01T00:00:00+03:00';
+    const body = JSON.stringify({schema:1,code:'test',kind:'authored',revision:'1',observedAt:'2026-12-12',
+      reviewDue:'2026-12-19',expires,cards:[{number:1,page:0,prompt:'Question',choices:['a','b'],solution:[0],
+        why:'Explanation',sources:[{citation:'Article',url:'https://minjust.consultant.ru/files/11#page=3'}]}]});
+    const release = {kind:'authored' as const,document:'doc',course:'copy',code:'test',
+      sha256:createHash('sha256').update(body).digest('hex')};
+    vi.stubGlobal('crypto', webcrypto);
+    try {
+      await expect(readWorkbook(body, release)).resolves.toMatchObject({expires});
+      await expect(readWorkbook(body, {...release,expires})).resolves.toMatchObject({expires});
+      await expect(readWorkbook(body, {...release,expires:'2026-12-31T21:00:00Z'})).rejects.toThrow('workbook_expiry_mismatch');
+    } finally { vi.unstubAllGlobals(); }
   });
   it.each(['https://minjust.consultant.ru.evil.test/files/11#page=3','https://publication.pravo.gov.ru/file/pdf?eoNumber=0001202012230013&other=1','javascript:void(0)','http://example.org','https://www.consultant.ru/redirect'])('rejects %s',url=>{
     expect(validCitation({url,citation:'ст. 2'})).toBe(false);
