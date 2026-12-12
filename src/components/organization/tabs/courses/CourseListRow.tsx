@@ -58,7 +58,7 @@ export function SortableCourseListRow({ course, isSelected, onToggleSelect, onCl
               onClick();
             }}
           >
-            {classifiedCourseTitle(course.title, course.id)}
+            {classifiedCourseTitle(course.title, course.id, course.source_course_id)}
           </a>
           {course.description && (
             <div className="text-sm text-muted-foreground line-clamp-1">{course.description}</div>

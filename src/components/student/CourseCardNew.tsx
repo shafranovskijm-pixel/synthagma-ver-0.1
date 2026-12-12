@@ -7,6 +7,7 @@ import { proxiedAssetUrl } from "@/utils/proxyFetch";
 
 interface CourseCardNewProps {
   id: string;
+  sourceCourseId?: string | null;
   title: string;
   description?: string | null;
   coverImageUrl?: string | null;
@@ -25,11 +26,11 @@ interface CourseCardNewProps {
 }
 
 export function CourseCardNew({
-  id, title: originalTitle, description, coverImageUrl, categoryName, categoryColor,
+  id, sourceCourseId, title: originalTitle, description, coverImageUrl, categoryName, categoryColor,
   duration, price, progress, totalLessons, completedLessons,
   status = "not_enrolled", needsVideoId, onClick, onBuy, onEnroll,
 }: CourseCardNewProps) {
-  const title = classifiedCourseTitle(originalTitle, id);
+  const title = classifiedCourseTitle(originalTitle, id, sourceCourseId);
   const isEnrolled = status === "in_progress" || status === "completed";
   const isPaid = price != null && price > 0;
 

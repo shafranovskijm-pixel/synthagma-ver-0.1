@@ -12,6 +12,27 @@ const publicId = '6959da6e-a8c7-5243-bf85-0f66e62fd413';
 const newLifting = 'Новые · ' + lifting.replace('подъемным', 'подъёмным');
 
 describe('course classification', () => {
+  it('shows the direct source code on a verified copy and keeps only the source aliases', () => {
+    expect(classifiedCourseTitle(lifting, 'copy', liftingId)).toBe('Б.9 · ' + lifting);
+    expect(classifiedCourseTitle('Б.9 · ' + lifting, 'copy', liftingId)).toBe('Б.9 · ' + lifting);
+    expect(matchesClassifiedCourse(lifting, 'Б.9.3', 'copy', liftingId)).toBe(true);
+    expect(matchesClassifiedCourse(lifting, 'B.9.8 подъемным', 'copy', liftingId)).toBe(true);
+    expect(matchesClassifiedCourse(lifting, 'Б.9.30', 'copy', liftingId)).toBe(false);
+    expect(matchesClassifiedCourse(lifting, 'Б.9.4', 'copy', liftingId)).toBe(false);
+    expect(matchesClassifiedCourse(newLifting, 'Б.9.3', 'copy', publicId)).toBe(false);
+    expect(matchesClassifiedCourse(newLifting, 'Б.9.3', publicId, liftingId)).toBe(false);
+  });
+
+  it('does not infer a source from a similar name, a stale alias or a missing copy', () => {
+    const renamed = lifting + ' в метро';
+    expect(classifiedCourseTitle(renamed, 'copy', liftingId)).toBe(renamed);
+    expect(classifiedCourseTitle(lifting, null, liftingId)).toBe(lifting);
+    expect(matchesClassifiedCourse(renamed, 'Б.9.3', 'copy', liftingId)).toBe(false);
+    expect(matchesClassifiedCourse(lifting, 'Б.9.3', 'copy', null)).toBe(false);
+    expect(matchesClassifiedCourse(lifting, 'Б.9.3', 'copy', 'unknown')).toBe(false);
+    expect(classifiedCourseTitle(lifting, '168cd8e0-6c32-4f2c-ac6a-fc567649ab8d', liftingId)).toBe(lifting);
+  });
+
   it('requires both a verified ID and the complete title, even for another copy of the same course', () => {
     expect(classifiedCourseTitle(lifting)).toBe(lifting);
     expect(classifiedCourseTitle(lifting, 'other')).toBe(lifting);

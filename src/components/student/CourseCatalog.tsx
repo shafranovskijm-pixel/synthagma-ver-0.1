@@ -7,6 +7,7 @@ import { CourseCardNew } from "./CourseCardNew";
 
 interface CatalogCourse {
   id: string;
+  source_course_id?: string | null;
   title: string;
   description: string | null;
   cover_image_url?: string | null;
@@ -30,6 +31,7 @@ interface CourseCatalogProps {
   onCourseClick: (courseId: string, isEnrolled: boolean) => void;
   enrolledCourses?: {
     id: string;
+    source_course_id?: string | null;
     title: string;
     description: string | null;
     duration: string | null;
@@ -67,7 +69,7 @@ export function CourseCatalog({
 
   const filtered = useMemo(() => {
     return availableCourses.filter(c => {
-      if (search && !matchesClassifiedCourse(c.title, search, c.id)) return false;
+      if (search && !matchesClassifiedCourse(c.title, search, c.id, c.source_course_id)) return false;
       if (selectedCategory && c.category_id !== selectedCategory) return false;
       return true;
     });
@@ -94,7 +96,7 @@ export function CourseCatalog({
   }, [filtered]);
 
   const visibleEnrolled = (enrolledCourses || []).filter(course =>
-    !search || matchesClassifiedCourse(course.title, search, course.id)
+    !search || matchesClassifiedCourse(course.title, search, course.id, course.source_course_id)
   );
   const hasEnrolled = visibleEnrolled.length > 0;
 
@@ -128,6 +130,7 @@ export function CourseCatalog({
               <CourseCardNew
                 key={course.id}
                 id={course.id}
+                sourceCourseId={course.source_course_id}
                 title={course.title}
                 description={course.description}
                 coverImageUrl={course.cover_image_url}
@@ -195,6 +198,7 @@ export function CourseCatalog({
                     <CourseCardNew
                       key={course.id}
                       id={course.id}
+                      sourceCourseId={course.source_course_id}
                       title={course.title}
                       description={course.description}
                       coverImageUrl={course.cover_image_url}

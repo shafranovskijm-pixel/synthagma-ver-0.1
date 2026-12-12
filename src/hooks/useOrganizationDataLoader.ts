@@ -180,7 +180,7 @@ export function useOrganizationDataLoader({ userId, onCategoriesLoaded }: UseOrg
           retryQuery(
             () => boundedQuery(supabase
               .from("courses")
-              .select("id, title, description, is_published, created_at, system_key, category_id, duration, frdo_duration_hours, training_form, cover_image_url, skip_video_identification, require_final_test_photo, sequential_lessons, allow_video_seek, price")
+              .select("id, source_course_id, title, description, is_published, created_at, system_key, category_id, duration, frdo_duration_hours, training_form, cover_image_url, skip_video_identification, require_final_test_photo, sequential_lessons, allow_video_seek, price")
               .eq("organization_id", orgId!)
               .order("created_at", { ascending: false })),
             "courses"
@@ -226,9 +226,10 @@ export function useOrganizationDataLoader({ userId, onCategoriesLoaded }: UseOrg
         // --- required: courses ---
         if (coursesResult.status === "fulfilled") {
           setCoursesError(null);
-          const rawCourses = (coursesResult.value || []) as Array<{ id: string; title: string; description: string | null; is_published: boolean; created_at: string; system_key: string | null; category_id: string | null; duration: string | null; frdo_duration_hours: number | null; training_form: string | null; cover_image_url: string | null; skip_video_identification: boolean | null; require_final_test_photo: boolean; sequential_lessons: boolean; allow_video_seek: boolean; price: number }>;
+          const rawCourses = (coursesResult.value || []) as Array<{ id: string; source_course_id: string | null; title: string; description: string | null; is_published: boolean; created_at: string; system_key: string | null; category_id: string | null; duration: string | null; frdo_duration_hours: number | null; training_form: string | null; cover_image_url: string | null; skip_video_identification: boolean | null; require_final_test_photo: boolean; sequential_lessons: boolean; allow_video_seek: boolean; price: number }>;
           setCourses(rawCourses.map((course) => ({
             id: course.id,
+            source_course_id: course.source_course_id ?? null,
             title: course.title,
             description: course.description,
             is_published: course.is_published,

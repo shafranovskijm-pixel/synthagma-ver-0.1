@@ -75,8 +75,12 @@ register('Минприроды № 755', 'Деятельность по сбор
   '5080f1d5-7fc1-58ef-9459-47a7d9c6205a');
 register('ОКПДТР 105432', 'Штамповщик 3-го разряда: листовая штамповка и контроль качества', '75d7f2be-83bc-4609-bca8-e07cc8cf56bc');
 
-function classification(title: string, courseId?: string | null) {
-  const known = courseId && labels.get(courseId.toLowerCase());
+function classification(title: string, courseId?: string | null, sourceCourseId?: string | null) {
+  if (!courseId) return;
+  // A copy has its own ID. Use only its direct source for display and search.
+  // An independently registered course always keeps its own programme scope.
+  const known = labels.get(courseId.toLowerCase()) ??
+    (typeof sourceCourseId === 'string' ? labels.get(sourceCourseId.toLowerCase()) : undefined);
   if (!known) return;
   const prefix = known.label + ' · ';
   const base = title.startsWith(prefix) ? title.slice(prefix.length) : title;
@@ -84,8 +88,8 @@ function classification(title: string, courseId?: string | null) {
   return { ...known, display: prefix + base };
 }
 
-export function classifiedCourseTitle(title: string, courseId?: string | null): string {
-  return classification(title, courseId)?.display ?? title;
+export function classifiedCourseTitle(title: string, courseId?: string | null, sourceCourseId?: string | null): string {
+  return classification(title, courseId, sourceCourseId)?.display ?? title;
 }
 
 /** Preserve each number as a segment so Б.1, Б.11 and Б.1.1 stay distinct. */
@@ -97,8 +101,8 @@ export function parseCourseCodeSearch(query: string) {
   return { code, rest: query.trim().slice(match[0].length).replace(/^[\s.·:–—-]+/, '') };
 }
 
-export function matchesClassifiedCourse(title: string, query: string, courseId?: string | null): boolean {
-  const match = classification(title, courseId);
+export function matchesClassifiedCourse(title: string, query: string, courseId?: string | null, sourceCourseId?: string | null): boolean {
+  const match = classification(title, courseId, sourceCourseId);
   const search = parseCourseCodeSearch(query);
   if (search) {
     const code = match?.label ?? parseCourseCodeSearch(title)?.code;

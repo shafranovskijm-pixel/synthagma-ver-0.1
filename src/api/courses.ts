@@ -73,7 +73,7 @@ export function courseCreationErrorMessage(error: unknown): string {
 export async function fetchCourses(organizationId: string): Promise<Course[]> {
   const { data: coursesData, error } = await supabase
     .from("courses")
-    .select("id, title, description, is_published, created_at, updated_at, organization_id, system_key, category_id, duration, skip_video_identification, require_final_test_photo, sequential_lessons, allow_video_seek, training_form, notify_on_completion, completion_notify_emails, cover_image_url, catalog_order, price, hidden_from_catalog")
+    .select("id, source_course_id, title, description, is_published, created_at, updated_at, organization_id, system_key, category_id, duration, skip_video_identification, require_final_test_photo, sequential_lessons, allow_video_seek, training_form, notify_on_completion, completion_notify_emails, cover_image_url, catalog_order, price, hidden_from_catalog")
     .eq("organization_id", organizationId)
     .order("catalog_order", { ascending: true })
     .order("created_at", { ascending: false });
@@ -87,6 +87,7 @@ export async function fetchCourses(organizationId: string): Promise<Course[]> {
 
   return coursesData.map((course) => ({
     id: course.id,
+    source_course_id: course.source_course_id ?? null,
     title: course.title,
     description: course.description,
     is_published: course.is_published,

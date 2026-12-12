@@ -192,7 +192,7 @@ function CatalogContent({
             <AlertDialogTitle>Оплата курса</AlertDialogTitle>
             <AlertDialogDescription>
               Вы будете перенаправлены на страницу оплаты курса
-              «{confirmCourse && classifiedCourseTitle(confirmCourse.title, confirmCourse.id)}» ({confirmCourse ? Number(confirmCourse.price).toLocaleString("ru-RU") : 0} ₽).
+              «{confirmCourse && classifiedCourseTitle(confirmCourse.title, confirmCourse.id, confirmCourse.source_course_id)}» ({confirmCourse ? Number(confirmCourse.price).toLocaleString("ru-RU") : 0} ₽).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -213,7 +213,7 @@ function CatalogContent({
           <AlertDialogHeader>
             <AlertDialogTitle>Заявка на запись</AlertDialogTitle>
             <AlertDialogDescription>
-              Ваша заявка на курс «{enrollCourse && classifiedCourseTitle(enrollCourse.title, enrollCourse.id)}» будет отправлена в учебный центр.
+              Ваша заявка на курс «{enrollCourse && classifiedCourseTitle(enrollCourse.title, enrollCourse.id, enrollCourse.source_course_id)}» будет отправлена в учебный центр.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -521,7 +521,7 @@ function LearnerDashboard() {
               />
 
               {currentTab === "catalog" && !!user?.id && !isAdminView && !isPreviewMode && !isAdminViewFromStorage && effectiveStudentId === user?.id && profile?.organization_id && <RetainedResultsButton
-                organizationId={profile.organization_id} userId={user.id} courseLabels={Object.fromEntries(courses.map(course => [course.id, course.title]))} />}
+                organizationId={profile.organization_id} userId={user.id} courseLabels={Object.fromEntries(courses.map(course => [course.id, classifiedCourseTitle(course.title, course.id, course.source_course_id)]))} />}
               {currentTab === "catalog" && userRole === "student" && !!user?.id && !isAdminView && !isPreviewMode && !isAdminViewFromStorage && !isDemoStudent && !loadError && !offlineCopy && effectiveStudentId === user?.id && profile?.organization_id && <StudentRtnCourses userId={user.id} organizationId={profile.organization_id} />}
               {currentTab === "catalog" && (
                 <CatalogContent

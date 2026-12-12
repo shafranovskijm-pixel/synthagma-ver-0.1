@@ -17,7 +17,8 @@ export interface StudentCourseEnrollmentResult {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  courses: { id: string; title: string; is_published: boolean; category_id?: string | null }[];
+  courses: { id: string; source_course_id?: string | null; title: string; is_published: boolean; category_id?: string | null }[];
+  sourceIdByCourseId?: ReadonlyMap<string, string | null | undefined>;
   getCategoryById: (id?: string | null) => { id: string; name: string; color: string } | undefined;
   isEnrolling: boolean;
   results: StudentCourseEnrollmentResult[];
@@ -25,13 +26,13 @@ interface Props {
 }
 
 /** A separate dialog keeps the shared many-students / one-course flow unchanged. */
-export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, getCategoryById, isEnrolling, results, onEnroll }: Props) {
+export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, sourceIdByCourseId, getCategoryById, isEnrolling, results, onEnroll }: Props) {
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const eligibleCourses = courses.filter(course => course.is_published && !results.some(result => result.courseId === course.id && result.confirmed));
   const eligibleIds = new Set(eligibleCourses.map(course => course.id));
   const selection = selectedIds.filter(id => eligibleIds.has(id));
-  const visibleCourses = eligibleCourses.filter(course => matchesClassifiedCourse(course.title, search.trim(), course.id));
+  const visibleCourses = eligibleCourses.filter(course => matchesClassifiedCourse(course.title, search.trim(), course.id, course.source_course_id));
 
   useEffect(() => {
     const confirmedIds = new Set(results.filter(result => result.confirmed).map(result => result.courseId));
@@ -63,8 +64,8 @@ export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, getCat
         <div className="max-h-[300px] min-h-[120px] overflow-y-auto rounded-xl border p-2 space-y-1">
           <CourseGroupedList courses={visibleCourses} getCategoryById={getCategoryById} emptyMessage="Доступных новых курсов не найдено" renderCourse={course => (
             <label key={course.id} className={`flex items-center gap-3 rounded-lg p-3 ${selection.includes(course.id) ? "bg-primary/10" : "hover:bg-secondary/50"} ${isEnrolling ? "opacity-60" : "cursor-pointer"}`}>
-              <Checkbox checked={selection.includes(course.id)} disabled={isEnrolling} onCheckedChange={() => toggle(course.id)} aria-label={classifiedCourseTitle(course.title, course.id)} />
-              <span className="text-sm font-medium">{classifiedCourseTitle(course.title, course.id)}</span>
+              <Checkbox checked={selection.includes(course.id)} disabled={isEnrolling} onCheckedChange={() => toggle(course.id)} aria-label={classifiedCourseTitle(course.title, course.id, course.source_course_id)} />
+              <span className="text-sm font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</span>
             </label>
           )} />
         </div>
@@ -72,7 +73,7 @@ export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, getCat
           <div role="status" className="rounded-xl border p-3 text-sm space-y-2">
             <p className="font-medium">Подтверждено курсов: {confirmedCount} из {results.length}</p>
             <ul className="space-y-1">
-              {results.map(result => <li key={result.courseId} className={result.confirmed ? "text-muted-foreground" : "text-destructive"}>{classifiedCourseTitle(result.title, result.courseId)}: {result.message}</li>)}
+              {results.map(result => <li key={result.courseId} className={result.confirmed ? "text-muted-foreground" : "text-destructive"}>{classifiedCourseTitle(result.title, result.courseId, sourceIdByCourseId?.get(result.courseId))}: {result.message}</li>)}
             </ul>
             {!isEnrolling && confirmedCount < results.length && <p>Повторите для оставшихся выбранных курсов. Подтверждённые зачисления сохраняются.</p>}
           </div>

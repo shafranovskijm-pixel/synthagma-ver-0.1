@@ -47,6 +47,7 @@ vi.mock("@/hooks/useStudents", () => ({
     setDocsFilter: vi.fn(),
     searchQuery: "",
     setSearchQuery: vi.fn(),
+    withdrawalEnrollmentIds: [], setWithdrawalEnrollmentIds: vi.fn(),
     removeStudent: vi.fn(),
     activeStudentsCount: 0,
     archivedCount: 0,

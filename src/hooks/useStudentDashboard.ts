@@ -19,6 +19,7 @@ import { fetchCourseLibraryShell } from "@/api/courseLibrary";
 
 export interface StudentCourse {
   id: string;
+  source_course_id?: string | null;
   learningEnrollmentId?: string;
   learningProgressEpoch?: string | null;
   title: string;
@@ -34,6 +35,7 @@ export interface StudentCourse {
 
 export interface CatalogCourse {
   id: string;
+  source_course_id?: string | null;
   title: string;
   description: string | null;
   cover_image_url?: string | null;
@@ -177,6 +179,7 @@ export function useStudentDashboard() {
   const progressEpochsRef = useRef({ identityKey, values: new Map<string, string>() });
   if (progressEpochsRef.current.identityKey !== identityKey) progressEpochsRef.current = { identityKey, values: new Map() };
   const requestRef = useRef(0);
+  const sourceScopeRef = useRef<{ generation: number; organizationId: string | null } | null>(null);
   const loadControllerRef = useRef<AbortController|null>(null);
   const [loadedGeneration, setLoadedGeneration] = useState(-1);
   const [settledGeneration, setSettledGeneration] = useState(-1);
@@ -237,6 +240,7 @@ export function useStudentDashboard() {
       const visibleEnrollments = snapshot.enrollments.filter(e => e.status !== "cancelled");
       const mapped: StudentCourse[] = visibleEnrollments.map((e) => ({
         id: e.course_id, learningEnrollmentId: e.id, learningProgressEpoch: e.learning_progress_epoch,
+        source_course_id: "source_course_id" in e ? (typeof e.source_course_id === "string" ? e.source_course_id : null) : undefined,
         title: e.title,
         description: e.description,
         duration: e.duration,
@@ -247,7 +251,22 @@ export function useStudentDashboard() {
         skip_video_identification: e.skip_video_identification || false,
         cover_image_url: e.cover_image_url ?? null,
       }));
-      setCourses(mapped);
+      // A focus refresh can return the legacy snapshot after the full course rows.
+      // Carry only the source label for an unchanged assignment in this same scope.
+      const scope = sourceScopeRef.current;
+      const sameScope = scope?.generation === identityRef.current.generation &&
+        !!scope.organizationId && scope.organizationId === snapshot.profile.organization_id;
+      if (!sameScope) sourceScopeRef.current = null;
+      setCourses(previous => {
+        if (!sameScope) return mapped;
+        const byEnrollment = new Map(previous.map(row => [row.learningEnrollmentId, row]));
+        return mapped.map(row => {
+          if (!row.learningEnrollmentId || row.source_course_id !== undefined) return row;
+          const prior = byEnrollment.get(row.learningEnrollmentId);
+          return prior?.source_course_id && prior.id === row.id && prior.title === row.title
+            ? { ...row, source_course_id: prior.source_course_id } : row;
+        });
+      });
       setTotalCompletedLessons(mapped.reduce((sum, c) => sum + c.completedLessons, 0));
       setTotalTimeSpent(visibleEnrollments.reduce((sum, e) => sum + (e.time_spent || 0), 0));
     }
@@ -268,6 +287,7 @@ export function useStudentDashboard() {
   }, [snapshot, identityKey]);
 
   useEffect(() => {
+    sourceScopeRef.current = null;
     setCourses([]); setCatalogCourses([]); setCategories([]); setProfile(null); setBranding(null);
     setTotalTimeSpent(0); setTotalCompletedLessons(0); setIsVideoIdentified(false);
     setDocumentsProgress({ completed: 0, total: 3, requiredTypes: DEFAULT_REQUIRED_DOCUMENT_TYPES });
@@ -352,7 +372,7 @@ export function useStudentDashboard() {
       const [profileRes, laborRes, enrollmentsRes] = await Promise.all([
         boundedQuery(supabase.from("profiles").select("full_name, organization_id, organizations(name, description, branding, student_dashboard_settings, subscription_plan)").eq("user_id", uid)).maybeSingle(),
         boundedQuery(supabase.from("labor_safety_profiles").select("organization_id, full_name, organizations(name, branding, student_dashboard_settings, subscription_plan)").eq("user_id", uid).order("created_at", { ascending: false }).limit(1)).maybeSingle(),
-        boundedQuery(supabase.from("enrollments").select("id, progress, status, time_spent, course_id, learning_progress_epoch, learning_progress_reset_at, courses(id, title, description, duration, skip_video_identification, cover_image_url, landing_content)").eq("user_id", uid).or("status.is.null,status.neq.cancelled")),
+        boundedQuery(supabase.from("enrollments").select("id, progress, status, time_spent, course_id, learning_progress_epoch, learning_progress_reset_at, courses(id, source_course_id, title, description, duration, skip_video_identification, cover_image_url, landing_content)").eq("user_id", uid).or("status.is.null,status.neq.cancelled")),
       ]);
       if (!current()) return;
       if (profileRes.error) throw profileRes.error;
@@ -450,6 +470,7 @@ export function useStudentDashboard() {
           const completedLessons = courseLessonIds.filter(id => completedLessonIds.has(id)).length;
           cachedCompletedLessonsTotal += completedLessons;
           cachedCoursesData.push({
+            source_course_id: course.source_course_id,
             id: course.id, learningEnrollmentId: enrollment.id, learningProgressEpoch: normalizeLearningProgressEpoch(enrollment.learning_progress_epoch), title: course.title, description: course.description, duration: course.duration,
             progress: Math.min(enrollment.progress || 0, 100), totalLessons: courseLessonIds.length, completedLessons,
             status: enrollment.status === "completed" ? "completed" : "in_progress",
@@ -488,6 +509,7 @@ export function useStudentDashboard() {
           });
         }
         if (!current() || !acceptProgress()) return;
+        sourceScopeRef.current = { generation, organizationId: effectiveOrgId };
         setCourses(cachedCoursesData);
         setTotalTimeSpent(cachedTotalTime);
         setTotalCompletedLessons(cachedCompletedLessonsTotal);
@@ -496,7 +518,7 @@ export function useStudentDashboard() {
       // Load catalog: all published courses for this org + categories
       if (effectiveOrgId) {
         const [coursesRes, catsRes, pendingRequestsRes] = await Promise.all([
-          supabase.from("courses").select("id, title, description, duration, price, category_id, cover_image_url, is_published, landing_content, require_enrollment_approval, hidden_from_catalog").eq("organization_id", effectiveOrgId).eq("is_published", true),
+          supabase.from("courses").select("id, source_course_id, title, description, duration, price, category_id, cover_image_url, is_published, landing_content, require_enrollment_approval, hidden_from_catalog").eq("organization_id", effectiveOrgId).eq("is_published", true),
           supabase.from("course_categories").select("id, name, color, hidden_from_catalog").eq("organization_id", effectiveOrgId),
           supabase.from("enrollment_requests").select("course_id, status").eq("user_id", uid).eq("status", "pending"),
         ]);
@@ -528,7 +550,7 @@ export function useStudentDashboard() {
           const cat = c.category_id ? catMap.get(c.category_id) : null;
           const isPending = pendingRequests.has(c.id);
           return {
-            id: c.id, title: c.title, description: c.description,
+            id: c.id, source_course_id: c.source_course_id, title: c.title, description: c.description,
             cover_image_url: (c as any).cover_image_url || null,
             duration: c.duration, price: c.price,
             category_id: c.category_id, category_name: cat?.name || null, category_color: cat?.color || null,
@@ -596,6 +618,7 @@ export function useStudentDashboard() {
         const scope = mayUseOfflineFallback(error) ? getOfflineScope(actorId, uid, mode, 'dashboard') : null;
         const cached = scope ? await getCachedDashboardData(scope) : null;
         if (!current()) return;
+        sourceScopeRef.current = null;
         if (cached && isOfflineScopeCurrent(scope) && isDashboardCachedProgressCurrent(cached.courses ?? [], progressEpochsRef.current.values)) {
           setCourses(cached.courses || []);
           setCatalogCourses([]); setCategories([]);

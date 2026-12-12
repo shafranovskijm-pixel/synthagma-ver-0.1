@@ -9,6 +9,7 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 
 interface Course {
   id: string;
+  source_course_id?: string | null;
   title: string;
   is_published: boolean;
   lessonsCount?: number;
@@ -40,7 +41,7 @@ export function EnrollDialog({
   const [selectedCourseId, setSelectedCourseId] = useState("");
 
   const filteredCourses = courses.filter(
-    c => c.is_published && matchesClassifiedCourse(c.title, searchQuery, c.id)
+    c => c.is_published && matchesClassifiedCourse(c.title, searchQuery, c.id, c.source_course_id)
   );
 
   return (
@@ -72,7 +73,7 @@ export function EnrollDialog({
                         <BookOpen className="w-5 h-5" />
                       </div>
                       <div className="flex-1">
-                        <div className="font-medium">{classifiedCourseTitle(course.title, course.id)}</div>
+                        <div className="font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</div>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <span>{course.lessonsCount} уроков</span><span>•</span><span>{course.studentsCount} учеников</span>
                         </div>

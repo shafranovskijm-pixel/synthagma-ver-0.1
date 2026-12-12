@@ -29,6 +29,7 @@ interface CoursesTabProps {
     access_days?: number | null;
     expires_at?: string | null;
   }[];
+  sourceIdByCourseId?: ReadonlyMap<string, string | null | undefined>;
   h: any;
   organizationId: string;
   studentUserId: string;
@@ -48,7 +49,7 @@ export function formatEnrollmentAccessLabel(accessDays: number | null | undefine
   return `Доступ: ${accessDays} дн.`;
 }
 
-export function CoursesTab({ enrollments: allEnrollments, h, organizationId, studentUserId, onAddCourse, isAddingCourse = false }: CoursesTabProps) {
+export function CoursesTab({ enrollments: allEnrollments, sourceIdByCourseId, h, organizationId, studentUserId, onAddCourse, isAddingCourse = false }: CoursesTabProps) {
   const enrollments = allEnrollments.filter(enrollment => enrollment.status !== "cancelled");
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [editingDateId, setEditingDateId] = useState<string | null>(null);
@@ -266,7 +267,7 @@ export function CoursesTab({ enrollments: allEnrollments, h, organizationId, stu
               return (
                 <div key={e.id} className="p-4 rounded-xl bg-muted/50">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-medium">{classifiedCourseTitle(e.course_title, e.course_id)}</h4>
+                    <h4 className="font-medium">{classifiedCourseTitle(e.course_title, e.course_id, sourceIdByCourseId?.get(e.course_id))}</h4>
                     <div className="flex items-center gap-2">
                       {accessInfo && (
                         <Badge variant={accessInfo.isExpired ? "destructive" : "outline"} className="text-xs">
