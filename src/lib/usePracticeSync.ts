@@ -186,7 +186,7 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
   return {names, remote};
 }
 
-function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
+function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, archive = false) {
   const path = objectPath(scope);
   const listeners = new Set<() => void>();
   const load = () => {
@@ -208,7 +208,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
 
   function publish(status: Status, persist = false) {
     let volatile = snapshot.volatile;
-    if (persist && key) {
+    if (!archive && persist && key) {
       try {
         marks = merge(marks, load());
         const json = JSON.stringify({...project(marks), _marks: marks});
@@ -240,6 +240,11 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     if (!mounted && !dirty) return;
     // Always merge into the latest local state, even for edits made during download.
     marks = merge(marks, remote);
+    // Viewing an earlier edition must never create a slot or re-upload old local data.
+    if (archive) {
+      publish("synced");
+      return;
+    }
     publish("syncing", true);
     const payload = encode(marks);
     if (payload !== encode(remote)) {
@@ -306,7 +311,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     timer = setTimeout(() => void flush(), 1200);
   }
   const applyState = (action: SetStateAction<DrillState>, answered?: number) => {
-    if (!mounted) return;
+    if (!mounted || archive) return;
     const prev = snapshot.state;
     const next = typeof action === "function" ? action(prev) : action;
     const stamp = Math.max(Date.now(), 1 + Math.max(marks.current[0],
@@ -350,6 +355,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
       const next = merge(marks, load());
       if (encode(next) === encode(marks)) return;
       marks = next;
+      if (archive) { publish(snapshot.status); return; }
       dirty = !!path;
       publish(path ? "syncing" : "local", true);
       schedule();
@@ -377,11 +383,11 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
 }
 
 /** Only pass a scope from the confirmed learning run, never an admin preview. */
-export function usePracticeSync(book: Workbook, storageKey?: string, scope?: PracticeSyncScope) {
+export function usePracticeSync(book: Workbook, storageKey?: string, scope?: PracticeSyncScope, archive = false) {
   const {userId, organizationId, courseId, enrollmentId, epoch, sha256} = scope ?? {};
   const store = useMemo(() => createStore(book, storageKey, userId
-    ? {userId, organizationId, courseId, enrollmentId, epoch, sha256} : undefined),
-  [book, storageKey, userId, organizationId, courseId, enrollmentId, epoch, sha256]);
+    ? {userId, organizationId, courseId, enrollmentId, epoch, sha256} : undefined, archive),
+  [book, storageKey, userId, organizationId, courseId, enrollmentId, epoch, sha256, archive]);
   const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
   useEffect(store.start, [store]);
   return {...current, setState: store.setState, recordResult: store.recordResult, flush: store.flush};

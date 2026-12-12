@@ -136,7 +136,8 @@ const CourseLearning = () => {
       ), course.title, course.source_course_id) : [];
   const workbook = workbooks[0];
   const workbookKey = JSON.stringify([historyKey, fileViewKey, course?.source_course_id, course?.title,
-    workbooks.map(r => [r.document, r.readingDocument, r.sha256])]);
+    workbooks.map(r => [r.document, r.readingDocument, r.sha256, r.archived,
+      r.previous?.map(old => [old.document, old.readingDocument, old.sha256])])]);
   // Returning to the same programme must not reopen a previous selection.
   const workbookScope = useMemo(() => ({ key: workbookKey }), [workbookKey]);
   const [workbookView, setWorkbookView] = useReactState<typeof workbookScope | null>(null);
