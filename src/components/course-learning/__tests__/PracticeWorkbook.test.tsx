@@ -232,6 +232,42 @@ it("only links reviewed notes to their verified ungraded numbers",()=>{
       expect(n).not.toHaveProperty("solution");
     }
   });
+it("matches all reading slots to their pinned edition without adding a grade", () => {
+  const slots = [
+    ["Б.9.5", "0940256fe91ff367f84d38e3da886cbb8e387ad91565444b30fbc7cad0f1e9e8", [9,15,47,71,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,108,115,122,134,142,161]],
+    ["Б.9.6", "10f7c2b8591f29570e788af5bf1759b593d2eccd9e44b692684c54a424b23735", [6,10,19,53,75,82,99,101,107,108,112,117,144,150,164,170,213,294,296]],
+    ["Б.9.8", "47f852e9a1885a81ab12c3422972ba45111d10a2b9c4880bc420dfdeaf719897", [1,3,28,44,59,60,63,66,69,70,88,90,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115]],
+  ] as const;
+  for (const [code, sha, expected] of slots) {
+    const release = releaseIndex.find(r => r.sha256 === sha)!;
+    expect(release.code).toBe(code);
+    expect(release.total - release.graded).toBe(expected.length);
+    const slotsFound: number[] = [];
+    for (let n = 1; n <= release.total; n++) {
+      const note = readingNoteFor(sha, n);
+      if (!note) continue;
+      slotsFound.push(n);
+      expect(note.number).toBe(n);
+      expect(Object.keys(note).sort()).toEqual(["number","sources","why"]);
+      expect(note.why.trim()).not.toBe("");
+      expect(note.sources.length).toBeGreaterThan(0);
+      expect(note.sources.every(validCitation)).toBe(true);
+    }
+    expect(slotsFound).toEqual(expected);
+  }
+  const installation = (n: number) => readingNoteFor(slots[0][1], n);
+  const cargo = (n: number) => readingNoteFor(slots[2][1], n);
+  for (const [a,b] of [[91,99],[92,100],[93,101],[94,102],[95,103],[96,104],[97,105],[98,106],[99,107],[100,108],[102,110],[103,111],[104,113],[105,114],[106,115]]) {
+    expect(cargo(b)).toEqual({...installation(a), number:b});
+  }
+  expect(cargo(109)?.why).toContain("1.6 ПБ");
+  expect(cargo(112)?.why).toContain("утратила силу");
+  expect(installation(101)?.why).not.toBe(cargo(104)?.why);
+  expect(installation(109)).toBeUndefined();
+  expect(installation(112)).toBeUndefined();
+  expect(readingNoteFor("a".repeat(64), 99)).toBeUndefined();
+});
+
 it("binds the escalator references to the fourteen reading items without inventing a key",()=>{
   const sha="60dbcfde0718ad34a39200f4d8f48433ec3bc3ff964e6c532dcee90c8482cb92";
   const release=releaseIndex.find(r=>r.sha256===sha)!;
