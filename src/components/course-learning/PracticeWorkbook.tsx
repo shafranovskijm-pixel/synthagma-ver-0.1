@@ -167,7 +167,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
   target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
 }) {
-  const {state, setState, recordPosition, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync, archive);
+  const {state, setState, recordPosition, recordResult, volatile, status, flush, readBack, clockError} = usePracticeSync(book, storageKey, sync, archive);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const [destination] = useState(() => locatePracticeReference(book, target));
@@ -341,11 +341,16 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         </>}
         {!expired && <p>Проверка ответов до {formatDeadline(book.expires)}.</p>}
         {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
-        <p>{!storageKey ? "Предпросмотр без сохранения." : archive ?
+        <p aria-live="polite">{!storageKey ? "Предпросмотр без сохранения." : archive ?
           (status === "syncing" ? "Загружаем прежние отметки…" : status === "synced" ? "Прежние отметки загружены." : "Доступны только отметки этого устройства.") :
           status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
-          status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>
+          status === "offline" ? (clockError ? "Отметки на этом устройстве." : "Отметки на этом устройстве. При подключении повторим синхронизацию.") : "Ошибки и закладки сохраняются в этом браузере."}
+          {readBack && " Можно продолжить на другом устройстве."}</p>
+        {clockError && <p role="alert">Не удалось сверить время отметок. Проверьте дату и время на обоих устройствах.</p>}
+        {!archive && status === "synced" && storageKey && <button type="button"
+          className="py-1 font-medium text-primary dark:text-foreground underline"
+          onClick={() => void flush()}>Обновить отметки с других устройств</button>}
         {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary dark:text-foreground underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}
       </div>
     </div>
