@@ -1,0 +1,110 @@
+{
+  "format": "CI_SYNTHETIC_SOURCE_PROFILE_NO_PRODUCTION_READBACK",
+  "original_plan_sha256": "81ff86bed2fcbed45e85ef0525988e4cd93f670a85795eaf13cf1735a5159c5a",
+  "author_manifest_sha256": "88e23f4bc79d92f4934ee857b985517aceb441295e5cde7bc36ebdbb8e3a3ebe",
+  "original_handoff_sha256": "22b4f3f48b69bc2ead6e7f3575c35c2d04dd67f1ba44efc00fbc57e4249e398e",
+  "author_runtime_files": [
+    "STATIC_AND_SERVER_CAPTURE_PLAN.json",
+    "READONLY_STATIC_QUALIFICATION_V3.sql",
+    "SINGLE_STATEMENT_STATE83_AND_CATALOG14.sql",
+    "STATIC_BOUND_SINGLE_DO_V3_TEMPLATE.sql",
+    "READONLY_COMMITTED_695_POSTREAD_V3.sql",
+    "EXACT_CANONICAL_695_NOT_EXECUTED.sql",
+    "verify_v3_postread.py",
+    "bind_v3.py"
+  ],
+  "complete_author_package_present": false,
+  "runtime_author_subset_exact": true,
+  "no_production_actual_static_json_or_windows_receipts_uploaded": true,
+  "setup_inputs": [
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "sha256": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a",
+      "bytes": 240892
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "sha256": "ab667ec2134359c07e5151101183b3f02d8d1719f8a32bc4be409ec0c1690594",
+      "bytes": 306579
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
+      "sha256": "d4ab7a270509c1a174e6d85c9594b8ade091b3392a4756a0d7c9799bb262b0c8",
+      "bytes": 21932
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/03_REAL_ORDINARY_HELPER_BODIES.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/03_REAL_ORDINARY_HELPER_BODIES.sql",
+      "sha256": "e956f635c42b01b8ba0b4f75c6e022612b2c7e82aa1c1cfd12f6cbc55f688cd0",
+      "bytes": 101857
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql",
+      "sha256": "d7f293d3011e45198926d1c6c3479da24f893dc9c6ada2b6555bad92e224887e",
+      "bytes": 2166
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql",
+      "sha256": "c9109adbd7ff52d7a9e9da833fb95dc0ca7475a042c0c29ff9e79feed5f4030a",
+      "bytes": 72755
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/baseline/06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql",
+      "target": "tests/native/managed-rtn-course-bridge/baseline/06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql",
+      "sha256": "11411be93715252e27befa126326ef9e7c4218919ea6340c1088c25a7f0bb92c",
+      "bytes": 1992
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/07_preinstall_old_rows.sql",
+      "target": "tests/native/managed-rtn-course-bridge/07_preinstall_old_rows.sql",
+      "sha256": "056a032f40abdd67b9a2cc9cf94a9587fa4051d3580529583b4829bb0c05a6c2",
+      "bytes": 4556
+    },
+    {
+      "source": "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py",
+      "target": "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py",
+      "sha256": "3a7a764eb98e529dc9ab92da5ae10f1d72485ec07d7c91187e08da827f351378",
+      "bytes": 2509
+    },
+    {
+      "source": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
+      "target": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
+      "sha256": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8",
+      "bytes": 225225
+    },
+    {
+      "source": "supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql",
+      "target": "supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql",
+      "sha256": "d8cf376c563465f8ae283916f88460f55aacff9a67f4c277ada5db62bd926165",
+      "bytes": 95272
+    },
+    {
+      "source": "supabase/migrations/20261204070000_rtn_b93_manual_source_rule.sql",
+      "target": "supabase/migrations/20261204070000_rtn_b93_manual_source_rule.sql",
+      "sha256": "ac7817887ed4718d683c5ee1c9efaca49ca6c261e8b8bd95efccd4e35256f0d8",
+      "bytes": 8832
+    },
+    {
+      "source": "supabase/migrations/20261204080000_managed_rtn_unknown_official_date.sql",
+      "target": "supabase/migrations/20261204080000_managed_rtn_unknown_official_date.sql",
+      "sha256": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462",
+      "bytes": 17064
+    }
+  ],
+  "sources_reused_without_bytes_transform": true,
+  "ephemeral_ci_parser_requirement_sha256": "5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d",
+  "main_existing13_sources_qualified_at": "39888ff128a18cccbc5571b1126fa4967240e227",
+  "main_existing13_tree": "d102795e0a9331497eb764409ee3473855e066ea",
+  "ci_bootstrap_source_provenance": {
+    "kind": "MINIMAL_CI_DERIVED_COPY_NOT_BYTE_IDENTICAL_WINDOWS_BOOTSTRAP",
+    "windows_original_sha256": "112b160f23d7ead004efed900f01a032f5a2a20705fd22a49d6ec112bc3e65a4",
+    "ci_derived_sha256": "c58ae535805fbb83f9332dc8216201a8b841a64589683a25660baa410d0b8332",
+    "only_setup_behavior_change": "Replace duplicate organization INSERT with exact pinned-baseline identity/projection guard and require all existing organization full rows unchanged.",
+    "windows_original_unchanged": true
+  }
+}

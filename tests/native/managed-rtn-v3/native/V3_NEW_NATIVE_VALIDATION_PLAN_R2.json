@@ -1,0 +1,376 @@
+{
+  "status": "CI_TRANSPORT_PREPARED_NOT_RUN_CRITERIA38_UNCHANGED_REMAINING31_SELECTED",
+  "created_at_utc": "2026-12-04T10:58:16.846420+00:00",
+  "scope": "New server-captured V3 installer tests only; do not run previous58 bridge suite/38 unknown-date suite, CI or product paths.",
+  "portable_runtime": {
+    "kind": "ROOT_CREATED_EPHEMERAL_LINUX_DOCKER_PG17_11",
+    "host_install": false,
+    "ephemeral_ci_only_dependency": "pglast==7.25"
+  },
+  "setup_only_inputs": [
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/00_REAL_RTN_CORE_AND_DISCLOSED_ERASURE_FIXTURE.sql",
+      "bytes": 240892,
+      "sha256": "9defe2433559b34ec498946d7b6f72f7eda6d73c8bdf25929340711e2ce2f21a"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/01_REMAINING_REAL_RTN_MIGRATIONS.sql",
+      "bytes": 306579,
+      "sha256": "ab667ec2134359c07e5151101183b3f02d8d1719f8a32bc4be409ec0c1690594"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/02_ORDINARY_SHAPES_FROM_CAPTURE.sql",
+      "bytes": 21932,
+      "sha256": "d4ab7a270509c1a174e6d85c9594b8ade091b3392a4756a0d7c9799bb262b0c8"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/03_REAL_ORDINARY_HELPER_BODIES.sql",
+      "bytes": 101857,
+      "sha256": "e956f635c42b01b8ba0b4f75c6e022612b2c7e82aa1c1cfd12f6cbc55f688cd0"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/04_EXACT_COURSE_GATES_AND_DISCLOSED_UNRELATED_ADAPTERS.sql",
+      "bytes": 2166,
+      "sha256": "d7f293d3011e45198926d1c6c3479da24f893dc9c6ada2b6555bad92e224887e"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/05_EXACT_DEC2_CAPTURED_DEFINITIONS_AND_ACLS.sql",
+      "bytes": 72755,
+      "sha256": "c9109adbd7ff52d7a9e9da833fb95dc0ca7475a042c0c29ff9e79feed5f4030a"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/baseline/06_EXACT_BRIDGE_PRECONDITION_NOT_WEAKENED.sql",
+      "bytes": 1992,
+      "sha256": "11411be93715252e27befa126326ef9e7c4218919ea6340c1088c25a7f0bb92c"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/07_preinstall_old_rows.sql",
+      "bytes": 4556,
+      "sha256": "056a032f40abdd67b9a2cc9cf94a9587fa4051d3580529583b4829bb0c05a6c2"
+    },
+    {
+      "path": "tests/native/managed-rtn-course-bridge/render_captured_b11_fixture.py",
+      "bytes": 2509,
+      "sha256": "3a7a764eb98e529dc9ab92da5ae10f1d72485ec07d7c91187e08da827f351378"
+    },
+    {
+      "path": "supabase/tests/rtn-answers-on-demand/standalone-template.sql",
+      "bytes": 225225,
+      "sha256": "6baf937a635d096d64a39989d97dca7e6b6a0b0d6d350dab0e93ff65020b64f8"
+    },
+    {
+      "path": "supabase/migrations/20261203060000_managed_rtn_ordinary_course_bridge.sql",
+      "bytes": 95272,
+      "sha256": "d8cf376c563465f8ae283916f88460f55aacff9a67f4c277ada5db62bd926165"
+    },
+    {
+      "path": "supabase/migrations/20261204070000_rtn_b93_manual_source_rule.sql",
+      "bytes": 8832,
+      "sha256": "ac7817887ed4718d683c5ee1c9efaca49ca6c261e8b8bd95efccd4e35256f0d8"
+    },
+    {
+      "path": "supabase/migrations/20261204080000_managed_rtn_unknown_official_date.sql",
+      "bytes": 17064,
+      "sha256": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462"
+    }
+  ],
+  "fixture_method": [
+    "Root-approved CI lifecycle script creates exactly one synthetic PG17.11 container and owns cleanup. Adapter only attaches after actual root marker and confirms container/image/localport/sysid/datadir/database runmarkers on everyconnection.",
+    "Original13 setup source SHA/bytes preserved. Existing qualified main13 repository baselines reused directly with exact raw bytes; canonical84d is also an existing exact repository source. No raw production readbacks, Windows DBcopy, oldsuite replay, CRLF normalization or client corpus.",
+    "One isolated Linux positive SETUP commit+strict unchanged comparator is prerequisite for same31 cases, never accepted as a replacement positive test. Seven Windows proofs remain separately retained by root."
+  ],
+  "author_agreement_gate": [
+    "Exact frozen semantic SQL/template/binder/postreader paths+SHA must arrive and be independently reviewed before cluster/setup/test execution.",
+    "Author must agree fixture-only oldledger literal substitution and any reviewed fault-injection seams; no weakening of productionguards.",
+    "Runner/testfiles and case-set SHA freeze required before run.",
+    "Nativecaps: percase timeout, bounded barrier waits, no15minute sleep, new tests only."
+  ],
+  "test_cases": [
+    {
+      "name": "v3.static.canonical_source_corrupt",
+      "kind": "PG17",
+      "method": "One byte changed in canonical695 literal in LAB negative transport; canonical original file remains untouched",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.wrong_semantic_anchor",
+      "kind": "PG17",
+      "method": "Wrong externally bound static semantic digest",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.d8_ledger_changed",
+      "kind": "PG17",
+      "method": "Alter synthetic ledger stored D8 source after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.check694_ledger_changed",
+      "kind": "PG17",
+      "method": "Alter synthetic stored CHECK694 source after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.core38_body_changed",
+      "kind": "PG17",
+      "method": "Alter one existing core function body after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.core38_owner_acl_changed",
+      "kind": "PG17",
+      "method": "Change one core function owner or grant after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.core38_planner_security_metadata_changed",
+      "kind": "PG17",
+      "method": "Change COST or another security/planner pg_proc field without changing body orACL; semantic anchor must still reject",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.role_membership_changed",
+      "kind": "PG17",
+      "method": "Add a synthetic role membership after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.policy_changed",
+      "kind": "PG17",
+      "method": "Change/add policy on a protected fixture table after external labqualification",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.trigger_changed",
+      "kind": "PG17",
+      "method": "Remove/change protected source-evidence immutability trigger",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.inventory_same_count_changed",
+      "kind": "PG17",
+      "method": "Rename one synthetic protected table while retaining total83",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.static.attribute_changed",
+      "kind": "PG17",
+      "method": "Change semantic column metadata on one synthetic auth table",
+      "required_result": "Named pre-DDL static/source rejection; no nullable-date DDL, no695, unchanged old694/source/schema. DDL-trap proves branch precedes canonical DDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.fresh.auth_rows_before_start",
+      "kind": "PG17",
+      "method": "Insert synthetic auth row after external static qualification but before execution",
+      "required_result": "Exact V3 labvariant accepts permitted pre-start dynamic change, receipt actualbefore includes fresh state, afterDDL/final preserve it; no old external row digest substituted.",
+      "executed": false
+    },
+    {
+      "name": "v3.fresh.corpus_rows_before_start",
+      "kind": "PG17",
+      "method": "Update synthetic ordinary-course sentinel after static qualification but before execution",
+      "required_result": "Exact V3 labvariant accepts permitted pre-start dynamic change, receipt actualbefore includes fresh state, afterDDL/final preserve it; no old external row digest substituted.",
+      "executed": false
+    },
+    {
+      "name": "v3.fresh.sequence_before_start",
+      "kind": "PG17",
+      "method": "Advance synthetic protected sequence before actual capture",
+      "required_result": "Exact V3 labvariant accepts permitted pre-start dynamic change, receipt actualbefore includes fresh state, afterDDL/final preserve it; no old external row digest substituted.",
+      "executed": false
+    },
+    {
+      "name": "v3.fresh.source_retry_before_start",
+      "kind": "PG17",
+      "method": "Change synthetic source retry state before actual capture",
+      "required_result": "Exact V3 labvariant accepts permitted pre-start dynamic change, receipt actualbefore includes fresh state, afterDDL/final preserve it; no old external row digest substituted.",
+      "executed": false
+    },
+    {
+      "name": "v3.fresh.physical_statistics_before_start",
+      "kind": "PG17",
+      "method": "Run local ANALYZE/physical-maintenance change limited to author-approved semantic exclusions before actual capture",
+      "required_result": "Exact V3 labvariant accepts permitted pre-start dynamic change, receipt actualbefore includes fresh state, afterDDL/final preserve it; no old external row digest substituted.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.same_transaction_data_side_effect",
+      "kind": "PG17",
+      "method": "Fixture-only lab event trigger on first canonical ALTER mutates protected corpus row inside installer transaction",
+      "required_result": "Preservation assertion fails; installer DDL/695/own data side effect all roll back.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.concurrent_corpus_write",
+      "kind": "PG17",
+      "method": "Fixture event trigger pauses first canonical ALTER on advisory barrier after actualbefore; independent local client commits protected course-row update; release barrier",
+      "required_result": "Installer rejects and DDL/695 roll back; client committed row remains new. No restoring client row. Unmodified frozen canonical source/query apart from reviewed labliteral bindings.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.concurrent_auth_write",
+      "kind": "PG17",
+      "method": "Same deterministic barrier; independent local client inserts synthetic auth row",
+      "required_result": "Installer rejects and DDL/695 roll back; independently committed auth row remains. No broad auth/public lock is added.",
+      "executed": false
+    },
+    {
+      "name": "v3.scope.concurrent_other_org_public_change_ignored",
+      "kind": "PG17",
+      "method": "Same postcapture barrier; independent local client commits changes to synthetic OTHERorganization course and lesson only, leaving all global auth/user_roles unchanged",
+      "required_result": "Installer succeeds and preserves exact protectedTech83+catalog snapshots; otherorg committed public rows stay updated. This detects accidental expansion from original TechJOIN/WHERE to allorganizations.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.canonical_internal_error",
+      "kind": "PG17",
+      "method": "Fixture-only DDL event trigger raises at first canonical ALTER after actualcapture",
+      "required_result": "Whole top-level DO fails, ledger694 and pre-DDL schema remain; no receipt/partial695.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.final_after_ledger_failure",
+      "kind": "PG17",
+      "method": "Fixture-only ledger AFTER INSERT trigger mutates protected corpus inside transaction when695 is inserted",
+      "required_result": "Final postledger assertion rejects; DDL,695receipt and own side effect all roll back.",
+      "executed": false
+    },
+    {
+      "name": "v3.rollback.receipt_corrupted_on_insert",
+      "kind": "PG17",
+      "method": "Fixture-only ledger trigger replaces computed receipt with two-line comment on695 insertion",
+      "required_result": "Final shape/exactreceipt assertion rejects, no committed695 or partialDDL.",
+      "executed": false
+    },
+    {
+      "name": "v3.clock.old_external_approval_time_irrelevant",
+      "kind": "PG17",
+      "method": "Use labqualification metadata captured more than15minutes ago while static anchors unchanged; runtime capture remains actual currentclock",
+      "required_result": "Successful run records actual server capture after start; old human-wait/artifact time is not inserted as capture.",
+      "executed": false
+    },
+    {
+      "name": "v3.clock.actual_server_times_and_freshness",
+      "kind": "PG17",
+      "method": "Compare actual DB timestamps enclosing exact positive DO and receipt before/afterDDL/final checks",
+      "required_result": "Capture is server-generated, monotone, within observed execution and <=15min; canonical frozenquery has no caller-supplied capture. No host-clock spoof.",
+      "executed": false
+    },
+    {
+      "name": "v3.clock.expiry_before_ddl_fault_branch",
+      "kind": "PG17",
+      "method": "Explicit LAB-ONLY negative wrapper instrumentation ages runtime capture by16minutes before beforeDDL check; exact inverse to frozen transport required",
+      "required_result": "Freshness predicate rejects beforeDDL; branch test only, not claimed as16minutes of observed wallclock waiting.",
+      "executed": false
+    },
+    {
+      "name": "v3.clock.expiry_after_ledger_fault_branch",
+      "kind": "PG17",
+      "method": "Explicit LAB-ONLY instrumentation ages capture before finalcheck, after ledger insertion; exact inverse required",
+      "required_result": "Final freshness assertion rolls back DDL+695+receipt. Real production query/source unchanged.",
+      "executed": false
+    },
+    {
+      "name": "v3.success.full_receipt_83_catalog_38_694",
+      "kind": "PG17",
+      "method": "One exact frozen V3 labvariant positive run from synthetic694 with external static anchors",
+      "required_result": "All83 before/afterDDL and14 catalog fields exact under allowed normalization; full old694 unchanged; one695 with cardinality2; canonicalstatement1 exact; strict one-linecomment actualreceipt; all38 actual postbodies/owners/ACL verified.",
+      "executed": false
+    },
+    {
+      "name": "v3.success.replay_rejected",
+      "kind": "PG17",
+      "method": "Run same installer again against successful case DB695",
+      "required_result": "Pre-DDL rejection, no duplicate row/replacement receipt, first committed695 and all data unchanged.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.wrong_canonical_or_cardinality",
+      "kind": "POSTREADER",
+      "method": "Synthetic readback row with source mismatch,1statement or3statements",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.multiline_or_trailing_sql",
+      "kind": "POSTREADER",
+      "method": "Literal stored comment containing CR/LF or trailing SQL text; never execute extracted text",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.unknown_prefix",
+      "kind": "POSTREADER",
+      "method": "Wrong comment marker or whitespace shape outside the strict grammar",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.pii_or_raw_text_key",
+      "kind": "POSTREADER",
+      "method": "Unexpected email/user_name/raw_sql/row_values fields or nonwhitelisted text",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.corrupt_phase_counts_hashes",
+      "kind": "POSTREADER",
+      "method": "Wrong83membership/count,14catalogshape or unequal before/afterDDL fingerprints",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.invalid_times",
+      "kind": "POSTREADER",
+      "method": "Future/nonmonotone/expired timestamps",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.duplicate_json_keys",
+      "kind": "POSTREADER",
+      "method": "JSON object with duplicate keys instead of silently accepting last value",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    },
+    {
+      "name": "v3.receipt.executed_query_digest_mismatch",
+      "kind": "POSTREADER",
+      "method": "Receipt current_querySHA differs from exact reviewed/executed labtransport digest",
+      "required_result": "New strict V3 postreader refuses and emits no acceptance; old V2 checker untouched. Receipt is parsed as data only.",
+      "executed": false
+    }
+  ],
+  "expected_new_cases": 38,
+  "limits": [
+    "Lab schemas/authstubs/legacyhistory are synthetic; cannot establish literal production83schema/history equivalence.",
+    "Productionstaticanchor never derived from syntheticfixture and never repinned by this runner.",
+    "Native tests do not establish provider Drizzle transaction output/publication or actual695installation.",
+    "Expiry branch instrumentation is labelledLAB-only, not an altered production timestamp or observed16minute wait.",
+    "Receipt parser tests do not execute commentdata."
+  ],
+  "actions_so_far": {
+    "production": 0,
+    "paid_lovable": 0,
+    "database_connections": 0,
+    "cluster_start": 0,
+    "git": 0,
+    "cua": 0,
+    "http": 0,
+    "new_packages_installed": 0,
+    "old_native_suites_repeated": 0
+  },
+  "original_plan_sha256": "81ff86bed2fcbed45e85ef0525988e4cd93f670a85795eaf13cf1735a5159c5a"
+}

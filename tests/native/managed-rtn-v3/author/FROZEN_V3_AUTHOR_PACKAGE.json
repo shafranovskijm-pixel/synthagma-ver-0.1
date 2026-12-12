@@ -1,0 +1,93 @@
+{
+  "status": "FROZEN_LOCAL_CODE_FOR_INDEPENDENT_REVIEW_AND_NEW_NATIVE_ONLY_NOT_APPROVED_FOR_PRODUCTION",
+  "planSHA": "6c1b46a672a7fb3d26ec79ef5f0a273fbbf49781013e8336d82b20386568d889",
+  "actualStaticInputSHA": "b7df400e95ca49baf1418e4cec65d5019401f0fe56f3f8f705a0dc9939535c82",
+  "actualStaticAnchorSHA": "d8f441fb678dcbb8d76d18d522ffa9cc0311c9e1e77c771eda3ddc86cb6da754",
+  "files": {
+    "STATIC_AND_SERVER_CAPTURE_PLAN.json": {
+      "bytes": 14174,
+      "sha256": "447439565c9d3c7a8e28868cb0b3df45513a6e3a9ab66dfb0db8502e9253b846"
+    },
+    "READONLY_STATIC_QUALIFICATION_V3.sql": {
+      "bytes": 26861,
+      "sha256": "f0d5585c6bd8228c302f43a2eaa1d7ef34b0598bc16965eff2389f754913573a"
+    },
+    "SINGLE_STATEMENT_STATE83_AND_CATALOG14.sql": {
+      "bytes": 40983,
+      "sha256": "1b6cee96f2d1f5aae88438099c118cdb077967fb8d9c43d326cf36f5cbafe2e5"
+    },
+    "STATIC_BOUND_SINGLE_DO_V3_TEMPLATE.sql": {
+      "bytes": 65481,
+      "sha256": "d18b1336a328f866799f82ab830fc4bbbe6b37322ad635ff00a03f5615a3771a"
+    },
+    "READONLY_COMMITTED_695_POSTREAD_V3.sql": {
+      "bytes": 42566,
+      "sha256": "5cb557a13d135167d83129523e7feb61f4b36354b870659b9f12e672b4374935"
+    },
+    "EXACT_CANONICAL_695_NOT_EXECUTED.sql": {
+      "bytes": 17064,
+      "sha256": "84d3526ebfe519e5a246a2f82c6c264c6b64f6504fab43eafafe1376b24b0462"
+    },
+    "EXACT_INNER_695_NOT_EXECUTED.sql": {
+      "bytes": 17049,
+      "sha256": "364bb28f6b3280eb50c8142d1ac52c60f656994cef3c8b538cbd2fdf58ccdeb0"
+    },
+    "bind_v3.py": {
+      "bytes": 5289,
+      "sha256": "0b8e9f04658f637689f7abcb9b89808651b6e9d24d924e00d85b34279125396a"
+    },
+    "verify_v3_postread.py": {
+      "bytes": 8641,
+      "sha256": "334f3b054121a93926903a7fb4847613e94374bfbef32591e86ca9380bd97885"
+    },
+    "build_v3.py": {
+      "bytes": 27322,
+      "sha256": "3bd06b3c522f50692c6aa6ab700c935439cd210500bf966351f17745d5cfc36a"
+    },
+    "AFTER38_THREE_LITERAL_FACTORIZATION_PROOF.json": {
+      "bytes": 953,
+      "sha256": "5b49d2b4c089f8d5b91361ca713ad06a118c67410f777eec55b1cbfa851e00fb"
+    },
+    "AUTHOR_NEW_V3_GRAMMAR_AND_AST_ACCEPTANCE.json": {
+      "bytes": 493,
+      "sha256": "3d28c69e012bff068bd3dd3e2019d3fb0d79edd3b639573d86446ed2185f4436"
+    },
+    "BOUND_PRODUCTION_V3_NOT_EXECUTED.sql": {
+      "bytes": 65514,
+      "sha256": "e1eb84b1f2f8d4269d5517bf918081f4a9134aaf29dc2b48186745841935775d"
+    },
+    "BOUND_PRODUCTION_V3_LOCAL_RECEIPT.json": {
+      "bytes": 975,
+      "sha256": "b32fe6a1bc39a36d76eac87a4a6cbd2910ed1d5e26bd228b3e7979c520ab8030"
+    },
+    "AUTHOR_PATH_HARDENED_GRAMMAR_ACCEPTANCE.json": {
+      "bytes": 247,
+      "sha256": "bc1e56181bf9e07ce062d19f879edad05fac51d3f42c3dcc1feaf301a0cdcc67"
+    },
+    "AUTHOR_R3_NARROW_FIX_GRAMMAR.json": {
+      "bytes": 138,
+      "sha256": "614c497c10d71be930818c7404caa2845a3ed866b79ff561b3fa0c1c0b51ae2a"
+    }
+  },
+  "remaining": [
+    "Independent exact code/binder/postreader acceptance",
+    "Meaningful NEW native V3 tests including actualpairedCHECKdeparse",
+    "Root decides lawful non-AI publication route and any required actual human tool approval"
+  ],
+  "noPaidCalls": true,
+  "noDBExecutionByAuthor": true,
+  "oldV2Untouched": true,
+  "legacy695InstalledClaim": false,
+  "wrapperOnlyPathHardening": {
+    "firstBEGIN": "pg_catalog.set_config search_path=pg_catalog, public transaction-local",
+    "wrapperTypesQualified": true,
+    "initializerReplaceQualified": true,
+    "canonicalSourceUnchanged": true,
+    "staticQueryAndPlanUnchanged": true,
+    "previous26f6ArchivedUnexecuted": true
+  },
+  "revision": "R3_MINIMAL_JSON_OPERATOR_PARENTHESES_ONLY",
+  "supersedesFailedRuntimeR2": "0a60bf9c9c97b16d4e4470ce3916bce99ef1f690173804a87d2560e8e1005e2c",
+  "actualNativeR2FailureBeforeDDL": true,
+  "onlyRuntimeDelta": "Two parentheses around v_before JSON catalog extraction before -ARRAY"
+}
