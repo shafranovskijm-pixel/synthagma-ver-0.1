@@ -188,7 +188,7 @@ function takeWriterSlot(path: string, locked: boolean) {
 
 type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
 async function readReplicas(bucket: OwnBucket, folder: string, check: () => Promise<void>,
-  active: () => boolean, book: Workbook, base: Marks) {
+  active: () => boolean, book: Workbook, base: Marks, fresh: boolean) {
   const names = new Set<string>();
   const versions = new Map<string, number>();
   const limit = 100;
@@ -217,7 +217,11 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
     const part = await readCourseMaterial(async () => {
       await check();
       const version = versions.get(name);
-      return bucket.download(folder + "/" + name + (version ? "?cacheNonce=" + version : ""));
+      // Another device can receive an older updated_at even after a successful
+      // write. On entry and manual refresh, read the known slot once under
+      // a unique cache key. Routine edits keep the cheaper versioned request.
+      const query = fresh ? "?cacheNonce=read-" + randomId(8) : version ? "?cacheNonce=" + version : "";
+      return bucket.download(folder + "/" + name + query);
     }, active);
     if (part.error) throw part.error;
     if (!part.data || part.data.size > 256 * 1024) throw Error("oversized_marks");
@@ -264,7 +268,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     listeners.forEach(listener => listener());
   }
 
-  async function exchange(locked: boolean, retryCreate = true): Promise<void> {
+  async function exchange(locked: boolean, fresh = false, retryCreate = true): Promise<void> {
     if (!scope || !path || (!mounted && !dirty)) return;
     const {bucket, check, headers} = await openOwnMarks(scope);
     const response = await readCourseMaterial(async () => {
@@ -279,7 +283,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
       base = decode(JSON.parse(await response.data.text()), book);
     }
     const folder = path.slice(0, -5) + "-devices";
-    const replicas = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base);
+    const replicas = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base, fresh && !dirty);
     const names = replicas.names;
     let remote = replicas.remote;
     let found = !response.error || names.size > 0;
@@ -356,7 +360,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         const e = result.error as {status?: number; statusCode?: string; error?: string};
         if (!upsert && retryCreate && (e.status === 409 || String(e.statusCode) === "409" || e.error === "Duplicate")) {
           await check();
-          return exchange(locked, false);
+          return exchange(locked, false, false);
         }
         throw result.error;
       }
@@ -372,14 +376,14 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     });
   }
 
-  function flush(): Promise<void> {
+  function flush(fresh = false): Promise<void> {
     clearTimeout(timer);
     if (!path) return Promise.resolve();
     if (running) return running;
     publish("syncing");
     onlineDuringFlight = false;
     const perform = async (locked: boolean) => {
-      await exchange(locked);
+      await exchange(locked, fresh);
       if (dirty) await exchange(locked);
     };
     const request = async () => {
@@ -447,7 +451,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
   const start = () => {
     mounted = true;
     publish(snapshot.status, true);
-    if (path) void flush();
+    if (path) void flush(true);
     const refresh = () => { if (path) void flush(); };
     const reconnect = () => {
       if (running) onlineDuringFlight = true;
@@ -484,7 +488,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     };
   };
   return {
-    start, setState, recordPosition, recordResult, flush, getSnapshot: () => snapshot,
+    start, setState, recordPosition, recordResult, flush: () => flush(true), getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
