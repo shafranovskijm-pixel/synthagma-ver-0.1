@@ -310,14 +310,14 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 1200);
   }
-  const applyState = (action: SetStateAction<DrillState>, answered?: number) => {
+  const applyState = (action: SetStateAction<DrillState>, answered?: number, positioned = false) => {
     if (!mounted || archive) return;
     const prev = snapshot.state;
     const next = typeof action === "function" ? action(prev) : action;
     const stamp = Math.max(Date.now(), 1 + Math.max(marks.current[0],
       ...Object.values(marks.results).map(x => x[0]), ...Object.values(marks.saved).map(x => x[0])));
     const nonce = randomId(8);
-    if ((answered || next.current !== prev.current) && Number.isInteger(next.current) && book.cards[next.current - 1])
+    if ((positioned || answered || next.current !== prev.current) && Number.isInteger(next.current) && book.cards[next.current - 1])
       marks.current = [stamp, nonce, next.current];
     for (const card of book.cards) {
       const n = card.number;
@@ -330,6 +330,11 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     schedule();
   };
   const setState: Dispatch<SetStateAction<DrillState>> = action => applyState(action);
+  // Explicit navigation is newer than a pending restore, even for the same local slot.
+  const recordPosition = (n: number) => {
+    if (book.cards[n - 1]?.number !== n) return;
+    applyState(prev => ({...prev, current: n}), undefined, true);
+  };
   const recordResult = (n: number, correct: boolean) => {
     const card = book.cards[n-1];
     if (!card || card.number !== n || !isExercise(card)) return;
@@ -377,7 +382,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     };
   };
   return {
-    start, setState, recordResult, flush, getSnapshot: () => snapshot,
+    start, setState, recordPosition, recordResult, flush, getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
@@ -390,6 +395,6 @@ export function usePracticeSync(book: Workbook, storageKey?: string, scope?: Pra
   [book, storageKey, userId, organizationId, courseId, enrollmentId, epoch, sha256, archive]);
   const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
   useEffect(store.start, [store]);
-  return {...current, setState: store.setState, recordResult: store.recordResult, flush: store.flush};
+  return {...current, setState: store.setState, recordPosition: store.recordPosition, recordResult: store.recordResult, flush: store.flush};
 }
 

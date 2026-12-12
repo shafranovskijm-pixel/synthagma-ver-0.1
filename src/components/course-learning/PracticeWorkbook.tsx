@@ -146,7 +146,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
   target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
 }) {
-  const {state, setState, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync, archive);
+  const {state, setState, recordPosition, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync, archive);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const [destination] = useState(() => locatePracticeReference(book, target));
@@ -166,7 +166,8 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const group = useId();
 
   useEffect(() => { setChecked(false); setSelected([]); }, [current]);
-  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [current, list]);
+  const scrollTarget = list ? "list" : current;
+  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [scrollTarget]);
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
   const card = book.cards[current-1];
@@ -194,13 +195,14 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
   const move = (number: number) => {
-    if (archive) setPreview(number);
-    else {
-      setPreview(undefined);
-      setState(value => ({...value, current: number}));
+    // Sync can move the resume point, but not the card chosen in this open drill.
+    setPreview(number);
+    if (!archive) recordPosition(number);
+    if (number !== current || checked) {
+      setChecked(false); setSelected([]); setAnswering(undefined);
     }
     setUnmatched(false);
-    setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
+    setList(false); setQuery("");
   };
   const check = () => {
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
@@ -257,14 +259,17 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && " · "+currentMode}</p>
-          {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
-            ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
-          }))}><Bookmark className={marked ? "fill-primary text-primary dark:text-foreground" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
+          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && matches.includes(card) && " · "+currentMode}</p>
+          {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => {
+            setPreview(card.number);
+            setState(s => ({
+              ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
+            }));
+          }}><Bookmark className={marked ? "fill-primary text-primary dark:text-foreground" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
         </div>
         {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
         <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
-        {archive && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
+        {(archive || (!checked && state.results[card.number] !== undefined)) && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
           state.results[card.number] ? "Ранее верно" : "Ранее была ошибка"}</p>}
         {archive && onRevisit && book.sourceHash && <Button variant="outline" size="sm" type="button"
           className="mt-3 h-auto whitespace-normal" onClick={() => onRevisit({code:book.code, hash:book.sourceHash!,
