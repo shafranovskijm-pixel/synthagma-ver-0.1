@@ -7,7 +7,7 @@ export type PracticeSyncScope = Readonly<{
   enrollmentId: string; epoch: string; sha256: string;
 }>;
 type Status = "local" | "syncing" | "synced" | "offline";
-type Snapshot = { state: DrillState; volatile: boolean; status: Status; readBack?: boolean; clockError?: boolean };
+type Snapshot = { state: DrillState; volatile: boolean; status: Status; readBack?: boolean; clockError?: boolean; awaitingRead?: boolean };
 class ClockError extends Error {}
 
 const validateTime = (time: number) => {
@@ -239,9 +239,12 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
   let dirty = false;
   let running: Promise<void> | undefined;
   let onlineDuringFlight = false;
+  // Keep this only in this enrollment/edition's store. A successful upload
+  // may not yet be visible in the next listing or GET.
+  let acknowledged: {slot: string; payload: string} | undefined;
   const edits = new Set<string>();
 
-  function publish(status: Status, persist = false, flags: Pick<Snapshot, "readBack" | "clockError"> = {}) {
+  function publish(status: Status, persist = false, flags: Pick<Snapshot, "readBack" | "clockError" | "awaitingRead"> = {}) {
     let volatile = snapshot.volatile;
     if (!archive && persist && key) {
       try {
@@ -270,9 +273,43 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
       base = decode(JSON.parse(await response.data.text()), book);
     }
     const folder = path.slice(0, -5) + "-devices";
-    const {names, remote} = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base);
+    const replicas = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base);
+    const names = replicas.names;
+    let remote = replicas.remote;
+    let found = !response.error || names.size > 0;
     await check();
     if (!mounted && !dirty) return;
+    const verifying = !dirty && acknowledged?.payload === encode(marks) ? acknowledged : undefined;
+    if (verifying && encode(merge(marks, remote)) !== encode(remote)) {
+      // An explicit refresh should never write the very same payload again.
+      // Check just the acknowledged object once, including discovery if needed.
+      const {slot} = verifying;
+      let listed = names.has(slot);
+      if (slot && !listed) {
+        const page = await bucket.list(folder, {limit:1, search:slot});
+        if (page.error) throw page.error;
+        if (!Array.isArray(page.data) || page.data.length > 1 ||
+            (page.data.length && page.data[0]?.name !== slot)) throw Error("invalid_replica");
+        listed = page.data.length === 1;
+        await check();
+      }
+      if (!slot || listed) {
+        const part = await bucket.download(slot ? folder + "/" + slot : path);
+        if (part.error) {
+          if (!await missing(part.error)) throw part.error;
+          // A concurrent edit may allow an upload below. A listing alone
+          // is never permission to replace an object we couldn't read.
+          names.delete(slot);
+        } else {
+          if (!part.data || part.data.size > 256 * 1024) throw Error("oversized_marks");
+          remote = merge(remote, decode(JSON.parse(await part.data.text()), book));
+          if (slot) names.add(slot);
+          found = true;
+        }
+        await check();
+      }
+      if (!mounted && !dirty) return;
+    }
     // Always merge into the latest local state, even for edits made during download.
     marks = applyFreshEdits(marks, remote, edits);
     // Viewing an earlier edition must never create a slot or re-upload old local data.
@@ -285,6 +322,13 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     const included = new Set(edits);
     const matchesRemote = payload === encode(remote);
     if (!matchesRemote) {
+      if (verifying && !dirty) {
+        // Other fields may have advanced on another device. Retain their
+        // union locally and wait for confirmation, without a blind rewrite.
+        acknowledged = {...verifying, payload};
+        publish("synced", false, {awaitingRead:true});
+        return;
+      }
       // Do not send a timestamp that our own reader would reject.
       validateTime(Math.max(marks.current[0], ...Object.values(marks.results).map(m => m[0]),
         ...Object.values(marks.saved).map(m => m[0])));
@@ -309,12 +353,13 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
       }
       await check();
       writer?.confirm();
+      acknowledged = {slot, payload};
     }
     for (const tag of included) edits.delete(tag);
     dirty = encode(marks) !== payload;
     // A write acknowledgement is not an independent read of the saved marks.
     publish(dirty ? "syncing" : "synced", false, {
-      readBack: !dirty && matchesRemote && (!response.error || names.size > 0),
+      readBack: !dirty && matchesRemote && found,
     });
   }
 

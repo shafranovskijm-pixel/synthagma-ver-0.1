@@ -167,7 +167,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
   target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
 }) {
-  const {state, setState, recordPosition, recordResult, volatile, status, flush, readBack, clockError} = usePracticeSync(book, storageKey, sync, archive);
+  const {state, setState, recordPosition, recordResult, volatile, status, flush, readBack, clockError, awaitingRead} = usePracticeSync(book, storageKey, sync, archive);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const [destination] = useState(() => locatePracticeReference(book, target));
@@ -343,6 +343,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
         <p aria-live="polite">{!storageKey ? "Предпросмотр без сохранения." : archive ?
           (status === "syncing" ? "Загружаем прежние отметки…" : status === "synced" ? "Прежние отметки загружены." : "Доступны только отметки этого устройства.") :
+          awaitingRead ? "Сервер пока не подтвердил последние отметки. Перед переходом на другое устройство нажмите «Обновить отметки с других устройств» чуть позже." :
           status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
           status === "offline" ? (clockError ? "Отметки на этом устройстве." : "Отметки на этом устройстве. При подключении повторим синхронизацию.") : "Ошибки и закладки сохраняются в этом браузере."}
