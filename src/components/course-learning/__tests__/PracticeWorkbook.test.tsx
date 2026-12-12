@@ -2,7 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
 import {Drill} from "../PracticeWorkbook";
-import {findWorkbook, restoreDrill, type Workbook} from "@/lib/practiceWorkbook";
+import {availableWorkbooks, findWorkbook, restoreDrill, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {releaseIndex} from "@/lib/practiceReleaseIndex";
 
 const source = "https://minjust.consultant.ru/files/25513#page=57";
 const single = {number:1, prompt:"Найдите документ", page:1, choices:["Первый","Второй"], solution:[1],
@@ -12,6 +13,50 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
   cards:[single, {...single,number:2,prompt:"Два ответа",context:"Учебное условие",choices:["А","Б","В"],solution:[0,2]}, {number:3,prompt:"Без ключа",page:2}]};
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
 afterEach(()=>{ cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+
+it("binds reading only to its own visible assignment, including in a catalogue copy",()=>{
+  const area = releaseIndex.find(x=>x.code==="Б.2.1")!;
+  const title="Требования промышленной безопасности в нефтяной и газовой промышленности";
+  const base={id:area.document,name:area.label,course_id:String(area.course),documentType:WORKBOOK_TYPE,visible_to_students:true};
+  const extra={...base,id:"08c1237a-9b54-4a5b-8ecb-11e135594172",name:"Б.2.1 · Дополнение к перечню для чтения"};
+  const direct=(doc:typeof extra)=>availableWorkbooks(area.course,[base,doc],title)[0];
+  expect(direct(extra).readingDocument).toBe(extra.id);
+  expect(availableWorkbooks(area.course,[extra],title)).toHaveLength(0);
+  for(const change of [{id:"other"},{course_id:"other"},{visible_to_students:false},{documentType:"other"},{name:"other"}])
+    expect(direct({...extra,...change}).readingDocument).toBeUndefined();
+  const local={...base,id:"copy",course_id:"child"};
+  const add={...extra,id:"local-extra",course_id:"child"};
+  const child=(...docs:typeof extra[])=>availableWorkbooks("child",[local,...docs],title,area.course)[0];
+  expect(child(extra).readingDocument).toBeUndefined();
+  expect(child(add)).toMatchObject({document:"copy",readingDocument:add.id,course:"child"});
+  expect(child(add,add).readingDocument).toBeUndefined();
+});
+
+it("preserves earlier marks, navigates in PDF order, and never scores the inserted question",()=>{
+  const expanded:Workbook={...book,total:3,cards:[
+    {...single,sourceNumber:1},
+    {...single,number:2,sourceNumber:3,prompt:"Задание после пропуска"},
+    {number:3,sourceNumber:2,prompt:"Дополнительный вопрос",page:7}
+  ]};
+  localStorage.setItem("expanded",JSON.stringify({current:2,saved:[2],results:{2:true,3:false}}));
+  const view=render(<Drill book={expanded} storageKey="expanded"/>);
+  expect(screen.getByText("Вопрос № 3")).toBeInTheDocument();
+  expect(screen.getByText("В закладках")).toBeInTheDocument();
+  click("Предыдущий вопрос");
+  expect(screen.getByText("Вопрос № 2")).toBeInTheDocument();
+  expect(screen.getByRole("link",{name:/Исходный вопрос/})).toHaveAttribute("href",book.source+"#page=7");
+  expect(screen.queryByText("Проверить ответ")).not.toBeInTheDocument();
+  click("В закладки"); click("Далее");
+  expect(screen.getByText("Вопрос № 3")).toBeInTheDocument();
+  click(/Все вопросы/);
+  const buttons=screen.getAllByRole("button",{name:/№/});
+  expect(buttons.map(b=>b.textContent?.slice(0,3))).toEqual(["№ 1","№ 2","№ 3"]);
+  click("Для чтения");
+  expect(screen.getAllByRole("button",{name:/№/})).toHaveLength(1);
+  click(/Дополнительный вопрос/);
+  view.unmount();
+  expect(restoreDrill(expanded,"expanded")).toEqual({current:3,saved:[2,3],results:{2:true}});
+});
 
 it("requires the exact course and visible workbook",()=>{
   const id="03c82cee-b700-4f23-ac8f-d4ce8c9a6906";
