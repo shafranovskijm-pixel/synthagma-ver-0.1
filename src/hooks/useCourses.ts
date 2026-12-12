@@ -295,8 +295,9 @@ export function useCourses(organizationId: string | null, options?: UseCoursesOp
 
   const duplicate = useCallback(async (courseId: string): Promise<Course | null> => {
     let course: Course | null;
+    let practiceWarning = "";
     try {
-      course = await duplicateCourse(courseId);
+      course = await duplicateCourse(courseId, undefined, message => { practiceWarning = message; });
     } catch (error) {
       if (!(error instanceof PracticeCopyError)) throw error;
       if (error.draftCreated) {
@@ -307,7 +308,13 @@ export function useCourses(organizationId: string | null, options?: UseCoursesOp
       return null;
     }
     if (course) {
-      toast.success("Курс скопирован");
+      if (practiceWarning) {
+        toast.warning("Черновик создан. Проверьте тренажёры перед публикацией", {
+          description: practiceWarning, duration: 12000,
+        });
+      } else {
+        toast.success("Курс скопирован");
+      }
       setRefreshKey(prev => prev + 1);
       invalidateSummaryAndOverview();
     } else {
