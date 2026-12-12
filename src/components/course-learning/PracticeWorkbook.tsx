@@ -121,7 +121,7 @@ const modes = ["Все", "Без ответа", "Ошибки", "Закладк�
 type Mode = typeof modes[number];
 
 export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope}) {
-  const {state, setState, volatile, status, flush} = usePracticeSync(book, storageKey, sync);
+  const {state, setState, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const current = answering ?? state.current;
@@ -172,7 +172,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
     if (expired || !(Date.now() < deadline)) { setExpiredAtSubmit(true); return; }
     setChecked(true);
-    setState(value => ({...value, current: card.number, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
+    recordResult(card.number, matchesSolution(card, selected));
   };
   const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary underline underline-offset-4";
   return <>
