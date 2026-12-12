@@ -59,7 +59,7 @@ const CourseLearning = () => {
   
   const {
     managedRtnBridge, user, navigate, isMobile, contentRef,
-    course, lessons, currentLessonIndex, lessonProgress, loading,
+    course, lessons, currentLessonIndex, lessonProgress, loading, retryOpen,
     sidebarOpen, setSidebarOpen, isTransitioning,
     testQuestions, testSubmitted, testScore, testPassingScore, testExplanations, allBankQuestions, testMaxAttempts, testAttemptsUsed,
     testQuestionsLoading, testQuestionsError, testLegacy, testHistoryOnly, testSubmitting, testAttemptId, testShowAnswers, testManualCredit, testLimitReached,
@@ -224,8 +224,12 @@ const CourseLearning = () => {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <Clock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h1 className="text-2xl font-bold mb-4">Курс не найден</h1>
-          <Button onClick={() => navigate('/student')}>Вернуться в кабинет</Button>
+          <h1 className="text-2xl font-bold mb-4">{retryOpen ? 'Не удалось загрузить курс' : 'Курс недоступен'}</h1>
+          {retryOpen && <p className="text-muted-foreground mb-4" role="status">Проверьте соединение и повторите загрузку.</p>}
+          <div className="flex flex-wrap justify-center gap-2">
+            {retryOpen && <Button onClick={retryOpen}>Повторить загрузку</Button>}
+            <Button variant={retryOpen ? 'outline' : 'default'} onClick={() => navigate('/student')}>Вернуться в кабинет</Button>
+          </div>
         </div>
       </div>
     );

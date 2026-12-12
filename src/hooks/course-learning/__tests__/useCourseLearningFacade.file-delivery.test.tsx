@@ -68,6 +68,56 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); setOfflineAuthActor(null); }
 
 
 describe('learner stable files and cache classification wiring', () => {
+  it('waits for the user to be restored before showing the course state', () => {
+    mocks.authLoading = true;
+    mocks.user = null;
+    const hook = renderHook(() => useCourseLearning());
+    expect(hook.result.current.loading).toBe(true);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it('recovers a lost course response without replaying the enrollment or other reads', async () => {
+    mocks.courseResponses = [Promise.resolve({data:null, error:{message:'Failed to fetch'}, status:0})];
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(hook.result.current.course?.id).toBe('course'), {timeout:2500});
+    expect(mocks.selections.filter(([table]) => table === 'courses')).toHaveLength(2);
+    expect(mocks.selections.filter(([table, columns]) => table === 'lessons' && columns !== 'content')).toHaveLength(1);
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === 'get_course_learning_snapshot')).toHaveLength(1);
+    expect(hook.result.current.retryOpen).toBeUndefined();
+  });
+  it('offers one further user action if the initial course requests fail twice', async () => {
+    mocks.fail = true;
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(hook.result.current.retryOpen).toBeTypeOf('function'), {timeout:2500});
+    expect(hook.result.current.course).toBeNull();
+    expect(hook.result.current.learningRun).toBeNull();
+    expect(mocks.selections.filter(([table]) => table === 'courses')).toHaveLength(2);
+    mocks.fail = false;
+    act(() => { hook.result.current.retryOpen!(); hook.result.current.retryOpen!(); });
+    await waitFor(() => expect(hook.result.current.course?.id).toBe('course'));
+    expect(mocks.selections.filter(([table]) => table === 'courses')).toHaveLength(3);
+    expect(hook.result.current.retryOpen).toBeUndefined();
+  });
+  it('prioritizes a simultaneous denial over a lost progress response', async () => {
+    mocks.courseResponses = [Promise.resolve({data:null, error:{message:'denied'}, status:403})];
+    mocks.rpc.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/student'));
+    expect(hook.result.current.retryOpen).toBeUndefined();
+    expect(hook.result.current.course).toBeNull();
+    expect(mocks.selections.filter(([table]) => table === 'courses')).toHaveLength(1);
+    expect(mocks.cache).not.toHaveBeenCalled();
+  });
+  it('cancels the old learner retry when auth changes', async () => {
+    mocks.courseResponses = [Promise.resolve({data:null, error:{message:'Failed to fetch'}, status:0})];
+    const hook = renderHook(() => useCourseLearning());
+    await waitFor(() => expect(mocks.courseResponses).toHaveLength(0));
+    act(() => {setOfflineAuthActor('b');mocks.user={id:'b'};hook.rerender();});
+    await waitFor(() => expect(hook.result.current.course?.title).toBe('current'));
+    await act(async () => {await new Promise(resolve=>setTimeout(resolve,480));});
+    expect(mocks.selections.filter(([table]) => table === 'courses')).toHaveLength(2);
+    expect(hook.result.current.retryOpen).toBeUndefined();
+    expect(hook.result.current.learningRun?.userId).toBe('b');
+  });
   it('joins focus and visibility, and only retries the missing material request', async () => {
     const pendingCourse = pending();
     mocks.courseResponses = [pendingCourse.promise];

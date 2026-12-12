@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const retry = vi.hoisted(() => ({ visible: false, open: vi.fn() }));
 const mocks = vi.hoisted(() => ({ kind: "text", content: "", legacy: false, library: false, download: false, image: false, generation: 1, course: "course-a", dialog: vi.fn(), reader: vi.fn(), video: vi.fn(), slider: vi.fn(), blocks: vi.fn(), complete: vi.fn(), submit: vi.fn(), answers: vi.fn(), mobile: false, lessonCount: 1, accessible: [0], completed: [] as number[], current: 0, run: null as { enrollmentId: string; epoch: string } | null, offline: false, admin: false, go: vi.fn(), history: vi.fn() }));
 vi.mock("react-router-dom", () => ({ useParams: () => ({ courseId: mocks.course }), useSearchParams: () => [new URLSearchParams(mocks.library ? "view=library" : ""), vi.fn()] }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => false } }));
@@ -18,6 +19,7 @@ vi.mock("@/hooks/useCourseLearning", () => ({ getOptionText: (value: any) => val
   lessonAttachments: {}, courseDocuments: [{ id: mocks.course === "3ef04715-2be1-4981-a5c1-c84e6b57087c" ? "03c82cee-b700-4f23-ac8f-d4ce8c9a6906" : "stable-document", course_id: mocks.course, organization_id: "actual-course-org", lesson_id: null, module_id: null, reference_kind: "course_document", name: "Программа.pdf", file_url: null, file_type: "pdf", file_size: null, category: "material", visible_to_students: true, allow_download: true }], materialsError: false,
   courseFileDeliveryMode: mocks.legacy ? { state: "legacy", context: { mode: "legacy" } } : { state: "frozen_required", context: { mode: "frozen_required", cohort: null } }, fileEffectiveUserId: "actor", fileViewGeneration: mocks.generation,
   isOfflineMode: mocks.offline, isAdminView: mocks.admin, learningRun: mocks.run, completedCount: 0, progressPercent: 0, chatMessages: [], chatInput: "", chatScrollRef: { current: null }, isChatOpen: false,
+  ...(retry.visible ? {course: null, retryOpen: retry.open} : {}),
 }) }));
 vi.mock("@/components/course-learning/FilePreviewDialog", () => ({ FilePreviewDialog: (props: unknown) => { mocks.dialog(props); return null; } }));
 vi.mock("@/components/course-library/CourseLibraryReader", () => ({ CourseLibraryReader: (props: unknown) => { mocks.reader(props); return <p>Библиотека</p>; } }));
@@ -134,4 +136,14 @@ it("keeps practice separate from assessment, offline data and other actors", () 
   expect(trainer()).not.toBeInTheDocument();
   expect(mocks.submit).not.toHaveBeenCalled();
   expect(mocks.complete).not.toHaveBeenCalled();
+});
+it('lets the learner retry a connection error without implying removal', () => {
+  retry.visible = true;
+  try {
+    render(<CourseLearning />);
+    expect(screen.getByText('Не удалось загрузить курс')).toBeTruthy();
+    expect(screen.queryByText('Курс не найден')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'Повторить загрузку'}));
+    expect(retry.open).toHaveBeenCalledTimes(1);
+  } finally {retry.visible = false;}
 });
