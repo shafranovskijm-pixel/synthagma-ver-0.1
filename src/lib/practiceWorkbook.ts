@@ -11,6 +11,11 @@ export interface WorkbookRelease {
   course: string;
   code: string;
   sha256: string;
+  supersedes?: string;
+  releasedOn?: string;
+  // Derived from the registry and visible documents in this exact course.
+  previous?: WorkbookRelease[];
+  archived?: boolean;
   expires?: string;
   name?: string;
   label?: string;
@@ -29,6 +34,39 @@ const readingIndex = {
   sha256: "1ef024df4e93cabc3ab401d379cb58d984cd49b44c293a4e480c1eb38c47f4a6",
 };
 
+// A version is superseded even in a copy that only has its old document.
+// Validate the complete registry chain before filtering by local availability.
+function newestFirst(group: WorkbookRelease[]): WorkbookRelease[] {
+  const byHash = new Map<string, WorkbookRelease>();
+  const documents = new Set<string>();
+  const replaced = new Set<string>();
+  for (const r of group) {
+    if (!/^[a-f0-9]{64}$/.test(r.sha256) || byHash.has(r.sha256) ||
+        !r.document || documents.has(r.document)) return [];
+    if (r.releasedOn !== undefined) {
+      const date = Date.parse(r.releasedOn + "T00:00:00Z");
+      if (!Number.isFinite(date) || new Date(date).toISOString().slice(0,10) !== r.releasedOn) return [];
+    }
+    if (r.supersedes !== undefined) {
+      if (replaced.has(r.supersedes)) return []; // two successors of one edition
+      replaced.add(r.supersedes);
+    }
+    byHash.set(r.sha256, r);
+    documents.add(r.document);
+  }
+  const ordered = group.filter(r => !replaced.has(r.sha256));
+  if (ordered.length !== 1) return [];
+  let current = ordered[0];
+  while (current.supersedes !== undefined) {
+    const older = byHash.get(current.supersedes);
+    if (!older || ordered.length >= group.length ||
+        (older.releasedOn && current.releasedOn && older.releasedOn > current.releasedOn)) return [];
+    ordered.push(older);
+    current = older;
+  }
+  return ordered.length === group.length ? ordered : [];
+}
+
 export function availableWorkbooks(courseId: string, documents: DocumentRef[], title?: string, parent?: string | null) {
   const books: WorkbookRelease[] = [];
   // A copied course needs an identified source, an unchanged programme name
@@ -38,17 +76,35 @@ export function availableWorkbooks(courseId: string, documents: DocumentRef[], t
   const direct = origin === courseId.toLowerCase();
   // Mirror the workbook reader's NULL-file requirement, including the supplement.
   const local = documents.filter(d => d.id && d.course_id === courseId && d.visible_to_students === true && d.file_url == null);
-  for (const release of releases) {
-    if (release.course !== origin || books.some(b => b.code === release.code)) continue;
-    const found = local.filter(d => direct
-      ? d.id === release.document && (d.documentType === undefined || d.documentType === WORKBOOK_TYPE)
-      : d.documentType === WORKBOOK_TYPE && !!release.label && d.name === release.label);
-    if (found.length !== 1) continue;
-    const assigned = direct ? release : {...release, course: courseId, document: found[0].id};
-    const reading = release.sha256 === readingIndex.base ? local.filter(d =>
-      d.documentType === WORKBOOK_TYPE &&
-      d.name === readingIndex.label && (direct ? d.id === readingIndex.document : d.id !== assigned.document)) : [];
-    books.push(reading.length === 1 ? {...assigned, readingDocument:reading[0].id} : assigned);
+  const groups = new Map<string, WorkbookRelease[]>();
+  const labels = new Map<string, number>();
+  for (const r of releases) {
+    if (r.course !== origin) continue;
+    if (!groups.has(r.code)) groups.set(r.code, []);
+    groups.get(r.code)!.push(r);
+    if (r.label) labels.set(r.label, (labels.get(r.label) ?? 0) + 1);
+  }
+  for (const group of groups.values()) {
+    const versions = newestFirst(group);
+    const visible: WorkbookRelease[] = [];
+    for (const release of versions) {
+      // Copies have local IDs. Never guess a hash for an ambiguous label.
+      if (!direct && (!release.label || labels.get(release.label) !== 1)) continue;
+      const found = local.filter(d => direct
+        ? d.id === release.document && (d.documentType === undefined || d.documentType === WORKBOOK_TYPE)
+        : d.documentType === WORKBOOK_TYPE && d.name === release.label);
+      if (found.length !== 1) continue;
+      const assigned = {...release, course: courseId, document: found[0].id};
+      if (release !== versions[0]) assigned.archived = true;
+      const reading = release.sha256 === readingIndex.base ? local.filter(d =>
+        d.documentType === WORKBOOK_TYPE &&
+        d.name === readingIndex.label && (direct ? d.id === readingIndex.document : d.id !== assigned.document)) : [];
+      if (reading.length === 1) assigned.readingDocument = reading[0].id;
+      visible.push(assigned);
+    }
+    if (!visible.length) continue;
+    const [first, ...previous] = visible;
+    books.push(previous.length ? {...first, previous} : first);
   }
   return books;
 }
@@ -101,6 +157,12 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
   const book = JSON.parse(body) as Workbook;
   if (release.expires !== undefined && book.expires !== release.expires) throw Error("workbook_expiry_mismatch");
   const authored = book.kind === "authored";
+  // The original oil workbook has sparse PDF numbers plus an optional reader.
+  // Its successors are standalone and must contain every source slot, in order.
+  const fullOil = release.code === "Б.2.1" && release.supersedes !== undefined;
+  if (fullOil && (authored || hash === readingIndex.base || release.readingDocument ||
+      readingBody !== undefined || !Number.isSafeInteger(release.total) || book.total !== release.total ||
+      !Array.isArray(book.cards) || book.cards.length !== release.total)) throw Error("workbook_invalid");
   const seen = new Set<number>();
   if (book.schema !== 1 || book.code !== release.code || authored !== (release.kind === "authored") ||
       !book.revision || !Number.isFinite(Date.parse(book.observedAt)) ||
@@ -109,7 +171,9 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
         !/^[a-f0-9]{64}$/.test(book.sourceHash || ""))) ||
       !Array.isArray(book.cards) || !book.cards.some(isExercise) ||
       (release.graded !== undefined && book.cards.filter(isExercise).length !== release.graded) ||
-      !book.cards.every(card => {
+      !book.cards.every((card, i) => {
+        if (fullOil && (card.number !== i + 1 ||
+            (card.sourceNumber !== undefined && card.sourceNumber !== card.number))) return false;
         if (!Number.isSafeInteger(card.number) || card.number < 1 || card.number > (book.total ?? book.cards.length) ||
           seen.has(card.number) || !Number.isSafeInteger(card.page) || card.page < 0 ||
           typeof card.prompt !== "string" || !card.prompt.trim()) return false;

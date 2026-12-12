@@ -15,6 +15,23 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
 afterEach(()=>{ cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); });
 
+it("keeps archived results and bookmarks visible without changing them while browsing",()=>{
+  const old=JSON.stringify({current:2,saved:[2],results:{1:true,2:false}});
+  localStorage.setItem("archive",old);
+  const view=render(<Drill book={book} storageKey="archive" archive/>);
+  expect(screen.getByText("Ранее была ошибка")).toBeVisible();
+  expect(screen.getByText("В закладках")).toBeVisible();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"В закладках"})).not.toBeInTheDocument();
+  click("Предыдущий вопрос");
+  expect(screen.getByText("Ранее верно")).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Проверить ответ"})).not.toBeInTheDocument();
+  click(/Все вопросы/); click("Закладки · 1"); click(/Два ответа/);
+  expect(screen.getByText("Ранее была ошибка")).toBeVisible();
+  view.unmount();
+  expect(localStorage.getItem("archive")).toBe(old);
+});
+
 it("binds reading only to its own visible assignment, including in a catalogue copy",()=>{
   const area = releaseIndex.find(x=>x.code==="Б.2.1")!;
   const title="Требования промышленной безопасности в нефтяной и газовой промышленности";

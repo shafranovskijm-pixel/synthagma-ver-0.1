@@ -40,9 +40,12 @@ function useRevisionClock(deadline: number) {
 
 export default function PracticeWorkbook({releases, scope, sync, close}: Props) {
   const [chosen, setChosen] = useState<string>();
-  const release = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
-  if (!release) return <AreaPicker releases={releases} choose={setChosen} close={close}/>;
-  return <BookDialog key={release.document} release={release} close={close} scope={scope} sync={sync}
+  const [historyId, setHistoryId] = useState<string>();
+  const area = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
+  if (!area) return <AreaPicker releases={releases} choose={id => { setHistoryId(undefined); setChosen(id); }} close={close}/>;
+  const release = area.previous?.find(r => r.document === historyId) ?? area;
+  return <BookDialog key={release.document + release.sha256} release={release} close={close} scope={scope} sync={sync}
+    area={area} switchTo={setHistoryId}
     choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
 }
 
@@ -60,7 +63,7 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
           onClick={() => choose(r.document)}>
         <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary">{r.code}</span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
-          <span className="text-xs text-muted-foreground">{r.expires && !(now < Date.parse(r.expires))
+          <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(r.expires))
             ? "На пересмотре · Для чтения " + r.total
             : "С проверкой ответа · " + r.graded + " из " + r.total}</span>
         </span><ArrowRight className="mt-1 h-4 w-4 shrink-0"/>
@@ -69,7 +72,8 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
   </Dialog>;
 }
 
-function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases"> & {
+function BookDialog({release, area, switchTo, scope, sync, close, choose}: Omit<Props, "releases"> & {
+  area: WorkbookRelease; switchTo: (id?: string) => void;
   release: WorkbookRelease; choose?: () => void;
 }) {
   const [book, setBook] = useState<Workbook>();
@@ -108,10 +112,24 @@ function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases
         <DialogDescription className="text-xs">{release.name} · Без оценки и расхода попыток.</DialogDescription>
       </DialogHeader>
       {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
+      {!!area.previous?.length && <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b bg-muted/30 px-4 py-2 text-xs sm:px-6">
+        {release === area ? <>
+          <span>{area.archived ? "Архив" : "Учебная редакция"}{area.releasedOn && " от " + formatDate(area.releasedOn)} · С проверкой {area.graded} из {area.total}</span>
+          <details className="text-primary">
+            <summary className="cursor-pointer py-1 font-medium">Предыдущие редакции</summary>
+            <div className="max-h-24 overflow-y-auto">{area.previous.map((old, index) =>
+              <button key={old.document} type="button" className="block w-full py-2 text-left underline underline-offset-4" onClick={() => switchTo(old.document)}>
+                {old.releasedOn ? formatDate(old.releasedOn) : "Версия " + (area.previous!.length - index)} · {old.graded} из {old.total} · Мои отметки
+              </button>)}</div>
+          </details>
+        </> : <button type="button" className="flex items-center gap-1 py-1 font-medium text-primary" onClick={() => switchTo()}>
+          <ArrowLeft size={15}/>{area.archived ? "К последней доступной редакции" : "К текущей редакции"}
+        </button>}
+      </div>}
       {error ? <div role="alert" className="space-y-3 p-5">
         <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
         <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
-      </div> : book ? <Drill book={book} sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
+      </div> : book ? <Drill book={book} archive={release.archived} sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
         <p role="status" className="p-5">Загружаем вопросы…</p>}
     </DialogContent>
   </Dialog>;
@@ -120,11 +138,12 @@ function BookDialog({release, scope, sync, close, choose}: Omit<Props, "releases
 const modes = ["Все", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
-export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope}) {
-  const {state, setState, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync);
+export function Drill({book, storageKey, sync, archive = false}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean}) {
+  const {state, setState, recordResult, volatile, status, flush} = usePracticeSync(book, storageKey, sync, archive);
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
-  const current = answering ?? state.current;
+  const [preview, setPreview] = useState<number>();
+  const current = preview ?? answering ?? state.current;
   const [selected, setSelected] = useState<number[]>([]);
   const [checked, setChecked] = useState(false);
   const [mode, setMode] = useState<Mode>("Все");
@@ -146,7 +165,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
   const marked = state.saved.includes(card.number);
-  const expired = expiredAtSubmit || !(now < deadline);
+  const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
   const currentMode = expired && mode === "Без ответа" ? "Для чтения" : mode;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
@@ -165,7 +184,8 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
   const move = (number: number) => {
-    setState(value => ({...value, current: number}));
+    if (archive) setPreview(number);
+    else setState(value => ({...value, current: number}));
     setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
   };
   const check = () => {
@@ -186,7 +206,8 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
       <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width: (100*scores.length/count)+"%"}} /></div>
     </div>
     <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
-      {expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
+      {archive ? <p className="mb-3 rounded-lg bg-muted p-3 text-sm">Архив · Здесь остались прежние отметки и закладки. Просмотр их не меняет.</p>
+        : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDate(book.expires)} по Москве. Доступно только чтение вопросов.</p>}
       {book.kind !== "authored" && book.source && <div className="mb-3 space-y-1 text-xs leading-relaxed text-muted-foreground">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary underline-offset-4 hover:underline"
@@ -220,12 +241,14 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
           <p className="text-sm font-semibold text-primary">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && " · "+currentMode}</p>
-          <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
+          {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => setState(s => ({
             ...s, saved: marked ? s.saved.filter(n => n !== card.number) : [...s.saved, card.number],
-          }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>
+          }))}><Bookmark className={marked ? "fill-primary text-primary" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
         </div>
         {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
         <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
+        {archive && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
+          state.results[card.number] ? "Ранее верно" : "Ранее была ошибка"}</p>}
         {graded && isExercise(card) ? <>
           <fieldset className="mt-3 min-w-0 space-y-2" aria-labelledby={group} disabled={checked}>
             <legend className="mb-2 text-sm text-muted-foreground">{card.solution.length === 1 ? "Один ответ" : "Выберите вариантов — "+card.solution.length}</legend>
@@ -265,7 +288,9 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
         {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
-        <p>{!storageKey ? "Предпросмотр без сохранения." : status === "synced" ? "Отметки сохранены в кабинете." :
+        <p>{!storageKey ? "Предпросмотр без сохранения." : archive ?
+          (status === "syncing" ? "Загружаем прежние отметки…" : status === "synced" ? "Прежние отметки загружены." : "Доступны только отметки этого устройства.") :
+          status === "synced" ? "Отметки сохранены в кабинете." :
           status === "syncing" ? "Синхронизация отметок…" : volatile ? "Браузер не сохранил отметки. Они доступны до закрытия тренажёра." :
           status === "offline" ? "Отметки на этом устройстве. При подключении повторим синхронизацию." : "Ошибки и закладки сохраняются в этом браузере."}</p>
         {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}

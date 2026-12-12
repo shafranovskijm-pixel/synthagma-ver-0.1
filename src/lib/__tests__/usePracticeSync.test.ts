@@ -50,6 +50,23 @@ afterEach(async()=>{
   vi.restoreAllMocks();
 });
 
+it("reads an archive without creating slots, migrating or mutating old marks",async()=>{
+  const old = JSON.stringify({current:1,results:{2:false},saved:[2]});
+  localStorage.setItem("archive",old);
+  m.download.mockResolvedValue(blob(remoteMarks(Date.now())));
+  const r=renderHook(()=>usePracticeSync(book,"archive",scope,true));
+  await flush(r);
+  const expected = {current:2,results:{1:true,2:false},saved:[2,3]};
+  expect(r.result.current.state).toEqual(expected);
+  act(()=>{r.result.current.recordResult(2,true);r.result.current.setState({current:1,results:{},saved:[]});});
+  await flush(r);
+  expect(r.result.current.state).toEqual(expected);
+  expect(m.download).toHaveBeenCalled();
+  expect(m.upload).not.toHaveBeenCalled();
+  r.unmount();
+  expect(localStorage.getItem("archive")).toEqual(old);
+});
+
 it("preview and malformed scopes make zero network calls",async()=>{
   const a=renderHook(()=>usePracticeSync(book));
   act(()=>a.result.current.setState({current:2,results:{},saved:[2]}));
