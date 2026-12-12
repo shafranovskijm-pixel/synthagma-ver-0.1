@@ -162,3 +162,50 @@ it("does not advertise a filter for a non-matching card and shows the previous r
   expect(screen.getByText("Ранее верно")).toBeVisible();
   expect(button("Проверить ответ")).toBeDisabled();
 });
+
+it("reads back remote marks on demand without dropping the selected answer",async()=>{
+  const {finish}=await first(1);
+  await finish();
+  expect(await screen.findByText(/Можно продолжить на другом устройстве/)).toBeVisible();
+  fireEvent.click(screen.getByRole("radio",{name:"Ответ Б"}));
+  m.download.mockResolvedValue(obj({...cloud(6,200),saved:{4:[200,"1234567890abcdef",false]}}));
+  click("Обновить отметки с других устройств");
+  await screen.findByText(/Можно продолжить на другом устройстве/);
+  expect(m.download).toHaveBeenCalledTimes(2);
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(screen.getByText(/^Вопрос № /)).toHaveTextContent("Вопрос № 5");
+  expect(screen.getByRole("radio",{name:"Ответ Б"})).toBeChecked();
+  click("Все вопросы · 8");
+  expect(button("Закладки · 0")).toBeVisible();
+});
+it("distinguishes an upload acknowledgement from a match after a new read",async()=>{
+  const {finish}=await first();
+  await finish();
+  fireEvent.click(screen.getByRole("radio",{name:"Ответ Б"}));
+  click("Проверить ответ");
+  await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+  await screen.findByText(/Отметки сохранены в кабинете/);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(/Можно продолжить на другом устройстве/)).toBeNull();
+  const [path,body]=m.upload.mock.calls[0];
+  m.list.mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
+  m.download.mockImplementation(async (p:string)=>p===path ? obj(JSON.parse(body)) : obj(cloud()));
+  click("Обновить отметки с других устройств");
+  await screen.findByText(/Можно продолжить на другом устройстве/);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+});
+it("does not claim a cross-device match for missing, clock-invalid or inaccessible data",async()=>{
+  m.download.mockResolvedValue({data:null,error:{status:404}});
+  render(<Drill book={book} sync={scope} storageKey={key}/>);
+  await screen.findByText(/Отметки сохранены в кабинете/);
+  expect(screen.queryByText(/Можно продолжить на другом устройстве/)).toBeNull();
+  m.download.mockResolvedValue(obj(cloud(6,Date.now()+90000000)));
+  click("Обновить отметки с других устройств");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Проверьте дату и время на обоих устройствах");
+  expect(screen.queryByText(/Можно продолжить на другом устройстве/)).toBeNull();
+  m.download.mockResolvedValue({data:null,error:{status:403}});
+  click("Синхронизировать сейчас");
+  await screen.findByText(/При подключении повторим синхронизацию/);
+  expect(screen.queryByText(/Можно продолжить на другом устройстве/)).toBeNull();
+  expect(m.upload).not.toHaveBeenCalled();
+});
