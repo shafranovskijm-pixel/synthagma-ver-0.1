@@ -83,6 +83,9 @@ type Mode = typeof modes[number];
 
 export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: string; sync?: PracticeSyncScope}) {
   const {state, setState, volatile, status} = usePracticeSync(book, storageKey, sync);
+  // Keep an answer in progress on its own question across remote focus updates.
+  const [answering, setAnswering] = useState<number>();
+  const current = answering ?? state.current;
   const [selected, setSelected] = useState<number[]>([]);
   const [checked, setChecked] = useState(false);
   const [mode, setMode] = useState<Mode>("Все");
@@ -93,17 +96,17 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const feedback = useRef<HTMLDivElement>(null);
   const group = useId();
 
-  useEffect(() => { setChecked(false); setSelected([]); }, [state.current]);
+  useEffect(() => { setChecked(false); setSelected([]); }, [current]);
   useEffect(() => {
     const syncTime = () => setNow(Date.now());
     const timer = window.setInterval(syncTime, 30000);
     window.addEventListener("focus", syncTime);
     return () => { clearInterval(timer); window.removeEventListener("focus", syncTime); };
   }, []);
-  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [state.current, list]);
+  useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [current, list]);
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
-  const card = book.cards[state.current-1];
+  const card = book.cards[current-1];
   const count = book.cards.filter(isExercise).length;
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
@@ -123,13 +126,13 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
   const next = matches.find(q => q.number > card.number) ?? matches.find(q => q.number < card.number);
   const move = (number: number) => {
     setState(value => ({...value, current: number}));
-    setChecked(false); setSelected([]); setList(false); setQuery("");
+    setChecked(false); setSelected([]); setAnswering(undefined); setList(false); setQuery("");
   };
   const check = () => {
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
     if (Date.now() >= Date.parse(book.expires)) { setNow(Date.now()); return; }
     setChecked(true);
-    setState(value => ({...value, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
+    setState(value => ({...value, current: card.number, results: {...value.results, [card.number]: matchesSolution(card, selected)}}));
   };
   const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary underline underline-offset-4";
   return <>
@@ -176,7 +179,10 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
               const wrong = checked && picked && !right;
               return <label key={i} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm focus-within:ring-2 focus-within:ring-primary",picked && !checked && "border-primary bg-primary/5",right && "border-emerald-600 bg-emerald-500/10",wrong && "border-destructive bg-destructive/10")}>
                 <input type={card.solution.length === 1 ? "radio" : "checkbox"} name={group} checked={picked}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={() => setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i])}/>
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary" onChange={() => {
+                    setAnswering(card.number);
+                    setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i]);
+                  }}/>
                 <span className="flex-1">{choice}</span>
                 {right ? <Check size={18} className="shrink-0" aria-label="Правильный вариант"/> : wrong ? <X size={18} className="shrink-0" aria-label="Неверный вариант"/> : null}
               </label>;
@@ -184,7 +190,7 @@ export function Drill({book, storageKey, sync}: {book: Workbook; storageKey?: st
           </fieldset>
           {!checked && selected.length > card.solution.length && <p role="alert" className="mt-2 text-sm text-destructive">Снимите лишние отметки.</p>}
           {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
-            <h4 className="font-semibold">{state.results[card.number] ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
+            <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
             <p className="whitespace-pre-wrap">{card.why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}

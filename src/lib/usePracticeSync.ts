@@ -148,7 +148,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     listeners.forEach(listener => listener());
   }
 
-  async function exchange() {
+  async function exchange(retryCreate = true): Promise<void> {
     if (!scope || !path || (!mounted && !dirty)) return;
     const {bucket, check, headers} = await openOwnMarks(scope);
     const response = await bucket.download(path);
@@ -169,7 +169,16 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
       const result = await bucket.upload(path, payload, {
         contentType: "application/json", cacheControl: "0", upsert: !response.error, headers,
       });
-      if (result.error) throw result.error;
+      if (result.error) {
+        // Two clean profiles can observe "not found" before either first upload completes.
+        // Confirm the session, re-read and merge once. Never turn an error into a blind upsert.
+        const e = result.error as {status?: number; statusCode?: string; error?: string};
+        if (response.error && retryCreate && (e.status === 409 || String(e.statusCode) === "409" || e.error === "Duplicate")) {
+          await check();
+          return exchange(false);
+        }
+        throw result.error;
+      }
       await check();
     }
     dirty = encode(marks) !== payload;
@@ -225,7 +234,9 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope) {
     publish(snapshot.status, true);
     if (path) void flush();
     const refresh = () => { if (path) void flush(); };
-    const leave = () => { if (dirty) void flush(); };
+    // Do not retry a rejected write just because the modal closed.
+    // The next mount, focus or online event reconciles the saved local changes.
+    const leave = () => { if (dirty && snapshot.status !== "offline") void flush(); };
     const visibility = () => document.visibilityState === "hidden" ? leave() : refresh();
     const changed = (event: StorageEvent) => {
       if (!key || event.key !== key || !event.newValue) return;

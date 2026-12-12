@@ -302,7 +302,10 @@ const CourseLearning = () => {
 
         {canPractice && workbook && <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-primary/5 px-3 py-2 sm:px-6">
           <span className="text-sm font-semibold text-primary">{workbooks.length > 1 ? "Выбор области" : workbook.code}<span className="hidden pl-2 sm:inline">· {workbooks.length > 1 ? workbooks.map(r => r.code).join(" / ") : workbook.name}</span></span>
-          <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => setWorkbookView(workbookScope)}>
+          <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => {
+            contentRef?.current?.querySelectorAll("video, audio").forEach(media => (media as HTMLMediaElement).pause());
+            setWorkbookView(workbookScope);
+          }}>
             <BookCheck aria-hidden="true"/>Обучающий тренажёр
           </Button>
         </div>}
@@ -347,7 +350,7 @@ const CourseLearning = () => {
                   <div className="min-w-0"><h1 className={cn("font-bold line-clamp-2", isMobile ? "text-lg" : "text-2xl")}>{currentLesson.title}</h1><p className="text-xs md:text-sm text-muted-foreground">Видеоурок {currentLessonIndex + 1}</p></div>
                 </div>
                 <div className="aspect-video bg-muted rounded-2xl flex items-center justify-center overflow-hidden shadow-lg relative">
-                  {!legacyEmbeddedMediaAllowed ? <CourseFileHeldNotice /> : isVideoProgressLoading ? <div className="flex items-center justify-center"><SigmaSpinner size="lg" /></div> : currentLesson.content ? (
+                  {workbookOpen ? null : !legacyEmbeddedMediaAllowed ? <CourseFileHeldNotice /> : isVideoProgressLoading ? <div className="flex items-center justify-center"><SigmaSpinner size="lg" /></div> : currentLesson.content ? (
                     <VideoPlayerInline key={`${currentLesson.id}-${learningRun?.enrollmentId}-${learningRun?.epoch}-${course?.allow_video_seek !== false ? "seek" : "no-seek"}`} content={currentLesson.content} allowSeek={course?.allow_video_seek !== false} userId={user?.id} lessonId={currentLesson.id} courseId={course?.id} savedPosition={savedPosition} onSavePosition={(position, duration) => { if (childIsCurrent() && learningRun && !isOfflineMode) saveVideoPosition(position, duration); }} onProgressChange={progress => { if (childIsCurrent()) setVideoWatchProgress(progress); }} onFinishLesson={() => completeCurrentChild()} onVideoComplete={async () => { if (childIsCurrent() && !isLessonCompleted(currentLesson.id)) completeCurrentChild(); }} onPlayerTypeDetected={(t) => { if (childIsCurrent()) setHasNativeVideoTracking(t === 'native'); }} />
                   ) : <div className="text-center text-muted-foreground"><Video className="w-16 h-16 mx-auto mb-4" /><p>Видео не загружено</p></div>}
                   {(course as any)?.landing_content?.video_watermark && user?.email && (

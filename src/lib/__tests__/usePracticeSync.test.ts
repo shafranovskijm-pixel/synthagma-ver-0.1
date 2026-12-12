@@ -178,6 +178,25 @@ it.each([{error:{status:403}},{error:{status:503}},blob("broken"),blob(JSON.stri
     expect(r.result.current.status).toBe("synced");
     expect(m.upload).toHaveBeenCalledTimes(1);
   });
+it("reads the other browser's new object before retrying a create conflict", async()=>{
+  const r=start(); await flush(r);
+  m.download.mockResolvedValueOnce(missing).mockResolvedValue(blob(remoteMarks(200)));
+  m.upload.mockResolvedValueOnce({error:{statusCode:"409"}});
+  edit(r); await flush(r);
+  expect(m.upload).toHaveBeenCalledTimes(2);
+  expect(m.upload.mock.calls[0][2].upsert).toBe(false);
+  expect(m.upload.mock.calls[1][2].upsert).toBe(true);
+  expect(r.result.current.state.saved).toEqual([1,3]);
+  expect(r.result.current.status).toBe("synced");
+});
+it("stops after a second create conflict and keeps local edits",async()=>{
+  const r=start(); await flush(r);
+  m.upload.mockResolvedValue({error:{status:409}});
+  edit(r); await flush(r);
+  expect(m.upload).toHaveBeenCalledTimes(2);
+  expect(r.result.current.status).toBe("offline");
+  expect(restoreDrill(book,"marks").saved).toEqual([1]);
+});
 it("keeps a valid cloud state when browser storage is unavailable",async()=>{
   vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw Error("blocked");});
   m.download.mockResolvedValue(blob(remoteMarks(200)));
