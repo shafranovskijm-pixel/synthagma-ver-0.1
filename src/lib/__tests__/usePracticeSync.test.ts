@@ -50,6 +50,52 @@ afterEach(async()=>{
   vi.restoreAllMocks();
 });
 
+it("rechecks only a missing acknowledged slot before confirming the other device can read it",async()=>{
+  const base=blob(remoteMarks(100));
+  m.download.mockResolvedValue(base);
+  const r=start(); await flush(r);
+  edit(r); await flush(r);
+  const [path,body]=m.upload.mock.calls[0];
+  const name=path.split("/").pop();
+  m.list.mockResolvedValueOnce({data:[],error:null}).mockResolvedValue({data:[{name}],error:null});
+  m.download.mockImplementation(async(p:string)=>p===path?blob(body):base);
+  await flush(r);
+  expect(m.list).toHaveBeenLastCalledWith(path.slice(0,path.lastIndexOf("/")),expect.objectContaining({search:name,limit:1}));
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(r.result.current.readBack).toBe(true);
+});
+
+it("a new answer during delayed visibility cannot overwrite an unread slot",async()=>{
+  m.download.mockResolvedValue(blob(remoteMarks(100)));
+  const r=start(); await flush(r);
+  edit(r); await flush(r);
+  const [path]=m.upload.mock.calls[0];
+  m.list.mockResolvedValueOnce({data:[],error:null}).mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
+  m.download.mockImplementation(async(p:string)=>{
+    if (p!==path) return blob(remoteMarks(100));
+    r.result.current.recordResult(1,true);
+    return missing;
+  });
+  await flush(r);
+  expect(r.result.current.state.results[1]).toBe(true);
+  expect(m.upload.mock.calls[1][2].upsert).toBe(false);
+});
+
+it("confirmed base remains local if a read lags, and a new edit still writes",async()=>{
+  const r=start(); await flush(r);
+  edit(r); await flush(r);
+  const [,body]=m.upload.mock.calls[0];
+  await flush(r);
+  expect(r.result.current.readBack).not.toBe(true);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(r.result.current.state.saved).toEqual([1]);
+  m.download.mockResolvedValue(blob(body));
+  act(()=>r.result.current.recordResult(1,true));
+  await flush(r);
+  expect(m.upload).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(m.upload.mock.calls[1][1]).results[1][2]).toBe(true);
+});
+
 it("reads an archive without creating slots, migrating or mutating old marks",async()=>{
   const old = JSON.stringify({current:1,results:{2:false},saved:[2]});
   localStorage.setItem("archive",old);

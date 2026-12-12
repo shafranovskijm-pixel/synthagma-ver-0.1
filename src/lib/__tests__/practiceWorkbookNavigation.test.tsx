@@ -194,6 +194,41 @@ it("distinguishes an upload acknowledgement from a match after a new read",async
   await screen.findByText(/Можно продолжить на другом устройстве/);
   expect(m.upload).toHaveBeenCalledTimes(1);
 });
+it.each(["fresh","stale",403,429] as const)("checks the acknowledged slot in one click without rewriting it (%s)",async outcome=>{
+  const {finish}=await first();
+  await finish();
+  fireEvent.click(screen.getByRole("radio",{name:"Ответ Б"}));
+  click("Проверить ответ");
+  await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+  await screen.findByText(/Отметки сохранены в кабинете/);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  const [path,body]=m.upload.mock.calls[0];
+  expect(path).toMatch(/-devices\/[a-f0-9]{32}\.json$/);
+  const confirmed=/Можно продолжить на другом устройстве/;
+  expect(screen.queryByText(confirmed)).toBeNull();
+  m.list.mockClear().mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
+  let reads=0;
+  m.download.mockClear().mockImplementation(async (p:string)=>{
+    if(p!==path)return obj(cloud());
+    reads++;
+    if(typeof outcome==="number")return {data:null,error:{status:outcome}};
+    return obj(reads===2 && outcome==="fresh" ? JSON.parse(body) : cloud());
+  });
+  click("Обновить отметки с других устройств");
+  await waitFor(()=>expect(screen.queryByText(/Синхронизация отметок/)).toBeNull(),{timeout:4000});
+  if(outcome==="fresh")expect(screen.getByText(confirmed)).toBeVisible();
+  else {
+    expect(screen.queryByText(confirmed)).toBeNull();
+    if(outcome==="stale")expect(screen.getByText(/Сервер пока не подтвердил последние отметки\./)).toBeVisible();
+    else expect(button("Синхронизировать сейчас")).toBeVisible();
+  }
+  expect(reads).toBe(typeof outcome==="number" ? 1 : 2);
+  expect(m.download.mock.calls.length).toBeLessThanOrEqual(reads+1);
+  expect(m.list.mock.calls.length).toBeLessThanOrEqual(1);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("heading",{name:"Верно"})).toBeVisible();
+  expect(JSON.parse(localStorage.getItem(key)!).results).toEqual({3:true,5:true});
+});
 it("does not claim a cross-device match for missing, clock-invalid or inaccessible data",async()=>{
   m.download.mockResolvedValue({data:null,error:{status:404}});
   render(<Drill book={book} sync={scope} storageKey={key}/>);
