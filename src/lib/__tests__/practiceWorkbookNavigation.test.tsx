@@ -209,10 +209,10 @@ it.each(["fresh","stale",403,429] as const)("checks the acknowledged slot in one
   m.list.mockClear().mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
   let reads=0;
   m.download.mockClear().mockImplementation(async (p:string)=>{
-    if(p!==path)return obj(cloud());
+    if(p.split("?")[0]!==path)return obj(cloud());
     reads++;
     if(typeof outcome==="number")return {data:null,error:{status:outcome}};
-    return obj(reads===2 && outcome==="fresh" ? JSON.parse(body) : cloud());
+    return obj(reads===2 && outcome==="fresh" && /\?cacheNonce=verify-[a-f0-9]{16}$/.test(p) ? JSON.parse(body) : cloud());
   });
   click("Обновить отметки с других устройств");
   await waitFor(()=>expect(screen.queryByText(/Синхронизация отметок/)).toBeNull(),{timeout:4000});
