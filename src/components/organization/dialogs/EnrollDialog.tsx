@@ -1,3 +1,4 @@
+import { classifiedCourseTitle, matchesClassifiedCourse } from "@/lib/courseClassification";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ export function EnrollDialog({
   const [selectedCourseId, setSelectedCourseId] = useState("");
 
   const filteredCourses = courses.filter(
-    c => c.is_published && c.title.toLowerCase().includes(searchQuery.toLowerCase())
+    c => c.is_published && matchesClassifiedCourse(c.title, searchQuery, c.id)
   );
 
   return (
@@ -71,7 +72,7 @@ export function EnrollDialog({
                         <BookOpen className="w-5 h-5" />
                       </div>
                       <div className="flex-1">
-                        <div className="font-medium">{course.title}</div>
+                        <div className="font-medium">{classifiedCourseTitle(course.title, course.id)}</div>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <span>{course.lessonsCount} уроков</span><span>•</span><span>{course.studentsCount} учеников</span>
                         </div>

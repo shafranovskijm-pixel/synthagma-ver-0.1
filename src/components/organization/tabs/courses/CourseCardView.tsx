@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React, { useState } from "react";
 import { CountValue } from "./courseCountsState";
 import { useNavigate } from "react-router-dom";
@@ -38,6 +39,7 @@ export const CourseCard = React.memo(function CourseCard({
   onCoverUpload, onGenerateCover, generatingCoverForCourse, onDelete,
   categories, onMoveToCategory,
 }: Props) {
+  const displayTitle = classifiedCourseTitle(course.title, course.id);
   return (
     <div
       className={`bg-card rounded-xl border overflow-hidden hover:shadow-md transition-all cursor-pointer relative group ${
@@ -52,7 +54,7 @@ export const CourseCard = React.memo(function CourseCard({
           </div>
           <div className="h-24 bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center overflow-hidden">
             {course.cover_image_url ? (
-              <img src={course.cover_image_url} alt={course.title} className="w-full h-full object-cover" />
+              <img src={course.cover_image_url} alt={displayTitle} className="w-full h-full object-cover" />
             ) : (
               <BookOpen className="w-10 h-10 text-primary/50" />
             )}
@@ -83,7 +85,7 @@ export const CourseCard = React.memo(function CourseCard({
                         onCourseClick(course);
                       }}
                     >
-                      {course.title}
+                      {displayTitle}
                     </a>
                   </h3>
                 </div>
@@ -122,7 +124,7 @@ export const CourseCard = React.memo(function CourseCard({
                     onCourseClick(course);
                   }}
                 >
-                  {course.title}
+                  {displayTitle}
                 </a>
               </h3>
               <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${course.is_published ? 'bg-sigma-green/10 text-sigma-green' : 'bg-muted text-muted-foreground'}`}>

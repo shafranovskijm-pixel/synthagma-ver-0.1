@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React, { useState, useCallback } from "react";
 import { ArchiveRestore, BarChart3, Copy, CheckCircle2, XCircle, ChevronRight, Loader2 } from "lucide-react";
 import type { Student } from "@/types";
@@ -82,7 +83,7 @@ export const StudentMobileCard = React.memo(function StudentMobileCard({
             </span>
           </div>
           <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-            <span className="truncate">{enrollmentsCount === 0 ? 'Не зачислен' : enrollmentsCount === 1 ? student.course : `${enrollmentsCount} курс(а)`}</span>
+            <span className="truncate">{enrollmentsCount === 0 ? 'Не зачислен' : enrollmentsCount === 1 ? student.course && classifiedCourseTitle(student.course, student.course_id) : `${enrollmentsCount} курс(а)`}</span>
             <span className="shrink-0">{Math.min(student.progress, 100)}%</span>
           </div>
           <div className="flex items-center gap-1 mt-2">

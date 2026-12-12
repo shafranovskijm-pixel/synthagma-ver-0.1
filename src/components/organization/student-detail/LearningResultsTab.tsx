@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { useEffect, useRef, useState } from "react";
 import { BarChart3, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ export function LearningResultsTab({ organizationId, userId, observedAccessKey =
       : error ? <div role="alert" className="rounded-xl border p-6"><p>{error}</p><Button variant="outline" className="mt-3" onClick={() => setRevision(v => v + 1)}>Повторить</Button></div>
         : rows.length === 0 ? <p className="text-muted-foreground py-8">Ученик не зачислен на курсы.</p>
           : rows.map(course => <article key={course.enrollment_id} className="rounded-xl border bg-card p-4 space-y-3">
-            <div className="flex flex-wrap justify-between gap-2"><h4 className="font-semibold">{course.course_title}</h4><span className="text-sm">{course.manual_credited_at ? "Зачтено организацией" : course.status === "completed" ? "Курс завершён" : course.status === "active" ? "Обучается" : course.status === "cancelled" ? "Назначение отменено" : "Не завершён"}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><h4 className="font-semibold">{classifiedCourseTitle(course.course_title, course.course_id)}</h4><span className="text-sm">{course.manual_credited_at ? "Зачтено организацией" : course.status === "completed" ? "Курс завершён" : course.status === "active" ? "Обучается" : course.status === "cancelled" ? "Назначение отменено" : "Не завершён"}</span></div>
             <p className="text-sm text-muted-foreground">Прогресс: {course.progress}% · Время: {Math.floor(course.time_spent / 60)} мин{course.completed_at ? ` · Завершён: ${dateLabel(course.completed_at)}` : ""}</p>
             {course.learning_progress_reset_at && <p className="text-xs text-muted-foreground">Новое прохождение после сброса {dateLabel(course.learning_progress_reset_at)}. Прежние результаты сохранены и не восстанавливают текущий прогресс.</p>}
             {course.tests.length === 0 ? <p className="text-sm text-muted-foreground">В курсе нет тестов.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">

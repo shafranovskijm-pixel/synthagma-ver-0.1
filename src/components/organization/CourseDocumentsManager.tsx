@@ -37,6 +37,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { FilePreviewDialog } from "@/components/course-learning/FilePreviewDialog";
 import { fetchCourseFileOrganization } from "@/api/courseLibrary";
 import { useAuth } from "@/hooks/useAuth";
+import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 
 interface CourseDocument {
   id: string;
@@ -384,6 +385,14 @@ export function CourseDocumentsManager({
       ) : (
         <div className="space-y-2">
           {visibleDocuments.filter(doc => doc.course_id === courseId).map((doc) => {
+            if (doc.type === WORKBOOK_TYPE) return (
+              <div key={doc.id} className="flex items-center gap-3 rounded-xl bg-secondary/30 p-4">
+                <BookOpen className="h-5 w-5 shrink-0 text-primary" />
+                <div><p className="font-medium">{doc.name}</p>
+                  <p className="text-sm text-muted-foreground">Для самостоятельной подготовки. Открывается в курсе ученика отдельно от итогового теста.</p>
+                </div>
+              </div>
+            );
             const typeInfo = getDocTypeInfo(doc.type);
             const TypeIcon = typeInfo.icon;
             return (

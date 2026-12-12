@@ -1,3 +1,4 @@
+import { classifiedCourseTitle, matchesClassifiedCourse } from "@/lib/courseClassification";
 import { useEffect, useRef, useState } from "react";
 import type { ExistingStudentForCreation } from "@/api/studentCreationPreflight";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -103,7 +104,7 @@ export function AddStudentDialog({
 
   const publishedCourses = courses.filter(c => c.is_published);
   const filteredCourses = publishedCourses.filter(c => 
-    c.title.toLowerCase().includes(courseSearch.toLowerCase())
+    matchesClassifiedCourse(c.title, courseSearch, c.id)
   );
 
   const selectedCourses = courseIds.map(id => courses.find(course => course.id === id) || { id, title: "Курс больше недоступен", is_published: false });
@@ -274,7 +275,7 @@ export function AddStudentDialog({
                 {selectedCourses.length > 0 && <Button type="button" variant="ghost" size="sm" className="rounded-lg" onClick={() => setCourseIds([])} disabled={isCreating}>Очистить выбор</Button>}
               </div>
               {selectedCourses.length === 0 ? <p className="text-xs text-muted-foreground">Без назначения курсов. Добавить их можно позже в карточке ученика.</p> : <ul className="space-y-1">
-                {selectedCourses.map(course => <li key={course.id} className="flex items-start justify-between gap-2 text-sm"><span>{course.title}{!course.is_published && " — больше недоступен"}</span><Button type="button" variant="ghost" size="sm" className="shrink-0 rounded-lg" aria-label={`Убрать курс: ${course.title}`} onClick={() => toggleCourse(course.id)} disabled={isCreating}>Убрать</Button></li>)}
+                {selectedCourses.map(course => <li key={course.id} className="flex items-start justify-between gap-2 text-sm"><span>{classifiedCourseTitle(course.title, course.id)}{!course.is_published && " — больше недоступен"}</span><Button type="button" variant="ghost" size="sm" className="shrink-0 rounded-lg" aria-label={`Убрать курс: ${classifiedCourseTitle(course.title, course.id)}`} onClick={() => toggleCourse(course.id)} disabled={isCreating}>Убрать</Button></li>)}
               </ul>}
               <p className="text-xs text-muted-foreground">Поиск ниже меняет список на экране и сохраняет уже выбранные курсы. Перед добавлением проверьте этот список.</p>
             </div>
@@ -293,7 +294,7 @@ export function AddStudentDialog({
                   return (
                     <label key={course.id} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${checked ? 'bg-primary/10' : 'hover:bg-secondary/50'}`}>
                       <input type="checkbox" checked={checked} disabled={isCreating} onChange={() => toggleCourse(course.id)} className="h-4 w-4 rounded border-primary text-primary focus:ring-primary" />
-                      <span className="text-sm">{course.title}</span>
+                      <span className="text-sm">{classifiedCourseTitle(course.title, course.id)}</span>
                     </label>
                   );
                 })
@@ -303,7 +304,7 @@ export function AddStudentDialog({
           {confirmation && <div role="region" aria-label="Подтверждение существующего ученика" className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
             <p className="font-medium">Этот ученик уже существует: {confirmation.student.full_name}{confirmation.student.login ? ` (${confirmation.student.login})` : ""}.</p>
             <p className="text-sm">Его ранее назначенные курсы сохранятся. Выбранные сейчас курсы будут добавлены к ним; новая учётная запись не создаётся.</p>
-            <div className="text-sm"><p className="font-medium">Ранее назначенные курсы: {confirmation.student.courses.length}</p>{confirmation.student.courses.length > 0 ? <ul className="mt-1 list-disc pl-5 space-y-1">{confirmation.student.courses.map(course => <li key={course.id}>{course.title}</li>)}</ul> : <p>В этой организации курсы не найдены.</p>}</div>
+            <div className="text-sm"><p className="font-medium">Ранее назначенные курсы: {confirmation.student.courses.length}</p>{confirmation.student.courses.length > 0 ? <ul className="mt-1 list-disc pl-5 space-y-1">{confirmation.student.courses.map(course => <li key={course.id}>{classifiedCourseTitle(course.title, course.id)}</li>)}</ul> : <p>В этой организации курсы не найдены.</p>}</div>
             <p className="text-sm">Выбрано сейчас: {selectedCourses.length}. Группа и заполненные сведения будут сохранены по текущей форме.</p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" className="rounded-xl" disabled={checkingExisting || isCreating} onClick={() => void handleSubmit(true)}>Подтвердить добавление к существующему</Button>

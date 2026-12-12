@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { publicCatalogClient } from '@/integrations/supabase/publicCatalogClient';
 import { MARKETPLACE_ORG_ID } from '@/constants/marketplace';
 import { selectRecommendedPlatformCourses } from '@/lib/platformCourseCatalog';
+import { classifiedCourseTitle } from '@/lib/courseClassification';
 
 export const PUBLIC_CATALOG_PAGE_SIZE = 200;
 const CATEGORY_ORDER = [
@@ -77,7 +78,7 @@ export async function loadPublicCourseCatalog({
       seen.add(row.id);
       if (row.course.hidden_from_catalog === true || row.course.category?.hidden_from_catalog === true) continue;
       courses.push({
-        id: row.id, courseId: row.course.id, title: row.course.title,
+        id: row.id, courseId: row.course.id, title: classifiedCourseTitle(row.course.title, row.course.id),
         description: row.description_short || row.course.description || null,
         categoryName: row.course.category?.name || 'Прочее',
       });
@@ -96,7 +97,7 @@ export async function loadPublicCourseCatalog({
   };
   const groups = [...byCategory].map(([title, items]) => ({
     title, count: items.length,
-    courses: items.sort((a, b) => a.title.localeCompare(b.title, 'ru') || a.id.localeCompare(b.id)),
+    courses: items.sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true }) || a.id.localeCompare(b.id)),
   })).sort((a, b) => rank(a.title) - rank(b.title) || a.title.localeCompare(b.title, 'ru'));
   const examples = selectRecommendedPlatformCourses(courses, course => course.courseId);
   return { groups, totalCount: courses.length, directionsCount: groups.length, examples };

@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { BookOpen, Clock, Lock, CheckCircle2, ShoppingCart, Play, ClipboardCheck, CreditCard, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,10 +25,11 @@ interface CourseCardNewProps {
 }
 
 export function CourseCardNew({
-  title, description, coverImageUrl, categoryName, categoryColor,
+  id, title: originalTitle, description, coverImageUrl, categoryName, categoryColor,
   duration, price, progress, totalLessons, completedLessons,
   status = "not_enrolled", needsVideoId, onClick, onBuy, onEnroll,
 }: CourseCardNewProps) {
+  const title = classifiedCourseTitle(originalTitle, id);
   const isEnrolled = status === "in_progress" || status === "completed";
   const isPaid = price != null && price > 0;
 

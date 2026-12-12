@@ -1,3 +1,4 @@
+import { matchesClassifiedCourse } from "@/lib/courseClassification";
 import { useState, useMemo } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -66,7 +67,7 @@ export function CourseCatalog({
 
   const filtered = useMemo(() => {
     return availableCourses.filter(c => {
-      if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
+      if (search && !matchesClassifiedCourse(c.title, search, c.id)) return false;
       if (selectedCategory && c.category_id !== selectedCategory) return false;
       return true;
     });
@@ -92,13 +93,26 @@ export function CourseCatalog({
     return groups;
   }, [filtered]);
 
-  const hasEnrolled = enrolledCourses && enrolledCourses.length > 0;
+  const visibleEnrolled = (enrolledCourses || []).filter(course =>
+    !search || matchesClassifiedCourse(course.title, search, course.id)
+  );
+  const hasEnrolled = visibleEnrolled.length > 0;
 
   return (
     <div className="space-y-6">
-      {/* Progress banner — on top */}
-
-
+      {/* Search + filters */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            aria-label="Поиск курсов по названию или коду"
+            placeholder="Название или код курса"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      </div>
 
       {/* Enrolled courses section */}
       {hasEnrolled && (
@@ -107,10 +121,10 @@ export function CourseCatalog({
             <div className="w-3 h-3 rounded-full shrink-0 bg-primary" />
             <h3 className="text-lg font-semibold text-foreground">Мои курсы</h3>
             <div className="flex-1 h-px bg-border" />
-            <span className="text-xs text-muted-foreground">{enrolledCourses!.length}</span>
+            <span className="text-xs text-muted-foreground">{visibleEnrolled.length}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {enrolledCourses!.map(course => (
+            {visibleEnrolled.map(course => (
               <CourseCardNew
                 key={course.id}
                 id={course.id}
@@ -129,19 +143,6 @@ export function CourseCatalog({
           </div>
         </div>
       )}
-
-      {/* Search + filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Поиск курсов..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-      </div>
 
       {/* Category chips */}
       {categories.length > 0 && (

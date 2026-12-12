@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { AccountLoadError } from '@/components/auth/AccountLoadError';
 import { RetainedResultsButton } from "@/components/student/RetainedResultsButton";
 import { useState, useEffect } from "react";
@@ -191,7 +192,7 @@ function CatalogContent({
             <AlertDialogTitle>Оплата курса</AlertDialogTitle>
             <AlertDialogDescription>
               Вы будете перенаправлены на страницу оплаты курса
-              «{confirmCourse?.title}» ({confirmCourse ? Number(confirmCourse.price).toLocaleString("ru-RU") : 0} ₽).
+              «{confirmCourse && classifiedCourseTitle(confirmCourse.title, confirmCourse.id)}» ({confirmCourse ? Number(confirmCourse.price).toLocaleString("ru-RU") : 0} ₽).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -212,7 +213,7 @@ function CatalogContent({
           <AlertDialogHeader>
             <AlertDialogTitle>Заявка на запись</AlertDialogTitle>
             <AlertDialogDescription>
-              Ваша заявка на курс «{enrollCourse?.title}» будет отправлена в учебный центр.
+              Ваша заявка на курс «{enrollCourse && classifiedCourseTitle(enrollCourse.title, enrollCourse.id)}» будет отправлена в учебный центр.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

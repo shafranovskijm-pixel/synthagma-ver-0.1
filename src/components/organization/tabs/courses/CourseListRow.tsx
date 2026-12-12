@@ -1,3 +1,4 @@
+import { classifiedCourseTitle } from "@/lib/courseClassification";
 import React from "react";
 import { CountValue } from "./courseCountsState";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function SortableCourseListRow({ course, isSelected, onToggleSelect, onCl
               onClick();
             }}
           >
-            {course.title}
+            {classifiedCourseTitle(course.title, course.id)}
           </a>
           {course.description && (
             <div className="text-sm text-muted-foreground line-clamp-1">{course.description}</div>

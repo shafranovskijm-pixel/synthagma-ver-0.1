@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -125,7 +126,7 @@ async function fetchCoursePreviewData(courseId: string): Promise<CoursePreviewDa
     course: courseData as Course,
     lessons,
     lessonAttachments,
-    courseDocuments: docsData || [],
+    courseDocuments: (docsData || []).filter(doc => doc.type !== WORKBOOK_TYPE),
   };
 }
 
