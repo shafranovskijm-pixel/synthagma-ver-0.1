@@ -411,3 +411,111 @@ it.each([{data:null,error:{status:403}},{data:[{name:"../x.json"}],error:null},
   expect(m.download.mock.calls.flat().some(path=>String(path).includes("../"))).toBe(false);
 });
 
+it.each([true,false])("does not reuse the unconfirmed slot after a late write, locks=%s",async locked=>{
+  const original=Object.getOwnPropertyDescriptor(navigator,"locks");
+  Object.defineProperty(navigator,"locks",{configurable:true,value:locked
+    ? {request:async (_key:string, action:()=>Promise<void>)=>action()} : undefined});
+  try {
+    const cloud=new Map<string,string>();
+    m.download.mockImplementation(async(p:string)=>cloud.has(p)?blob(cloud.get(p)!):missing);
+    m.list.mockImplementation(async(folder:string)=>({data:[...cloud.keys()].filter(p=>p.startsWith(folder+"/"))
+      .map(p=>({name:p.slice(folder.length+1)})),error:null}));
+    let finishLate:()=>void;
+    m.upload.mockImplementation(async(p:string,data:string,opts:{upsert:boolean})=>{
+      if(m.upload.mock.calls.length===3){
+        finishLate=()=>{cloud.set(p,data);};
+        return {error:new TypeError("Failed to fetch")};
+      }
+      if(!opts.upsert && cloud.has(p)) return {error:{status:409}};
+      cloud.set(p,data);
+      return {error:null};
+    });
+    const a=start(); await flush(a);
+    act(()=>a.result.current.recordResult(1,true)); await flush(a);
+    act(()=>a.result.current.setState(s=>({...s,saved:[1]}))); await flush(a);
+    act(()=>a.result.current.recordResult(2,false)); await flush(a);
+    expect(m.upload.mock.calls[2][2].upsert).toBe(true);
+    expect(a.result.current.status).toBe("offline");
+    act(()=>{
+      a.result.current.recordResult(2,true);
+      a.result.current.setState(s=>({...s,saved:[3],current:1}));
+    });
+    await flush(a);
+    expect(a.result.current.status).toBe("synced");
+    const confirmed=a.result.current.state;
+    expect(confirmed).toEqual({current:1,saved:[3],results:{1:true,2:true}});
+    a.unmount();
+    finishLate!();
+    localStorage.clear();
+    const other=start("clean-profile"); await flush(other);
+    expect(other.result.current.state).toEqual(confirmed);
+    expect(other.result.current.status).toBe("synced");
+    expect(m.upload).toHaveBeenCalledTimes(4);
+    expect(m.upload.mock.calls[3][0]).not.toBe(m.upload.mock.calls[2][0]);
+    expect(m.upload.mock.calls[3][2].upsert).toBe(false);
+  } finally {
+    if(original) Object.defineProperty(navigator,"locks",original);
+    else Reflect.deleteProperty(navigator,"locks");
+  }
+});
+
+it("retains only the explicit edits when a second clock is one minute ahead",async()=>{
+  const slow=start(); await flush(slow);
+  const ts=Date.now()+60000;
+  const tag="1111111111111111";
+  const other={v:1,current:[ts,tag,2],results:{1:[ts,tag,false],2:[ts,tag,true]},
+    saved:{1:[ts,tag,false],3:[ts,tag,true]}};
+  m.download.mockResolvedValue(blob(JSON.stringify(other)));
+  act(()=>{
+    slow.result.current.recordResult(1,true);
+    slow.result.current.setState(s=>({...s,saved:[1]}));
+  });
+  await flush(slow);
+  expect(slow.result.current.status).toBe("synced");
+  const target={current:1,results:{1:true,2:true},saved:[1,3]};
+  expect(slow.result.current.state).toEqual(target);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  const payload=m.upload.mock.calls[0][1];
+  const saved=JSON.parse(payload);
+  expect(saved.results[2]).toEqual(other.results[2]);
+  expect(saved.saved[3]).toEqual(other.saved[3]);
+  expect(saved.results[1][0]).toBeGreaterThan(ts);
+  slow.unmount();
+  m.download.mockResolvedValue(blob(payload));
+  const clean=start("empty-browser");await flush(clean);
+  expect(clean.result.current.state).toEqual(target);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+});
+
+it("does not promote stale local data on a passive read after a failed sync",async()=>{
+  const r=start();await flush(r);
+  m.download.mockResolvedValue({data:null,error:{status:403}});
+  edit(r);await flush(r);
+  expect(r.result.current.status).toBe("offline");
+  m.download.mockResolvedValue(blob(remoteMarks(Date.now()+60000)));
+  await flush(r);
+  expect(r.result.current.state).toEqual({current:2,saved:[3],results:{1:true}});
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
+it("retains offline corrections and bookmark removals after the local clock moves back",async()=>{
+  const now=Date.now();
+  const future=now+25*60*60*1000;
+  const tag="1234567890abcdef";
+  const prior={v:1,current:[now,tag,2],results:{1:[now,tag,false]},saved:{2:[now,tag,true]}};
+  const local={v:1,current:[future,tag,3],results:{1:[future,tag,true]},saved:{2:[future,tag,false]}};
+  const state={current:3,results:{1:true},saved:[]};
+  localStorage.setItem("marks",JSON.stringify({...state,_marks:local}));
+  m.download.mockResolvedValue(blob(JSON.stringify(prior)));
+  const r=start(); await flush(r);
+  expect(r.result.current.state).toEqual(state);
+  expect(r.result.current.clockError).toBe(true);
+  expect(r.result.current.readBack).not.toBe(true);
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem("marks")!)._marks).toEqual(local);
+  vi.spyOn(Date,"now").mockReturnValue(future+100);
+  await flush(r);
+  expect(r.result.current.status).toBe("synced");
+  expect(JSON.parse(m.upload.mock.calls[0][1])).toEqual(local);
+});
+
