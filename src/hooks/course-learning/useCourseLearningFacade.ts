@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { supabase } from "@/integrations/supabase/client";
-import { readCourseMaterial } from "@/lib/readCourseMaterial";
+import { readCourseMaterial, transientMaterialFailure } from "@/lib/readCourseMaterial";
 import { safeInvoke } from "@/utils/safeInvoke";
 import { toast } from "sonner";
 import { cacheCourseData, getCachedCourseData, captureOfflineActor, isOfflineActorCurrent,
@@ -91,6 +91,7 @@ export function useCourseLearning() {
   const [currentLessonIndex, setCurrentLessonIndex] = useState(0);
   const [lessonProgress, setLessonProgress] = useState<LessonProgress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failedOpen, setFailedOpen] = useState(-1);
   const [lessonAttachments, setLessonAttachments] = useState<Record<string, CourseMaterialFile[]>>({});
   const [enrollmentId, setEnrollmentId] = useState<string | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -498,6 +499,7 @@ export function useCourseLearning() {
     setLessonContents({}); setEnrollmentId(null); setCurrentLessonIndex(0);
     setIsOfflineMode(false); setOfflineCachedAt(undefined); setLoadedGeneration(-1); setSettledGeneration(-1);
     contentLoadingRef.current = new Set();
+    setFailedOpen(-1);
     setLoading(!!user);
     if (courseId && user && !authLoading) void fetchCourseData();
     return () => { requestRef.current += 1; };
@@ -569,6 +571,7 @@ export function useCourseLearning() {
     const actorRevision = captureOfflineActor(actorId);
     if (actorRevision === null) return;
     courseFetchRequestRef.current = request;
+    setFailedOpen(-1);
     const current = () => generation === identityRef.current.generation && request === requestRef.current && mutation === progressMutationRef.current
       && isOfflineActorCurrent(actorId, actorRevision);
     const mode = isAdminView ? 'preview' as const : 'learner' as const;
@@ -601,29 +604,58 @@ export function useCourseLearning() {
         return;
       }
 
-      const [courseResult, lessonsResult, enrollmentResult, modulesResult] = await Promise.all([
-        supabase
+      // Each read gets at most one retry. Never repeat a write, use an earlier
+      // identity, or let one transport failure mask a concurrent access denial.
+      let denied = false;
+      const openRead = async <T extends {error: unknown; status?: number}>(query: () => PromiseLike<T>) => {
+        const retryable = () => !denied && current() && navigator.onLine !== false;
+        try {
+          const response = await readCourseMaterial(query, retryable, [400]);
+          if (response.error) {
+            const error = response.status
+              ? Object.assign(new Error(), response.error, { status: response.status })
+              : response.error;
+            throw error;
+          }
+          return response;
+        } catch (error) {
+          if (isOfflineAccessDenied(error)) denied = true;
+          throw error;
+        }
+      };
+      const results = await Promise.allSettled([
+        openRead(() => supabase
           .from('courses')
           .select('id, source_course_id, organization_id, title, description, duration, sequential_lessons, allow_video_seek, skip_video_identification, allow_materials_download, landing_content')
           .eq('id', courseId)
-          .single(),
-        supabase
+          .single()),
+        openRead(() => supabase
           .from('lessons')
           .select('id, course_id, title, type, order_index, module_id, is_locked, test_passing_score, test_questions_to_show, test_show_answers, ai_avatar_name, ai_avatar_image_url, ai_avatar_voice_id, ai_avatar_system_prompt, ai_avatar_greeting, ai_avatar_subject, ai_avatar_style, ai_avatar_session_minutes, ai_avatar_model')
           .eq('course_id', courseId)
-          .order('order_index'),
+          .order('order_index')),
         lookupUserId
           ? isAdminView
-            ? supabase.from('enrollments').select('*').eq('course_id', courseId).eq('user_id', lookupUserId).maybeSingle()
-            : fetchOwnLearningProgress(courseId, lookupUserId).then(snapshot => ({ data: snapshot.enrollment, error: null, snapshot }))
+            ? openRead(() => supabase.from('enrollments').select('*').eq('course_id', courseId).eq('user_id', lookupUserId).maybeSingle())
+            : openRead(() => fetchOwnLearningProgress(courseId, lookupUserId).then(snapshot => ({ data: snapshot.enrollment, error: null, snapshot })))
           : Promise.resolve({ data: null, error: null }),
-        supabase.from('course_modules').select('id, course_id, title, order_index').eq('course_id', courseId).order('order_index'),
-      ]);
+        openRead(() => supabase.from('course_modules').select('id, course_id, title, order_index').eq('course_id', courseId).order('order_index')),
+      ] as const);
       if (!current()) return;
-      if (courseResult.error) throw courseResult.error;
-      if (lessonsResult.error) throw lessonsResult.error;
-      if (modulesResult.error) throw modulesResult.error;
-      if (enrollmentResult.error) throw enrollmentResult.error;
+      for (const result of results) {
+        if (result.status === 'rejected' && isOfflineAccessDenied(result.reason)) throw result.reason;
+      }
+      const [courseRead, lessonsRead, enrollmentRead, modulesRead] = results;
+      if (enrollmentRead.status === 'rejected') throw enrollmentRead.reason;
+      const enrollmentResult = enrollmentRead.value;
+      if (!isAdminView && (!enrollmentResult.data || !['active', 'completed'].includes(enrollmentResult.data.status || '') ||
+          (enrollmentResult.data.status !== 'completed' && enrollmentResult.data.expires_at && new Date(enrollmentResult.data.expires_at).getTime() < Date.now()))) {
+        if (results.some(result => result.status === 'rejected')) throw { code: '42501' };
+      }
+      if (courseRead.status === 'rejected') throw courseRead.reason;
+      if (lessonsRead.status === 'rejected') throw lessonsRead.reason;
+      if (modulesRead.status === 'rejected') throw modulesRead.reason;
+      const courseResult = courseRead.value, lessonsResult = lessonsRead.value, modulesResult = modulesRead.value;
       const courseData = courseResult.data;
       setCourse(courseData);
       setIsOfflineMode(false);
@@ -653,6 +685,7 @@ export function useCourseLearning() {
         }
       } catch (e) { console.warn("[module access] load failed", e); }
 
+      if (!current()) return;
       setLessons(lessonsData);
 
       const enrollment = enrollmentResult.data;
@@ -792,7 +825,8 @@ export function useCourseLearning() {
         } else {
           setCourse(null); setLessons([]); setLessonProgress([]); setLessonAttachments({}); setCourseDocuments([]); setMaterialsError(false); setEnrollmentId(null);
           setLoadedGeneration(-1);
-          toast.error('Подключитесь к Интернету, чтобы подтвердить доступ к курсу');
+          if (transientMaterialFailure(error) || mayUseOfflineFallback(error)) setFailedOpen(generation);
+          else toast.error('Не удалось подтвердить доступ к курсу');
         }
       } else { toast.error('Ошибка загрузки курса'); }
     } finally {
@@ -856,7 +890,13 @@ export function useCourseLearning() {
 
   return {
     course: privateVisible ? course : null, lessons: privateVisible ? lessons : [], currentLesson: privateVisible ? currentLesson : undefined,
-    currentLessonIndex, loading: !!user && (!!authLoading || loading || settledGeneration !== identityRef.current.generation), enrollmentId: privateVisible ? enrollmentId : null,
+    currentLessonIndex, loading: !!authLoading || (!!user && (loading || settledGeneration !== identityRef.current.generation)), enrollmentId: privateVisible ? enrollmentId : null,
+    retryOpen: failedOpen === identityRef.current.generation && !privateVisible && user && !authLoading ? () => {
+      if (identityRef.current.key !== identityKey || failedOpen !== identityRef.current.generation ||
+          courseFetchRequestRef.current === requestRef.current) return;
+      setLoading(true);
+      void fetchCourseData();
+    } : undefined,
     lessonProgress: privateVisible ? lessonProgress : [], completedCount: privateVisible ? completedCount : 0,
     progressPercent: privateVisible ? progressPercent : 0, isMobile, user, courseId, lessonAttachments: privateVisible ? lessonAttachments : {},
     isOfflineMode, offlineCachedAt, onLearningProgressReset: handleProgressReset, learningRun: privateVisible && !isAdminView && !isOfflineMode && progressAuthorityRef.current.fence.capture()?.run.epoch === learningRun?.epoch ? learningRun : null,
