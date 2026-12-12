@@ -25,11 +25,29 @@ const energySheets = new Map([
   ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID", "VI · Оперативно-диспетчерское управление"],
 ]);
 
+// Shorten only known repeated labels. Distinct editorial titles stay verbatim.
+const repeatedEnergyLabels = new Map([
+  ["ENERGY-I-AUTHORIAL-CORE", "Работники электросетевых организаций: "],
+  ["ENERGY-II-AUTHORIAL-CORE", "Работники электростанций: "],
+  ["ENERGY-V-AUTHORIAL-CORE", "Потребители электроэнергии: "],
+  ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID", "Раздел VI: "],
+]);
+const questionPlural = new Intl.PluralRules("ru");
+function questionCount(count: number) {
+  const form = questionPlural.select(count);
+  return `${count} ${form === "one" ? "вопрос" : form === "few" ? "вопроса" : "вопросов"}`;
+}
+
 function learnerHeading(code: string, title: string) {
   const sheet = energySheets.get(code);
   if (!sheet) return `${code} ${title}`;
   // Old releases include unspaced counts. Keep the actual version's numbers.
   const display = title.replace(/,(?=\d+из\d+)/g, ", ").replace(/(\d+)из(\d+)/g, "$1 из $2");
+  const prefix = repeatedEnergyLabels.get(code);
+  if (prefix && display.startsWith(prefix)) {
+    const topic = display.slice(prefix.length).trimStart();
+    if (topic) return `${sheet}. ${topic[0].toUpperCase()}${topic.slice(1)}`;
+  }
   return `${sheet}. ${display}`;
 }
 
@@ -148,7 +166,7 @@ function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfi
   const energy = energySheets.has(detail.assignment.code);
   const effective = dayLabel(detail.release.effective_from);
   const approval = dayLabel(detail.source.approved_on);
-  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции: {detail.release.question_count} вопросов.</p>
+  return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции {questionCount(detail.release.question_count)}.</p>
     {energy ? <div className="space-y-1 text-sm text-muted-foreground">
       {effective && <p>Учебная редакция применяется с {effective}.</p>}
       <p>{approval ? "Перечень утверждён " + approval + "." : "Дата утверждения перечня не подтверждена."}</p>
@@ -257,7 +275,7 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
   return <div className="min-w-0 space-y-5">
     <h4 className="break-words font-semibold">{current.title || assignment.title}</h4>
     {historicalReadOnly && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{current.managed_context?.is_current_learning_context === false ? "Сохранённая попытка из прежнего учебного контекста доступна только для просмотра. Её ответы и результат не меняются; для текущего прогресса откройте новую попытку в курсе." : "Изменение попытки сейчас недоступно. Сохранённые ответы доступны для просмотра; повторно проверьте доступ перед продолжением."}</p>}
-    <p className="text-sm text-muted-foreground">В модуле {current.questions.length} вопросов. Это полный состав этой учебной редакции; отдельный модуль может охватывать часть официального перечня. У вопроса может быть несколько правильных вариантов.</p>
+    <p className="text-sm text-muted-foreground">В модуле {questionCount(current.questions.length)}. Здесь собраны все вопросы этой учебной редакции. Они могут охватывать только часть официального перечня. У вопроса может быть несколько правильных вариантов.</p>
     <p className="break-all text-xs text-muted-foreground">Редакция: {current.release_id}</p>
     {!!current.materials?.length && <><CourseMaterials materials={current.materials} />{!finalResult && !historicalReadOnly && <MaterialActivity provider={provider} assignmentId={assignment.id} releaseId={current.release_id} />}</>}
     {finalResult ? <section aria-label="Результат учебной попытки" className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"><h4 className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />{finalResult.passed ? "Зачтено" : "Не зачтено"}</h4><p className="text-xl font-semibold">{finalResult.score}% · {finalResult.correct} из {finalResult.total}</p><p className="text-sm text-muted-foreground">Результат сохранён на сервере и доступен преподавателю. Предыдущие попытки сохранены.</p><Button variant="outline" size="sm" disabled={!reviewedAttempt?.answers} onClick={() => setShowQuestions(value => !value)}>{showQuestions ? "Скрыть свои ответы" : "Посмотреть свои ответы"}</Button></section> : <p role="status" className="text-sm text-muted-foreground">Ответов: {answered} из {current.questions.length}. Для отправки ответьте на все вопросы.</p>}
