@@ -62,6 +62,23 @@ afterEach(cleanup);
 
 describe("assigned RTN learner course", () => {
   it.each([
+    ["ENERGY-I-AUTHORIAL-CORE", "Работники электросетевых организаций: выбранные нормы", "I · Электрические сети. Выбранные нормы", 112, "112 вопросов"],
+    ["ENERGY-II-AUTHORIAL-CORE", "Работники электростанций: выбранные нормы", "II · Электростанции. Выбранные нормы", 11, "11 вопросов"],
+    ["ENERGY-V-AUTHORIAL-CORE", "Потребители электроэнергии: выбранные нормы — частичный модуль, 251 из 701 вопроса", "V · Потребители электроэнергии. Выбранные нормы — частичный модуль, 251 из 701 вопроса", 251, "251 вопрос"],
+    ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID", "Раздел VI: работа с персоналом", "VI · Оперативно-диспетчерское управление. Работа с персоналом", 62, "62 вопроса"],
+    ["ENERGY-IV-FIRST-AID", "Раздел VI: пример из смежной области", "IV · Теплоснабжение и тепловые сети. Раздел VI: пример из смежной области", 12, "12 вопросов"],
+  ] as const)("keeps the topic, release count and scope of %s",async (code,title,label,count,expected)=>{
+    const item={...assignment,code,title};
+    api.getRtnStudentWorkspace.mockResolvedValue({access:{allowed:true},assignments:[item]});
+    api.getRtnAssignment.mockResolvedValue({...detail,assignment:item,release:{...detail.release,question_count:count}});
+    mount();
+    expect(await screen.findByRole("heading",{level:3,name:label})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Открыть обучение"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText(`Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции ${expected}.`)).toBeVisible();
+  });
+
+  it.each([
     ["ENERGY-I-AUTHORIAL-CORE","I · Электрические сети"],
     ["ENERGY-II-AUTHORIAL-CORE","II · Электростанции"],
     ["ENERGY-III-FIRST-AID","III · Потребители тепла"],
