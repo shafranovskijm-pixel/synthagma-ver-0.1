@@ -216,6 +216,22 @@ it("only links reviewed notes to their verified ungraded numbers",()=>{
   expect(readingNoteFor(hash("Б.2.1"),10)).toBeUndefined();
   expect(readingNoteFor("f".repeat(64),108)).toBeUndefined();
 });
+  it("keeps the ropeway example and equipment scope in their ungraded editions only",()=>{
+    const note=(code:string,n:number)=>readingNoteFor(releaseIndex.find(r=>r.code===code)!.sha256,n);
+    const example=note("Б.9.6",213)!;
+    expect(example.why).toContain("Срок службы известен и не истёк");
+    expect(example.sources.every(validCitation)).toBe(true);
+    expect(example.sources.map(s=>s.citation)).toEqual(["Приказ № 441, пп. 593–595, 599","Приказ № 441, п. 600"]);
+    expect(note("Б.9.6",214)).toBeUndefined();
+    expect(note("Б.9.3",213)).toBeUndefined();
+    const equipment=note("Б.1.1",78)!;
+    expect(equipment.sources).toHaveLength(3);
+    expect(equipment.why).toContain("применимый регламент");
+    for(const n of [example,equipment]){
+      expect(n).not.toHaveProperty("choices");
+      expect(n).not.toHaveProperty("solution");
+    }
+  });
 const beforeCutoff = () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(Date.parse(cutoff) - 1500));
