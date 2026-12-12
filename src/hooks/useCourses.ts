@@ -12,7 +12,7 @@ import {
   deleteCourse,
   publishCourse,
   duplicateCourse,
-  PracticeCopyError,
+  CourseCopyError,
   createCategory,
   updateCategory,
   deleteCategory
@@ -299,7 +299,7 @@ export function useCourses(organizationId: string | null, options?: UseCoursesOp
     try {
       course = await duplicateCourse(courseId, undefined, message => { practiceWarning = message; });
     } catch (error) {
-      if (!(error instanceof PracticeCopyError)) throw error;
+      if (!(error instanceof CourseCopyError)) throw error;
       if (error.draftCreated) {
         setRefreshKey(prev => prev + 1);
         invalidateSummaryAndOverview();

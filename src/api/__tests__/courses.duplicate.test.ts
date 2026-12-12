@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   returned: [] as string[],
   reply: (rows:Row[], _stage:"headers" | "bodies" | "insert") => rows,
   failBatch: false,
+  fault: '',
+  material: false,
   writes: [] as Array<{ table: string; payload: Record<string, unknown> }>,
 }));
 vi.mock('@/lib/practiceWorkbook', async importOriginal => ({
@@ -41,7 +43,16 @@ vi.mock('@/integrations/supabase/client', () => ({
           const values=rows.map(row=>Object.fromEntries(columns.map(k=>[k,row[k]])));
           return {data:state.reply(values,inserted ? "insert" : columns.includes("description") ? "bodies" : "headers"),error:null};
         }
+        const stage = table + (inserted ? '.insert' : '.read');
+        if (state.fault === stage) return { data: null, error: { message: 'denied' } };
+        if (state.fault === stage + '.throw') throw Error("offline");
+        if (state.fault === stage + '.empty') return { data: null, error: null };
+        if (state.fault === stage + '.short') return { data: inserted ? null : [], error: null, count: inserted ? 0 : 2 };
+        if (table === 'lessons' && inserted && state.fault === 'same') return {data: {id: state.lesson.id}, error: null};
         if (table === 'lessons') return { data: inserted ? { id: 'lesson-copy' } : [state.lesson], error: null };
+        if (state.material && ['lesson_attachments','test_questions'].includes(table)) {
+          return { data: inserted ? null : [{id: 'source-item', lesson_id: 'lesson-original', name:'Пример', question:'Вопрос'}], count: 1, error: null };
+        }
         return { data: [], error: null };
       };
       const builder = {
@@ -65,6 +76,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 beforeEach(() => {
+  state.fault = ''; state.material = false;
   state.writes.length = 0;
   state.original = { id: 'course-original', organization_id: 'source-org', title: 'Охрана труда' };
   state.inserted = {}; state.materials = []; state.failBatch = false; state.verify.mockReset();
@@ -113,6 +125,33 @@ function readySource() {
 }
 describe("practice inside local drafts",()=>{
   beforeEach(readySource);
+
+  it.each([
+    "lessons.read", "lessons.insert", "lessons.insert.empty", "same", "lessons.read.short",
+    "test_questions.read", "test_questions.insert", "test_questions.read.short", "test_questions.insert.short",
+    "lesson_attachments.read", "lesson_attachments.insert", "lesson_attachments.read.empty",
+    "lesson_attachments.insert.short", "lesson_attachments.insert.throw",
+  ])("keeps an incomplete draft without reporting success or attaching practice (%s)", async fault => {
+    state.material = true;
+    state.fault = fault;
+    const warning = vi.fn();
+    await expect(duplicateCourse(source, undefined, warning)).rejects.toMatchObject({
+      draftCreated: true, message: expect.stringMatching(/Черновик создан.+перенос/),
+    });
+    expect(warning).not.toHaveBeenCalled();
+    expect(state.writes[0].payload.is_published).toBe(false);
+    expect(state.writes.some(w => w.table === 'course_documents')).toBe(false);
+    expect(new Set(state.writes.map(w => w.table)).size).toBe(state.writes.length);
+  });
+  it("copies the questions and attachments only to the new lesson before practice", async () => {
+    state.material = true;
+    expect(await duplicateCourse(source)).toMatchObject({ id: "course-copy", is_published: false });
+    expect(state.writes.map(w => w.table)).toEqual(['courses','lessons','test_questions','lesson_attachments','course_documents']);
+    for (const w of state.writes.slice(2,4)) {
+      expect(w.payload).toEqual([expect.objectContaining({lesson_id: 'lesson-copy'})]);
+      expect(w.payload).not.toEqual([expect.objectContaining({id: 'source-item'})]);
+    }
+  });
   it("checks both payloads before copying to the new draft in one batch without identities or results",async()=>{
     const copy=await duplicateCourse(source);
     expect(copy).toMatchObject({source_course_id:source,organization_id:tech,is_published:false});

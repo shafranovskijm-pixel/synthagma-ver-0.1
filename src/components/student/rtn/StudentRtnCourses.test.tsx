@@ -61,6 +61,47 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("assigned RTN learner course", () => {
+  it.each([
+    ["ENERGY-I-AUTHORIAL-CORE","I · Электрические сети"],
+    ["ENERGY-II-AUTHORIAL-CORE","II · Электростанции"],
+    ["ENERGY-III-FIRST-AID","III · Потребители тепла"],
+    ["ENERGY-IV-FIRST-AID","IV · Теплоснабжение и тепловые сети"],
+    ["ENERGY-V-AUTHORIAL-CORE","V · Потребители электроэнергии"],
+    ["ENERGY-V-NONINDUSTRIAL-CORE","V · Непромышленные потребители"],
+    ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID","VI · Оперативно-диспетчерское управление"],
+  ])("shows only the exact energy sheet for %s without selecting a learner group",async (code,label)=>{
+    const item={...assignment,code,title:"Учебная подборка,60из81 вопроса",editorial_status:"due",editorial_review_before:"2026-12-06"};
+    api.getRtnStudentWorkspace.mockResolvedValue({access:{allowed:true},assignments:[item]});
+    api.getRtnAssignment.mockResolvedValue({...detail,assignment:item});
+    mount();
+    expect(await screen.findByRole("heading",{name:label+". Учебная подборка, 60 из 81 вопроса"})).toBeVisible();
+    expect(screen.getByText("Плановая сверка от 06.12.2026 пока не подтверждена.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Открыть обучение"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Учебная редакция применяется с 14.11.2026.")).toBeVisible();
+    expect(dialog.getByText("Дата утверждения перечня не подтверждена.")).toBeVisible();
+    expect(dialog.getByRole("button",{name:"Перейти к учебным вопросам"})).toBeEnabled();
+    expect(api.startRtnAttempt).not.toHaveBeenCalled();
+  });
+  it("does not guess a sheet from a similar technical code or an energy related title", async()=>{
+    const item={...assignment,code:"ENERGY-V-OTHER",title:"Учебная подборка"};
+    api.getRtnStudentWorkspace.mockResolvedValue({access:{allowed:true},assignments:[item]});
+    mount();
+    expect(await screen.findByRole("heading",{name:"ENERGY-V-OTHER Учебная подборка"})).toBeVisible();
+    expect(screen.queryByText(/Плановая сверка/)).not.toBeInTheDocument();
+  });
+  it("distinguishes the source's approval day from the effective day and honors admission limits", async()=>{
+    const item={...assignment,code:"ENERGY-III-FIRST-AID",title:"Первая помощь",editorial_status:"scheduled",editorial_review_before:"2027-03-01"};
+    api.getRtnStudentWorkspace.mockResolvedValue({access:{allowed:true},assignments:[item]});
+    api.getRtnAssignment.mockResolvedValue({...detail,assignment:{...item,can_start:false,normative_status:"review_required"},source:{...detail.source,approved_on:"2026-09-01"}});
+    mount();
+    fireEvent.click(await screen.findByRole("button",{name:"Открыть обучение"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Перечень утверждён 01.09.2026.")).toBeVisible();
+    expect(dialog.getByText("Учебная редакция применяется с 14.11.2026.")).toBeVisible();
+    expect(dialog.queryByText(/Плановая сверка/)).not.toBeInTheDocument();
+    expect(dialog.getByRole("button",{name:"Перейти к учебным вопросам"})).toBeDisabled();
+  });
   it("preserves unsaved choices through a background workspace error and pauses new actions until recovery", async () => {
     const view = mount(); await openQuestions();
     fireEvent.click(screen.getByLabelText("Соблюдать требования"));
@@ -328,9 +369,9 @@ beforeEach(() => {
 
 describe("learner version titles retain attempt snapshots", () => {
   it("keeps the current220 card but gives the old150 result its own dialog and inner heading", async () => {
-    mount(); expect(await screen.findByRole("heading", { level: 3, name: `${assignment.code} ${newTitle}` })).toBeInTheDocument();
+    mount(); expect(await screen.findByRole("heading", { level: 3, name: `V · Потребители электроэнергии. ${newTitle}` })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Результат" }));
-    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` });
+    const dialog = await screen.findByRole("dialog", { name: `V · Потребители электроэнергии. ${oldTitle}` });
     expect(within(dialog).getByRole("heading", { level: 4, name: oldTitle })).toBeInTheDocument();
     expect(within(dialog).getByText(/old-150-release/)).toBeInTheDocument();
     expect(api.getRtnAttempt).toHaveBeenCalledWith("old-150-attempt"); expect(api.startRtnAttempt).not.toHaveBeenCalled(); expect(api.getRtnAssignment).not.toHaveBeenCalled();
@@ -345,7 +386,7 @@ describe("learner version titles retain attempt snapshots", () => {
     mount(); fireEvent.click(await screen.findByRole("button", { name: "Открыть обучение" }));
     await screen.findByRole("region", { name: "Учебные материалы" });
     fireEvent.click(screen.getByRole("button", { name: "Перейти к учебным вопросам" }));
-    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${newTitle}` });
+    const dialog = await screen.findByRole("dialog", { name: `V · Потребители электроэнергии. ${newTitle}` });
     expect(await within(dialog).findByRole("heading", { level: 4, name: newTitle })).toBeInTheDocument();
     expect(within(dialog).getByText(/new-220-release/)).toBeInTheDocument();
     expect(api.startRtnAttempt).toHaveBeenCalledTimes(1); expect(api.getRtnAttempt).not.toHaveBeenCalled();
@@ -359,7 +400,7 @@ describe("learner version titles retain attempt snapshots", () => {
     api.getRtnAttempt.mockImplementation((id: string) => id === "other-old-attempt" ? delayed : Promise.resolve(oldAttempt));
     mount(); await screen.findAllByRole("button", { name: "Результат" });
     fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[0]);
-    const first = await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` }); fireEvent.click(within(first).getByRole("button", { name: "Close" }));
+    const first = await screen.findByRole("dialog", { name: `V · Потребители электроэнергии. ${oldTitle}` }); fireEvent.click(within(first).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[1]);
     const pending = await screen.findByRole("dialog", { name: `${other.code} Учебная попытка` });
@@ -368,14 +409,14 @@ describe("learner version titles retain attempt snapshots", () => {
     const second = await screen.findByRole("dialog", { name: `${other.code} Сохранённая редакция другой программы` }); fireEvent.click(within(second).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     fireEvent.click(screen.getAllByRole("button", { name: "Результат" })[0]);
-    expect(await screen.findByRole("dialog", { name: `${assignment.code} ${oldTitle}` })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: `V · Потребители электроэнергии. ${oldTitle}` })).toBeInTheDocument();
     expect(api.startRtnAttempt).not.toHaveBeenCalled();
   });
 
   it("keeps a legacy attempt without a title readable using its assignment fallback", async () => {
     api.getRtnAttempt.mockResolvedValue({ ...oldAttempt, title: undefined });
     mount(); fireEvent.click(await screen.findByRole("button", { name: "Результат" }));
-    const dialog = await screen.findByRole("dialog", { name: `${assignment.code} ${newTitle}` });
+    const dialog = await screen.findByRole("dialog", { name: `V · Потребители электроэнергии. ${newTitle}` });
     expect(within(dialog).getByRole("heading", { level: 4, name: newTitle })).toBeInTheDocument();
     expect(within(dialog).getByText(/old-150-release/)).toBeInTheDocument(); expect(api.startRtnAttempt).not.toHaveBeenCalled();
   });

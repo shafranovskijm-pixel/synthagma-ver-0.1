@@ -234,6 +234,39 @@ it("flushes edits made while a previous upload is in flight",async()=>{
   expect(last.results[1][2]).toBe(true);
   expect(r.result.current.status).toBe("synced");
 });
+it.each([false,true])("skips a consumed navigation timer after an overlapping sync (edit during upload=%s)",async later=>{
+  let deliver!:(value:ReturnType<typeof blob>)=>void;
+  const base=blob(remoteMarks(100));
+  m.download.mockReturnValueOnce(new Promise(resolve=>{deliver=resolve;}));
+  const r=start();
+  await waitFor(()=>expect(m.download).toHaveBeenCalledTimes(1));
+  // Capture the opening exchange before navigating. A manual flush after the
+  // clicks would itself cancel the timer, hiding a redundant follow-up read.
+  const opening=r.result.current.flush();
+  vi.useFakeTimers();
+  m.upload.mockImplementation(async(path:string,payload:string)=>{
+    m.list.mockResolvedValue({data:[{name:path.split("/").pop()}],error:null});
+    m.download.mockImplementation(async(p:string)=>p.split("?")[0]===path ? blob(payload) : base);
+    if(later && m.upload.mock.calls.length===1) r.result.current.recordPosition(2);
+    return {error:null};
+  });
+  await act(async()=>{
+    for(const n of [2,1,3]) r.result.current.recordPosition(n);
+    deliver(base);
+    await opening;
+  });
+  const exchanges=later ? 2 : 1;
+  expect(m.upload).toHaveBeenCalledTimes(exchanges);
+  expect(JSON.parse(m.upload.mock.calls[exchanges-1][1]).current[2]).toBe(later ? 2 : 3);
+  await act(async()=>{await vi.advanceTimersByTimeAsync(1500);});
+  expect(m.user).toHaveBeenCalledTimes(exchanges);
+  expect(m.list).toHaveBeenCalledTimes(exchanges);
+  await flush(r);
+  expect(m.list).toHaveBeenCalledTimes(exchanges+1);
+  expect(m.upload).toHaveBeenCalledTimes(exchanges);
+  expect(r.result.current.readBack).toBe(true);
+  expect(r.result.current.state).toEqual({current:later ? 2 : 3,results:{1:true},saved:[3]});
+});
 it("coalesces clicks, flushes on hide and persists synchronously for reload",async()=>{
   const r=start(); await flush(r);
   vi.useFakeTimers();
