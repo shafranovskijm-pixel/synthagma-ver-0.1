@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferCourseDialog } from "../TransferCourseDialog";
@@ -10,9 +9,6 @@ const api = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from } }));
 vi.mock("@/api/courses", () => ({ duplicateCourse: api.duplicate }));
 vi.mock("sonner", () => ({ toast: { success: api.success, error: api.error } }));
-vi.mock("@/components/ui/scroll-area", () => ({
-  ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
 
 const onTransferred = vi.fn();
 const onOpenChange = vi.fn();
@@ -85,6 +81,19 @@ describe("TransferCourseDialog copy and publication", () => {
     expect(action).toBeDisabled();
     fireEvent.click(action);
     expect(api.duplicate).not.toHaveBeenCalled();
+  });
+
+  it("keeps long names readable inside the dialog grid and scrolls recipients separately", async () => {
+    const title = "Требования промышленной безопасности к подъемным сооружениям";
+    render(<TransferCourseDialog open courseId="original" courseTitle={title} currentOrganizationId="source"
+      onTransferred={onTransferred} onOpenChange={onOpenChange} />);
+    const recipient = await screen.findByRole("button", { name: "Получатель" });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveClass("grid-cols-1", "overflow-y-auto");
+    expect(screen.getByText(title)).toHaveClass("[overflow-wrap:anywhere]");
+    const list = screen.getByRole("group", { name: "Организации для переноса" });
+    expect(list).toHaveClass("overflow-y-auto", "w-full");
+    expect(list).toContainElement(recipient);
   });
 
   it("never publishes or retries a partially copied course", async () => {
