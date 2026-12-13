@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import React from "react";
 import { webcrypto, createHash } from "node:crypto";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -5,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RtnAssignmentDetail, RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { energyOriginal, energyEditions, type EnergyEdition } from "@/lib/rtnEnergyIndex";
 import { decodeEnergyRows, energyIntroduction, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition } from "@/lib/rtnEnergyScope";
-import { StaffEnergyProfile } from "./RtnEnergyProfile";
+import * as scope from "@/lib/rtnEnergyScope";
+import { EnergyReviewList, StaffEnergyProfile } from "./RtnEnergyProfile";
 
 const bank = (e: EnergyEdition): RtnBank => ({
   ...energyOriginal, title:e.code, domain:"energy", source_url:null, key_status:"released",
@@ -13,7 +15,7 @@ const bank = (e: EnergyEdition): RtnBank => ({
   code:e.code, id:e.bank, release_id:e.release, bank_revision_id:e.revision,
   question_count:e.count, effective_from:e.moduleFrom, approved_on:null
 });
-afterEach(()=>{ cleanup(); vi.unstubAllGlobals(); });
+afterEach(()=>{ cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("energy module selection",()=>{
   it("checks all sheets against pinned module totals and each intersection",()=>{
@@ -80,5 +82,89 @@ describe("energy module selection",()=>{
     expect(await linkEnergyReview(e,[a,b],[a])).toBeUndefined();
     expect(await linkEnergyReview(e,[b,c],[c,b])).toBeUndefined();
     expect(await linkEnergyReview(e,[a,b],[b,c])).toBeUndefined();
+  });
+});
+
+describe("review cards for an already submitted set",()=>{
+  function fixture() {
+    vi.stubGlobal("crypto",webcrypto);
+    const a="a".repeat(64), b="b".repeat(64);
+    const idsDigest=createHash("sha256").update([a,b].join(",")).digest("hex");
+    const e:EnergyEdition={...energyEditions[0],count:2,topics:["Тема А","Тема Б"],flags:"005109",coverage:{CE:[1,1,0,0],CF:[1,1,0,0]},idsDigest};
+    vi.spyOn(scope,"resultEnergyEdition").mockReturnValue(e); // separately exercised above
+    const owner={organization_id:"org",id:"assign",code:e.code,bank_id:e.bank} as RtnStudentAssignment;
+    const attempt:RtnAttempt={attempt_id:"id",status:"submitted",release_id:e.release,assignment_id:owner.id,started_at:"",
+      score:50,answers:{[a]:["1"]},
+      questions:[b,a].map(id=>({id,number:7,training_context:"Условие",text:"Вопрос "+id[0],
+        expected_correct_count:id===a?1:2,options:["1","2","3"].map(n=>({id:n,text:id[0]+n}))})),
+      feedback:[a,b].map(id=>({id,explanation:"Разбор "+id[0],evidence:[{url:"https://example.org",citation:"п. "+id[0]}]})),
+    };
+    const feedback=attempt.feedback!;
+    const props={owner,attempt,feedback,render:(item:typeof feedback[number],s?:string)=>
+      <div key={item.id}>{s}<p>{item.explanation}</p><a href={item.evidence[0].url}>{item.evidence[0].citation}</a></div>};
+    return {props,attempt,feedback};
+  }
+  const click=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+  const start=async()=>fireEvent.click(await screen.findByRole("button",{name:"Повторить по карточкам"}));
+  it("uses IDs, waits for the selection, reveals only that note and repeats deferred cards without writes",async()=>{
+    const {props,attempt}=fixture();
+    const before=JSON.stringify(attempt);
+    render(<EnergyReviewList {...props} />);
+    await start();
+    expect(screen.getByText("Условие Вопрос a")).toBeVisible();
+    expect(screen.queryByText("Разбор a")).toBeNull();
+    expect(screen.getByLabelText("a1")).not.toBeChecked();
+    expect(screen.getByText("Показать разбор")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("a2"));
+    fireEvent.click(screen.getByLabelText("a3"));
+    expect(screen.getByLabelText("a2")).not.toBeChecked();
+    click("Показать разбор");
+    expect(screen.getByLabelText("a3")).toBeDisabled();
+    expect(screen.getByRole("link",{name:"п. a"})).toHaveAttribute("href","https://example.org");
+    expect(screen.queryByText("Разбор b")).toBeNull();
+    click("Отложить и продолжить");
+    expect(screen.getByText("Карточка 2 из 2")).toHaveFocus();
+    fireEvent.click(screen.getByLabelText("b1"));
+    expect(screen.getByText("Показать разбор")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("b2"));
+    click("Показать разбор");
+    expect(screen.getByText("Разбор b")).toBeVisible();
+    click("Понятно");
+    click("Повторить отложенные (1)");
+    expect(screen.getByLabelText("a3")).not.toBeChecked();
+    expect(screen.getByText("Карточка 1 из 1")).toBeVisible();
+    click("Вернуться к списку");
+    expect(screen.getByText("Разбор b")).toBeVisible();
+    expect(JSON.stringify(attempt)).toEqual(before);
+  });
+  it("discards the temporary selection on filtering, owner and attempt changes",async()=>{
+    const {props}=fixture();
+    const view=render(<EnergyReviewList {...props} />);
+    await start();
+    fireEvent.click(screen.getByLabelText("a2"));
+    fireEvent.change(screen.getByLabelText(/Тема разбора/),{target:{value:"1"}});
+    await start();
+    expect(screen.queryByLabelText("a2")).toBeNull();
+    expect(screen.getByText("Карточка 1 из 1")).toBeVisible();
+    click("Сбросить фильтры");
+    await start();
+    expect(screen.getByLabelText("a2")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("a1"));
+    view.rerender(<EnergyReviewList {...props} owner={{...props.owner,organization_id:"other"}} />);
+    await start();
+    expect(screen.getByLabelText("a1")).not.toBeChecked();
+    view.rerender(<EnergyReviewList {...props} attempt={{...props.attempt,attempt_id:"other"}} />);
+    expect(await screen.findByRole("button",{name:"Повторить по карточкам"})).toBeVisible();
+  });
+  it("keeps the ordinary list if notes are incomplete, detached or belong to other questions",async()=>{
+    const {props,feedback}=fixture();
+    const view=render(<EnergyReviewList {...props} feedback={[...feedback]} />);
+    await screen.findByText("Показано 2 из 2");
+    expect(screen.queryByText("Повторить по карточкам")).toBeNull();
+    const missing=[feedback[0],{...feedback[1],explanation:""}];
+    view.rerender(<EnergyReviewList {...props} feedback={missing} attempt={{...props.attempt,feedback:missing}} />);
+    await screen.findByText("Показано 2 из 2");
+    expect(screen.queryByText("Повторить по карточкам")).toBeNull();
+    expect(screen.getByText("Разбор a")).toBeVisible();
   });
 });
