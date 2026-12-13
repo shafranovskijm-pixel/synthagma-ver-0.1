@@ -1,3 +1,5 @@
+import { energyIntroduction, energySheets } from "@/lib/rtnEnergyScope";
+import { EnergyReviewList } from "@/components/shared/RtnEnergyProfile";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, Loader2, RefreshCw } from "lucide-react";
@@ -12,18 +14,6 @@ import { defaultRtnTrainingProvider, type RtnTrainingProvider } from "./rtnTrain
 
 export type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
 type EntryProps = { provider?: RtnTrainingProvider; scopeKey?: string; onSubmitted?: (result: RtnSubmission) => void; onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
-
-// Names identify sheets in an existing assignment. Never infer eligibility,
-// personnel category or an electrical group from the wording of a course.
-const energySheets = new Map([
-  ["ENERGY-I-AUTHORIAL-CORE", "I · Электрические сети"],
-  ["ENERGY-II-AUTHORIAL-CORE", "II · Электростанции"],
-  ["ENERGY-III-FIRST-AID", "III · Потребители тепла"],
-  ["ENERGY-IV-FIRST-AID", "IV · Теплоснабжение и тепловые сети"],
-  ["ENERGY-V-AUTHORIAL-CORE", "V · Потребители электроэнергии"],
-  ["ENERGY-V-NONINDUSTRIAL-CORE", "V · Непромышленные потребители"],
-  ["ENERGY-VI-CONSUMER-PERSONNEL-FIRSTAID", "VI · Оперативно-диспетчерское управление"],
-]);
 
 // Shorten only known repeated labels. Distinct editorial titles stay verbatim.
 const repeatedEnergyLabels = new Map([
@@ -165,11 +155,16 @@ function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfi
   if (!accessConfirmed) return <AccessRetry checking={accessChecking} onRetry={onRecheckAccess} />;
   const energy = energySheets.has(detail.assignment.code);
   const effective = dayLabel(detail.release.effective_from);
-  const approval = dayLabel(detail.source.approved_on);
+  const binding = energy ? energyIntroduction(opened.assignment, detail) : undefined;
+  const matched = binding?.conflict === false ? binding : undefined;
+  const approval = binding?.conflict ? null : dayLabel(matched?.dates.approved_on ?? detail.source.approved_on);
+  const applies = dayLabel(matched?.dates.effective_from);
   return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции {questionCount(detail.release.question_count)}.</p>
     {energy ? <div className="space-y-1 text-sm text-muted-foreground">
+      {applies && <p className="font-medium text-foreground">Официальные вопросы с {applies}.</p>}
+      {matched && <p>В учебной подборке {matched.edition.count} из {matched.edition.sourceCount} позиций листа.</p>}
       {effective && <p>Учебная редакция применяется с {effective}.</p>}
-      <p>{approval ? "Перечень утверждён " + approval + "." : "Дата утверждения перечня не подтверждена."}</p>
+      <p>{binding?.conflict ? "Даты источника расходятся. Уточните редакцию у преподавателя." : approval ? "Перечень утверждён " + approval + "." : "Дата утверждения перечня не подтверждена."}</p>
       <EnergyReview assignment={detail.assignment} />
       <details className="text-xs"><summary className="cursor-pointer">Код модуля и редакции</summary>
         <p className="break-all">{detail.assignment.code}</p>
@@ -292,7 +287,11 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     </div>}
     {submit.isError && <div role="alert" className="space-y-2 text-sm"><p>{requestError(submit.error)}</p><p className="text-muted-foreground">Выбранные ответы сохранены в этом окне. Повторная отправка использует ту же попытку и те же ответы.</p><Button size="sm" variant="outline" disabled={busy} onClick={() => verify.mutate()}>Проверить отправку</Button></div>}
     {verify.isError && <p role="alert" className="text-sm text-destructive">{requestError(verify.error)}</p>}
-    {finalResult && (current.feedback || feedback.data?.feedback)?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4>{(current.feedback || feedback.data?.feedback || []).map(item => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}</p>{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>)}</section>}
+    {finalResult && (current.feedback || feedback.data?.feedback)?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4><EnergyReviewList
+      owner={assignment}
+      attempt={reviewedAttempt?.attempt_id === current.attempt_id && reviewedAttempt.release_id === current.release_id && reviewedAttempt.attempt_id === finalResult.attempt_id ? reviewedAttempt : current}
+      feedback={current.feedback || feedback.data?.feedback || []}
+      render={(item, statement) => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}</p>{statement && <p className="whitespace-pre-wrap break-words font-medium">{statement}</p>}{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>} /></section>}
     {finalResult && feedback.isError && <p className="text-xs text-muted-foreground">Результат сохранён; подробный разбор пока не загрузился. <button className="text-primary underline" onClick={() => void feedback.refetch()}>Загрузить разбор</button></p>}
     {!finalResult && !historicalReadOnly && <Button className="h-auto min-h-10 gap-2 whitespace-normal" disabled={busy || draft.state === "conflict" || answered !== current.questions.length} onClick={() => {
       const payload = frozenAnswers || Object.fromEntries(current.questions.map(question => [question.id, [...(currentAnswers[question.id] || [])]]));

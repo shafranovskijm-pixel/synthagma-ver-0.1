@@ -25,6 +25,7 @@ import { usePublicCourseDeepLink } from "@/hooks/usePublicCourseDeepLink";
 import { resolvePublicCourseDeepLink } from "@/lib/publicCourseExplorer";
 import { CourseComments } from "./CourseComments";
 import { CourseStoreDetailView } from "./CourseStoreDetailView";
+import { OwnPracticeShortcut } from "./OwnPracticeShortcut";
 import { MarketplaceHeroCards } from "@/components/admin/marketplace/MarketplaceHeroCards";
 import { isPlatformCourseListing } from "@/lib/platformCourseCatalog";
 import type { ConfirmedFreeCourseReceipt } from "@/lib/freeCourseReceipt";
@@ -39,10 +40,13 @@ interface CourseStoreManagerProps {
   organizationId: string;
   userRole?: 'organization' | 'student';
   userId?: string;
+  isAdminView?: boolean;
+  confirmedAdminOrgId?: string | null;
+  onOpenOwnCourse?: (courseId: string) => void;
   onOwnFreeCourseReceived?: (receipt: ConfirmedFreeCourseReceipt) => void;
 }
 
-export function CourseStoreManager({ organizationId, userRole = 'organization', userId, onOwnFreeCourseReceived }: CourseStoreManagerProps) {
+export function CourseStoreManager({ organizationId, userRole = 'organization', userId, isAdminView, confirmedAdminOrgId, onOpenOwnCourse, onOwnFreeCourseReceived }: CourseStoreManagerProps) {
   const navigate = useNavigate();
   const h = useCourseStoreManager({ organizationId, userRole, userId, onOwnFreeCourseReceived });
   const suggestion = !h.isLoading && !h.catalogLoadFailed && h.filteredCatalog.length === 0 &&
@@ -50,6 +54,11 @@ export function CourseStoreManager({ organizationId, userRole = 'organization', 
     ? broaderProgrammeSearch(h.searchQuery) : undefined;
   const related = suggestion && h.catalogCourses.some(item => item.course &&
     matchesClassifiedCourse(item.course.title, suggestion.programme, item.course.id)) ? suggestion : undefined;
+  const emptySearch = <>
+    <Package className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+    <p className="text-muted-foreground">{h.searchQuery ? 'Курсы не найдены' : 'В каталоге пока нет курсов'}</p>
+    {related && <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Есть общие программы {related.programme}. Уточните у учебного центра, входит ли в них тренажёр {related.area}.</p>}
+  </>;
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
   const [detailSelection, setDetailSelection] = useState<{ course: any; organizationId: string; userId?: string; origin: 'manual' | 'public' } | null>(null);
@@ -196,12 +205,15 @@ export function CourseStoreManager({ organizationId, userRole = 'organization', 
 
               {h.filteredCatalog.length === 0 ? (
                 <Card className="border-dashed"><CardContent className="py-12 text-center">
-                  <Package className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
-                  <p className="text-muted-foreground">{h.searchQuery ? 'Курсы не найдены' : 'В каталоге пока нет курсов'}</p>
-                  {related && <>
-                    <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Есть общие программы {related.programme}. Уточните у учебного центра, входит ли в них тренажёр {related.area}.</p>
+                  {suggestion && userRole === 'organization' && userId && h.catalogReadScope && onOpenOwnCourse ? (
+                    <OwnPracticeShortcut organizationId={organizationId} userId={userId} isAdminView={isAdminView} confirmedAdminOrgId={confirmedAdminOrgId}
+                      area={suggestion.area} requestVersion={h.catalogReadScope.requestVersion} onOpen={onOpenOwnCourse}>
+                      {emptySearch}
+                    </OwnPracticeShortcut>
+                  ) : emptySearch}
+                  {related && (
                     <Button type="button" variant="outline" className="mt-4 rounded-xl" onClick={() => h.setSearchQuery(related.programme)}>Показать программы {related.programme}</Button>
-                  </>}
+                  )}
                 </CardContent></Card>
               ) : catalogViewMode === 'list' ? (
                 /* Grouped list view — card per category */
