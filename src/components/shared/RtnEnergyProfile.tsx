@@ -57,7 +57,7 @@ function ProfileFields({ edition, value, set, review }: {
 function StaffSheet({edition}:{edition: EnergyEdition}) {
   const [filter,set] = useState(empty);
   return <div className="min-w-0 space-y-3">
-    <p>В модуле {edition.count} из {edition.sourceCount} позиций листа. Перед назначением уточните обязанности и вид проверки. При совмещении сверяйте каждую роль отдельно.</p>
+    <p>Вопросов в модуле — {edition.count}. Всего на листе — {edition.sourceCount}. Перед назначением уточните обязанности и вид проверки. При совмещении сверяйте каждую роль отдельно.</p>
     {edition.code.startsWith("ENERGY-V-") && <p>В перечне два раздела V. Уточните, относится ли организация к непромышленным потребителям. Выбор листа меняет набор вопросов.</p>}
     <ProfileFields edition={edition} value={filter} set={set} review={false} />
   </div>;
@@ -71,7 +71,7 @@ export function StaffEnergyProfile({banks}:{banks: RtnBank[]}) {
   const match = choices.find(e=>e.release===selected);
   return <details className={panel}>
     <summary className="cursor-pointer font-medium">Энергетика · Сверить раздел и группу</summary>
-    <p>Перечень с {energyApplicationDate}. Здесь показана сохранённая версия. Перед использованием проверьте дату последней сверки в разделе «Банки и источники».</p>
+    <p>Перечень с {energyApplicationDate}. Здесь показана сохранённая версия. Перед использованием проверьте дату последней сверки в сведениях об источнике.</p>
     <label className="block min-w-0 font-medium">Раздел по программе
       <select className={field} value={match?.release || ""} onChange={e=>setSelected(e.target.value)}>
         <option value="">Выберите раздел</option>
