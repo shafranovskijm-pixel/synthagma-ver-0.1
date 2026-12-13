@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowRightLeft, Building2, Search, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { duplicateCourse } from "@/api/courses";
@@ -131,10 +130,10 @@ export function TransferCourseDialog({
 
   return (
     <Dialog open={open} onOpenChange={next => { if (!transferring) onOpenChange(next); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] grid-cols-1 overflow-y-auto p-4 sm:max-w-lg sm:p-6 [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ArrowRightLeft className="w-5 h-5 text-primary" />
+          <DialogTitle className="flex items-center gap-2 pr-6 text-left leading-tight">
+            <ArrowRightLeft className="w-5 h-5 shrink-0 text-primary" />
             Перенести курс в другую организацию
           </DialogTitle>
           <DialogDescription>
@@ -146,7 +145,7 @@ export function TransferCourseDialog({
         {courseTitle && (
           <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
             <div className="text-xs text-muted-foreground mb-1">Курс</div>
-            <div className="font-medium truncate">{courseTitle}</div>
+            <div className="font-medium [overflow-wrap:anywhere]">{courseTitle}</div>
           </div>
         )}
 
@@ -164,7 +163,7 @@ export function TransferCourseDialog({
             />
           </div>
 
-          <ScrollArea className="h-[min(32dvh,16rem)] rounded-lg border border-border">
+          <div role="group" aria-label="Организации для переноса" className="h-[min(32dvh,16rem)] w-full overflow-y-auto rounded-lg border border-border">
             {loading ? (
               <div className="flex items-center justify-center h-full text-sm text-muted-foreground gap-2 py-10">
                 <Loader2 className="w-4 h-4 animate-spin" /> Загрузка...
@@ -188,15 +187,15 @@ export function TransferCourseDialog({
                     }`}
                   >
                     <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{org.name}</div>
-                      {org.email && <div className="text-xs text-muted-foreground truncate">{org.email}</div>}
+                    <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                      <div className="text-sm font-medium">{org.name}</div>
+                      {org.email && <div className="text-xs text-muted-foreground">{org.email}</div>}
                     </div>
                   </button>
                 ))}
               </div>
             )}
-          </ScrollArea>
+          </div>
         </div>
 
         <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
