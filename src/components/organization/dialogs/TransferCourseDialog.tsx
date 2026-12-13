@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { duplicateCourse } from "@/api/courses";
 import { toast } from "sonner";
 
+const practiceNotice = "Тренажёры для самоподготовки в другую организацию не переносятся.";
+
 interface OrgItem {
   id: string;
   name: string;
@@ -33,16 +35,19 @@ export function TransferCourseDialog({
   const [search, setSearch] = useState("");
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [publishImmediately, setPublishImmediately] = useState(false);
-  const [transferring, setTransferring] = useState(false);
+  const [phase, setPhase] = useState<"ready" | "sending" | "closed">("ready");
+  const transferring = phase === "sending";
 
   useEffect(() => {
     if (!open) return;
     setSelectedOrgId(null);
     setSearch("");
     setPublishImmediately(false);
+    setPhase("ready");
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setOrgs([]);
       const { data, error } = await supabase
         .from("organizations")
         .select("id, name, email")
@@ -67,16 +72,20 @@ export function TransferCourseDialog({
   }, [orgs, search, currentOrganizationId]);
 
   const selectedOrg = orgs.find(o => o.id === selectedOrgId) || null;
+  const canTransfer = phase === "ready" && !loading && !!courseId && !!selectedOrg &&
+    !!currentOrganizationId && selectedOrgId !== currentOrganizationId;
 
   const handleTransfer = async () => {
-    if (!courseId || !selectedOrgId) return;
-    setTransferring(true);
+    if (!canTransfer || !courseId || !selectedOrgId) return;
+    setPhase("sending");
+    let draftCreated = false;
     try {
       const newCourse = await duplicateCourse(courseId, selectedOrgId);
       if (!newCourse) {
         toast.error("Не удалось перенести курс. Проверьте права администратора.");
         return;
       }
+      draftCreated = true;
       if (publishImmediately) {
         let published = false;
         try {
@@ -88,33 +97,49 @@ export function TransferCourseDialog({
           // The update may have reached the server. Do not duplicate or publish again.
         }
         if (!published) {
-          toast.error("Курс скопирован, но публикация не подтверждена. Проверьте копию в организации получателя.");
-          onTransferred?.();
-          onOpenChange(false);
+          toast.error("Курс скопирован, но публикация не подтверждена. Проверьте копию в организации получателя.", {
+            description: practiceNotice,
+          });
           return;
         }
       }
-      toast.success(`Курс «${courseTitle}» скопирован в организацию «${selectedOrg?.name}»`);
-      onTransferred?.();
-      onOpenChange(false);
+      toast.success(`Курс «${courseTitle}» скопирован в организацию «${selectedOrg?.name}»`, {
+        description: practiceNotice,
+      });
     } catch (e: any) {
       console.error("Transfer course error:", e);
-      toast.error(e?.message || "Ошибка при переносе курса");
+      if (e?.draftCreated === true) draftCreated = true;
+      if (draftCreated) {
+        toast.error(e?.message || "Перенос завершён частично.", {
+          description: `Проверьте черновик в организации получателя перед повторным переносом. ${practiceNotice}`,
+        });
+      } else {
+        toast.error(e?.message || "Ошибка при переносе курса");
+      }
     } finally {
-      setTransferring(false);
+      // Keep the action locked while the controlled dialog is closing. A repeat
+      // could create a second draft after a partial copy or a lost publish reply.
+      if (draftCreated) {
+        setPhase("closed");
+        onTransferred?.();
+        onOpenChange(false);
+      } else {
+        setPhase("ready");
+      }
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={next => { if (!transferring) onOpenChange(next); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="w-5 h-5 text-primary" />
             Перенести курс в другую организацию
           </DialogTitle>
           <DialogDescription>
-            Создаётся полная копия курса (уроки, тесты, банк вопросов) в выбранной организации. Оригинал остаётся в текущей.
+            В выбранную организацию скопируются уроки, вопросы тестов и вложения. Оригинал останется в текущей организации.
+            <strong className="mt-2 block">{practiceNotice}</strong>
           </DialogDescription>
         </DialogHeader>
 
@@ -134,11 +159,12 @@ export function TransferCourseDialog({
               placeholder="Поиск по названию или email"
               className="pl-9"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              disabled={phase !== "ready"}
+              onChange={e => { setSearch(e.target.value); setSelectedOrgId(null); }}
             />
           </div>
 
-          <ScrollArea className="h-64 rounded-lg border border-border">
+          <ScrollArea className="h-[min(32dvh,16rem)] rounded-lg border border-border">
             {loading ? (
               <div className="flex items-center justify-center h-full text-sm text-muted-foreground gap-2 py-10">
                 <Loader2 className="w-4 h-4 animate-spin" /> Загрузка...
@@ -153,6 +179,7 @@ export function TransferCourseDialog({
                   <button
                     key={org.id}
                     type="button"
+                    disabled={phase !== "ready"}
                     onClick={() => setSelectedOrgId(org.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-left transition-colors ${
                       selectedOrgId === org.id
@@ -175,6 +202,7 @@ export function TransferCourseDialog({
         <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
           <Checkbox
             checked={publishImmediately}
+            disabled={phase !== "ready"}
             onCheckedChange={v => setPublishImmediately(!!v)}
           />
           Опубликовать копию сразу (по умолчанию — черновик)
@@ -186,7 +214,7 @@ export function TransferCourseDialog({
           </Button>
           <Button
             onClick={handleTransfer}
-            disabled={!selectedOrgId || transferring}
+            disabled={!canTransfer}
             className="gap-2"
           >
             {transferring ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRightLeft className="w-4 h-4" />}
