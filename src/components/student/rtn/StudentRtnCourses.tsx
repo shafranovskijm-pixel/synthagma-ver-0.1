@@ -162,7 +162,7 @@ function TrainingIntroduction({ opened, onUpdated, onCloseReadiness, accessConfi
   return <div className="min-w-0 space-y-5"><p className="text-sm text-muted-foreground">Сначала изучите материалы модуля, затем пройдите учебные вопросы. В этой редакции {questionCount(detail.release.question_count)}.</p>
     {energy ? <div className="space-y-1 text-sm text-muted-foreground">
       {applies && <p className="font-medium text-foreground">Официальные вопросы с {applies}.</p>}
-      {matched && <p>В учебной подборке {matched.edition.count} из {matched.edition.sourceCount} позиций листа.</p>}
+      {matched && <p>В учебной подборке {matched.edition.count} из {matched.edition.sourceCount}.</p>}
       {effective && <p>Учебная редакция применяется с {effective}.</p>}
       <p>{binding?.conflict ? "Даты источника расходятся. Уточните редакцию у преподавателя." : approval ? "Перечень утверждён " + approval + "." : "Дата утверждения перечня не подтверждена."}</p>
       <EnergyReview assignment={detail.assignment} />

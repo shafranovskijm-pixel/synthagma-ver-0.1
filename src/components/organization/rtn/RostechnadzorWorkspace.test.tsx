@@ -1,3 +1,4 @@
+import { energyEditions, energyOriginal } from "@/lib/rtnEnergyIndex";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -163,6 +164,35 @@ describe("question-first client cards", () => {
 });
 
 describe("RTN organization workspace", () => {
+  it.each([true, false])("shows the energy profile only in the authorised full results view (%s)", async allowed => {
+    const e = energyEditions.find(item => item.code === "ENERGY-V-AUTHORIAL-CORE")!;
+    const pinned: RtnBank = {
+      ...bank, ...energyOriginal, code: e.code, id: e.bank, title: "Электроэнергия", question_count: e.count,
+      release_id: e.release, bank_revision_id: e.revision, effective_from: e.moduleFrom, approved_on: null,
+      coverage: { kind: "module", question_count: e.count, source_question_count: e.sourceCount },
+      active_release: { release_id: e.release, bank_revision_id: e.revision, source_revision_id: energyOriginal.source_revision_id,
+        question_count: e.count, effective_from: e.moduleFrom, approved_on: null },
+    };
+    api.getRtnWorkspace.mockResolvedValue(workspace({ banks: [pinned], access: { ...workspace().access, can_view_results: allowed } }));
+    mount();
+    const results = await screen.findByRole("button", { name: "Результаты" });
+    expect(screen.queryByText(/Сверить раздел и группу/)).toBeNull();
+    fireEvent.click(results);
+    const panel = within(await screen.findByRole("region", { name: "Результаты обучения" }));
+    if (allowed) {
+      fireEvent.click(panel.getByText(/Сверить раздел и группу/));
+      fireEvent.change(panel.getByLabelText(/Раздел по программе/),{target:{value:e.release}});
+      fireEvent.change(panel.getByLabelText(/Напряжение/),{target:{value:"C"}});
+      fireEvent.change(panel.getByLabelText(/Группа по/),{target:{value:"E"}});
+      expect(panel.getByText(/121.*44\./)).toBeVisible();
+    } else {
+      expect(panel.queryByText(/Сверить раздел и группу/)).toBeNull();
+      expect(panel.getByText(/Для просмотра результатов нужны права/)).toBeVisible();
+    }
+    expect(api.assignRtnTraining).not.toHaveBeenCalled();
+    expect(api.checkRtnSource).not.toHaveBeenCalled();
+  });
+
   it("loads news source status only inside authorized Sources and retains the real session actor", async () => {
     const org = "11111111-1111-4111-8111-111111111111";
     mount(org, { actorId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" });

@@ -1,3 +1,5 @@
+import { StaffEnergyProfile } from "@/components/shared/RtnEnergyProfile";
+import { energySheets } from "@/lib/rtnEnergyScope";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, BookOpen, CheckCircle2, Clock3, ExternalLink, Factory, Loader2, RefreshCw, Search, Users, ChartNoAxesCombined, Zap } from "lucide-react";
@@ -362,14 +364,16 @@ function ReleaseHistory({ bankId, releases }: { bankId: string; releases: RtnRel
 }
 
 function ResultsPanel({ workspace }: { workspace: RtnWorkspace }) {
-  return <section className={`${boxClass} space-y-4`} aria-label="Результаты обучения"><h3 className="font-semibold">Результаты обучения</h3>{!workspace.access.can_view_results ? <p className="text-sm text-muted-foreground">Для просмотра результатов нужны права на курсы и учеников организации.</p> : !workspace.results.length && <p className="text-sm text-muted-foreground">Завершённых попыток пока нет. После сдачи теста результат ученика появится здесь.</p>}{workspace.access.can_view_results && workspace.results.map(result => {
+  return <section className={`${boxClass} space-y-4`} aria-label="Результаты обучения"><h3 className="font-semibold">Результаты обучения</h3>
+    {workspace.access.can_view_results && <StaffEnergyProfile banks={workspace.banks} />}
+    {!workspace.access.can_view_results ? <p className="text-sm text-muted-foreground">Для просмотра результатов нужны права на курсы и учеников организации.</p> : !workspace.results.length && <p className="text-sm text-muted-foreground">Завершённых попыток пока нет. После сдачи теста результат ученика появится здесь.</p>}{workspace.access.can_view_results && workspace.results.map(result => {
     const bank = workspace.banks.find(item => item.id === result.bank_id);
     const student = workspace.students.find(item => item.id === result.student_id);
-    return <article key={result.attempt_id} className="min-w-0 space-y-2 border-t border-border pt-3"><h4 className="break-words text-sm font-medium">{result.student_name || student?.full_name || "Ученик"}</h4><p className="break-words text-sm">{result.title || (bank ? `${bank.code} ${bank.title}` : "Программа")}</p><p className="text-sm text-muted-foreground">{typeof result.score === "number" ? `Результат: ${result.score}%${typeof result.correct === "number" && typeof result.total === "number" ? ` · ${result.correct} из ${result.total}` : ""}` : "Оценка не указана"}{typeof result.passed === "boolean" ? result.passed ? " · Зачтено" : " · Не зачтено" : ""}</p><p className="break-all text-xs text-muted-foreground">Редакция: {result.release_id || "не указана"} · {rtnDate(result.submitted_at, true)}</p></article>;
+    return <article key={result.attempt_id} className="min-w-0 space-y-2 border-t border-border pt-3"><h4 className="break-words text-sm font-medium">{result.student_name || student?.full_name || "Ученик"}</h4><p className="break-words text-sm">{result.title || (bank ? (energySheets.get(bank.code) ?? `${bank.code} ${bank.title}`) : "Программа")}</p><p className="text-sm text-muted-foreground">{typeof result.score === "number" ? `Результат: ${result.score}%${typeof result.correct === "number" && typeof result.total === "number" ? ` · ${result.correct} из ${result.total}` : ""}` : "Оценка не указана"}{typeof result.passed === "boolean" ? result.passed ? " · Зачтено" : " · Не зачтено" : ""}</p><p className="break-all text-xs text-muted-foreground">Редакция: {result.release_id || "не указана"} · {rtnDate(result.submitted_at, true)}</p></article>;
   })}{workspace.access.can_view_results && workspace.assignments.length > 0 && <section className="space-y-3 border-t border-border pt-4" aria-label="Назначения программ"><h4 className="font-medium">Назначения ({workspace.assignments.length})</h4>{workspace.assignments.map(assignment => {
     const bank = workspace.banks.find(item => item.id === assignment.bank_id);
     const student = workspace.students.find(item => item.id === assignment.student_id);
-    return <article key={assignment.id} className="space-y-1 rounded-lg border border-border p-3 text-sm"><p className="break-words font-medium">{assignment.student_name || student?.full_name || "Ученик"}</p><p className="break-words">{bank ? `${bank.code} ${bank.title}` : "Программа"}</p><p className="text-xs text-muted-foreground">Назначено: {rtnDate(assignment.assigned_at, true)}</p></article>;
+    return <article key={assignment.id} className="space-y-1 rounded-lg border border-border p-3 text-sm"><p className="break-words font-medium">{assignment.student_name || student?.full_name || "Ученик"}</p><p className="break-words">{bank ? (energySheets.get(bank.code) ?? `${bank.code} ${bank.title}`) : "Программа"}</p><p className="text-xs text-muted-foreground">Назначено: {rtnDate(assignment.assigned_at, true)}</p></article>;
   })}<p className="text-xs text-muted-foreground">Каждая попытка закрепляется за своей редакцией.</p></section>}</section>;
 }
 
