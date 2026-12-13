@@ -119,10 +119,10 @@ function LinkedReview({edition,attempt,feedback,render}:Props & {edition: Energy
     visible.every(item=>{
       const q=byId.get(item.id);
       const count=q?.expected_correct_count;
-      return !!q && !!text.get(item.id)?.trim() && q.options.length >= 2 &&
+      return !!q && !!(q.reviewed_display_text ?? q.text)?.trim() && q.options.length >= 2 &&
         q.options.every(o=>!!o.id && !!o.text.trim()) && new Set(q.options.map(o=>o.id)).size === q.options.length &&
         (count == null || (Number.isInteger(count) && count > 0 && count <= q.options.length)) &&
-        !!item.explanation?.trim() && item.evidence.some(ref=>!!ref.citation.trim());
+        typeof item.explanation === "string" && !!item.explanation.trim() && item.evidence.some(ref=>!!ref.citation.trim());
     });
   const showing = ready && cards;
   return <>
@@ -183,6 +183,7 @@ function ReviewDeck({items,byId,text,render}:{
       <fieldset disabled={revealed} className="min-w-0 space-y-2">
         <legend className="max-w-full whitespace-pre-wrap font-medium">{text.get(item.id)}</legend>
         <p className={hint}>{single ? "Выберите один вариант." : count ? `Выберите вариантов: ${count}.` : "Можно выбрать несколько вариантов."}</p>
+        {q.options_origin === "authorial_training" && <p className={hint}>Варианты ответов подготовлены СИНТАГМОЙ для обучения.</p>}
         {q.options.map(o=><label key={o.id} className="flex min-w-0 items-start gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
           <input type={single ? "radio" : "checkbox"} name={single ? "review-"+q.id : undefined}
             className="mt-1 shrink-0 accent-primary" checked={picked.includes(o.id)}

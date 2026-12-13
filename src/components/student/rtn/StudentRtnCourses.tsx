@@ -238,12 +238,27 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
       else { setAttempt(confirmed); setFrozenAnswers(null); submit.reset(); }
     },
   });
+  const sameSession = !!finalResult && finalResult.attempt_id === current.attempt_id &&
+    finalResult.release_id === current.release_id &&
+    (current.assignment_id == null || current.assignment_id === assignment.id) &&
+    (current.code == null || current.code === assignment.code);
+  function matchesReview(candidate: RtnAttempt) {
+    return sameSession && candidate.status === "submitted" && candidate.attempt_id === current.attempt_id &&
+      candidate.release_id === current.release_id &&
+      (candidate.assignment_id == null || candidate.assignment_id === assignment.id) &&
+      (candidate.code == null || candidate.code === assignment.code);
+  }
   const feedback = useQuery({
-    queryKey: ["rtn-attempt-feedback", assignment.organization_id, finalResult?.attempt_id, ...(scopeKey ? [scopeKey] : [])],
-    queryFn: () => provider.getAttempt(finalResult!.attempt_id),
-    enabled: accessConfirmed && !!finalResult && !current?.feedback, retry: false, gcTime: scopeKey ? 0 : undefined,
+    queryKey: ["rtn-attempt-feedback", assignment.organization_id, assignment.id, current.release_id, finalResult?.attempt_id, ...(scopeKey ? [scopeKey] : [])],
+    queryFn: async () => {
+      const loaded = await provider.getAttempt(current.attempt_id);
+      if (!matchesReview(loaded)) throw new Error("Разбор не соответствует попытке");
+      return loaded;
+    },
+    enabled: accessConfirmed && sameSession && !current.feedback, retry: false, gcTime: scopeKey ? 0 : undefined,
   });
-  const reviewedAttempt = current?.status === "submitted" ? current : feedback.data?.status === "submitted" ? feedback.data : null;
+  const candidate = !current.feedback && feedback.data ? feedback.data : current;
+  const reviewedAttempt = matchesReview(candidate) ? candidate : null;
   const reviewedAnswers = reviewedAttempt ? initialAnswers(reviewedAttempt) : {};
 
   const draft = useRtnDraftSync({
@@ -287,10 +302,10 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     </div>}
     {submit.isError && <div role="alert" className="space-y-2 text-sm"><p>{requestError(submit.error)}</p><p className="text-muted-foreground">Выбранные ответы сохранены в этом окне. Повторная отправка использует ту же попытку и те же ответы.</p><Button size="sm" variant="outline" disabled={busy} onClick={() => verify.mutate()}>Проверить отправку</Button></div>}
     {verify.isError && <p role="alert" className="text-sm text-destructive">{requestError(verify.error)}</p>}
-    {finalResult && (current.feedback || feedback.data?.feedback)?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4><EnergyReviewList
+    {finalResult && reviewedAttempt && reviewedAttempt.feedback?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4><EnergyReviewList
       owner={assignment}
-      attempt={reviewedAttempt?.attempt_id === current.attempt_id && reviewedAttempt.release_id === current.release_id && reviewedAttempt.attempt_id === finalResult.attempt_id ? reviewedAttempt : current}
-      feedback={current.feedback || feedback.data?.feedback || []}
+      attempt={reviewedAttempt}
+      feedback={reviewedAttempt.feedback}
       render={(item, statement) => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}</p>{statement && <p className="whitespace-pre-wrap break-words font-medium">{statement}</p>}{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>} /></section>}
     {finalResult && feedback.isError && <p className="text-xs text-muted-foreground">Результат сохранён; подробный разбор пока не загрузился. <button className="text-primary underline" onClick={() => void feedback.refetch()}>Загрузить разбор</button></p>}
     {!finalResult && !historicalReadOnly && <Button className="h-auto min-h-10 gap-2 whitespace-normal" disabled={busy || draft.state === "conflict" || answered !== current.questions.length} onClick={() => {
