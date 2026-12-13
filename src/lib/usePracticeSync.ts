@@ -218,7 +218,7 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
       await check();
       const version = versions.get(name);
       // Another device can receive an older updated_at even after a successful
-      // write. On entry and manual refresh, read the known slot once under
+      // write. On entry, return or manual refresh, read the known slot under
       // a unique cache key. Routine edits keep the cheaper versioned request.
       const query = fresh ? "?cacheNonce=read-" + randomId(8) : version ? "?cacheNonce=" + version : "";
       return bucket.download(folder + "/" + name + query);
@@ -249,6 +249,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
   let dirty = false;
   let running: Promise<void> | undefined;
   let onlineDuringFlight = false;
+  let refreshOnReturn = false;
   // Keep this only in this enrollment/edition's store. A successful upload
   // may not yet be visible in the next listing or GET.
   let acknowledged: {slot: string; payload: string} | undefined;
@@ -283,12 +284,18 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
       base = decode(JSON.parse(await response.data.text()), book);
     }
     const folder = path.slice(0, -5) + "-devices";
-    const replicas = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base, fresh && !dirty);
+    // A tab can regain focus while a normal save is already in flight.
+    // Coalesce return signals up to this read, including when there are unsent edits.
+    const freshReplicas = refreshOnReturn || (fresh && !dirty);
+    refreshOnReturn = false;
+    const replicas = await readReplicas(bucket, folder, check, () => mounted || dirty, book, base, freshReplicas);
     const names = replicas.names;
     let remote = replicas.remote;
     let found = !response.error || names.size > 0;
     await check();
-    if (!mounted && !dirty) return;
+    // If this read predates a return, do not write a stale union or confirm
+    // it as up to date. perform() will consume the signal in the next pass.
+    if ((!mounted && !dirty) || refreshOnReturn) return;
     const verifying = !dirty && acknowledged?.payload === encode(marks) ? acknowledged : undefined;
     if (verifying && encode(merge(marks, remote)) !== encode(remote)) {
       // An explicit refresh should never write the very same payload again.
@@ -321,7 +328,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         }
         await check();
       }
-      if (!mounted && !dirty) return;
+      if ((!mounted && !dirty) || refreshOnReturn) return;
     }
     // Always merge into the latest local state, even for edits made during download.
     marks = applyFreshEdits(marks, remote, edits);
@@ -371,8 +378,8 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     for (const tag of included) edits.delete(tag);
     dirty = encode(marks) !== payload;
     // A write acknowledgement is not an independent read of the saved marks.
-    publish(dirty ? "syncing" : "synced", false, {
-      readBack: !dirty && matchesRemote && found,
+    publish(dirty || refreshOnReturn ? "syncing" : "synced", false, {
+      readBack: !dirty && !refreshOnReturn && matchesRemote && found,
     });
   }
 
@@ -384,7 +391,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     onlineDuringFlight = false;
     const perform = async (locked: boolean) => {
       await exchange(locked, fresh);
-      if (dirty) await exchange(locked);
+      if (dirty || refreshOnReturn) await exchange(locked);
     };
     const request = async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -405,7 +412,9 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     running = (pending.get(path) ?? Promise.resolve()).then(request).finally(() => {
       if (pending.get(path) === running) pending.delete(path);
       running = undefined;
-      if (dirty && snapshot.status !== "offline") schedule();
+      if (snapshot.status === "offline") return;
+      if (refreshOnReturn && mounted) void flush();
+      else if (dirty) schedule();
     });
     pending.set(path, running);
     return running;
@@ -454,10 +463,16 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     mounted = true;
     publish(snapshot.status, true);
     if (path) void flush(true);
-    const refresh = () => { if (path) void flush(); };
+    const refresh = () => {
+      if (!path || document.visibilityState === "hidden") return;
+      refreshOnReturn = true;
+      void flush();
+    };
     const reconnect = () => {
       if (running) onlineDuringFlight = true;
-      else refresh();
+      if (document.visibilityState === "hidden") {
+        if (dirty) void flush();
+      } else refresh();
     };
     // Do not retry a rejected write just because the modal closed.
     // The next mount, focus or online event reconciles the saved local changes.

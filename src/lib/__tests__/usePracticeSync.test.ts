@@ -120,6 +120,76 @@ it.each([1700000000000, null])("uses one fresh read per known replica on entry a
   expect(r.result.current.readBack).toBe(true);
 });
 
+it.each(["focus","visibilitychange","online"])("refreshes a stale replica on %s without a manual click",async event=>{
+  const name="b".repeat(32)+".json";
+  const updated_at=event==="online" ? null : new Date(1700000000000).toISOString();
+  m.list.mockResolvedValue({data:[{name,updated_at}],error:null});
+  const initial=JSON.stringify({v:1,current:[100,"1234567890abcdef",1],
+    saved:{1:[100,"1234567890abcdef",true]},results:{1:[100,"1234567890abcdef",false]}});
+  let phone=initial;
+  const cache=new Map<string,string>();
+  m.download.mockImplementation(async(p:string)=>{
+    if(!p.includes("-devices/")) return blob(JSON.stringify(empty()));
+    if(!cache.has(p)) cache.set(p,phone);
+    return blob(cache.get(p)!);
+  });
+  const r=start(); await flush(r);
+  const resume=async()=>act(async()=>{
+    if(event==="visibilitychange"){
+      document.dispatchEvent(new Event(event));
+      window.dispatchEvent(new Event("focus"));
+    } else window.dispatchEvent(new Event(event));
+  });
+  await resume();
+  expect(r.result.current.state).toEqual({current:1,results:{1:false},saved:[1]});
+  const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+  phone=remoteMarks(200);
+  await resume();
+  expect(m.list).toHaveBeenCalledTimes(2);
+  visibility.mockReturnValue("visible");
+  await resume();
+  expect(r.result.current.state).toEqual({current:2,results:{1:true},saved:[3]});
+  expect(r.result.current.readBack).toBe(true);
+  expect(m.list).toHaveBeenCalledTimes(3);
+  expect(m.download).toHaveBeenCalledTimes(6);
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
+it.each([true,false])("merges a phone correction with a local edit on return (read started=%s)",async started=>{
+  const name="c".repeat(32)+".json";
+  m.list.mockResolvedValue({data:[{name}],error:null});
+  const base=blob(JSON.stringify(empty()));
+  m.download.mockResolvedValue(base);
+  const r=start(); await flush(r);
+  let release!:(res:ReturnType<typeof blob>)=>void;
+  const lagging=new Promise(resolve=>{release=resolve;});
+  // The phone also answered #2 earlier, but its clock is one minute ahead.
+  const phone=JSON.parse(remoteMarks(200));
+  phone.results[2]=[Date.now()+60_000,"1234567890abcdef",true];
+  m.download.mockImplementation(async(p:string)=>!p.includes("-devices/") ? base
+    : p.includes("?cacheNonce=read-") ? blob(JSON.stringify(phone)) : lagging);
+  act(()=>r.result.current.recordResult(2,false));
+  let saving:Promise<void>|undefined;
+  if(started){
+    act(()=>{saving=r.result.current.flush();});
+    await waitFor(()=>expect(m.download).toHaveBeenCalledTimes(4));
+  }
+  await act(async()=>{
+    window.dispatchEvent(new Event("focus"));
+    release(base);
+    await saving;
+  });
+  expect(r.result.current.state).toEqual({current:2,results:{1:true,2:false},saved:[3]});
+  expect(m.list).toHaveBeenCalledTimes(started?3:2);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  const sent=JSON.parse(m.upload.mock.calls[0][1]);
+  expect(sent.results[1]).toEqual(phone.results[1]);
+  expect(sent.saved[3]).toEqual(phone.saved[3]);
+  expect(sent.results[2][2]).toBe(false);
+  expect(sent.results[2][0]).toBeGreaterThan(phone.results[2][0]);
+  expect(m.download.mock.calls.some(([p])=>p.endsWith(name))).toBe(started);
+});
+
 it("keeps the listed version on routine edits without changing the stored path",async()=>{
   const name="b".repeat(32)+".json";
   const version=1700000000000;
