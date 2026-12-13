@@ -1,3 +1,4 @@
+import { energyOriginal, energyEditions } from "@/lib/rtnEnergyIndex";
 import React from "react";
 import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
@@ -13,6 +14,21 @@ function fixture(){return {access:{allowed:true,can_view_results:true,can_assign
 function mount(props:any={}){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});const renderPanel=(next:any)=><QueryClientProvider client={client}><ManagedRtnReadOnlyPanel organizationId="org-a" actorId="actor-a" navigation={nav} onNavigate={h.navigate} onBack={h.back} {...next}/></QueryClientProvider>;const r=render(renderPanel(props));return {...r,rerenderPanel:(next:any)=>r.rerender(renderPanel(next))};}
 describe("managed RTN read-only history",()=>{
  beforeEach(()=>{h.read.mockReset().mockResolvedValue(fixture());h.write.mockReset();h.feed.mockClear();h.identity.mockClear();h.navigate.mockClear();h.back.mockClear();});afterEach(cleanup);
+ it.each([true,false])("shows the linked sheet selector only with result permission %s",async allowed=>{
+   const d=fixture();
+   const e=energyEditions[4];
+   const pinned={...d.banks[0], ...energyOriginal, title:"Stale 150", code:e.code, id:e.bank, bank_revision_id:e.revision, release_id:e.release, question_count:e.count, effective_from:e.moduleFrom};
+   h.read.mockResolvedValue({...d,access:{...d.access,can_view_results:allowed},banks:[pinned],assignments:[{...d.assignments[0],bank_id:e.bank}],results:[]});
+   mount();
+   if (allowed) {
+     expect(await screen.findByText(/Сверить раздел и группу/)).toBeVisible();
+     expect(screen.queryByText(/Stale 150/)).toBeNull();
+   } else {
+     await screen.findByText(/Для просмотра истории нужны/);
+     expect(screen.queryByText(/Сверить раздел/)).toBeNull();
+   }
+   expect(h.write).not.toHaveBeenCalled();
+ });
  it("renders all nine existing assignments and seventeen results without grading, source checks or answer requests",async()=>{mount();const results=await screen.findByRole("region",{name:"Сохранённые результаты подготовки"});expect(results.querySelectorAll("article")).toHaveLength(17);expect(screen.getByRole("region",{name:"Сохранённые назначения подготовки"}).querySelectorAll("article")).toHaveLength(9);expect(h.read).toHaveBeenCalledExactlyOnceWith("org-a");expect(h.write).not.toHaveBeenCalled();expect(screen.queryByRole("button",{name:/Получить ответы|Проверить источник|Назначить обучение/})).not.toBeInTheDocument();});
  it("keeps every historical result bound to its old edition rather than the current bank release",async()=>{mount();const results=await screen.findByRole("region",{name:"Сохранённые результаты подготовки"});expect(within(results).getAllByText("Редакция результата: "+oldRelease)).toHaveLength(17);expect(results).not.toHaveTextContent(currentRelease);});
  it("preserves an existing bell event target in the unchanged authorized feed",async()=>{const eventId="5fca3c7a-6f03-439c-b719-84a7b2065ef0";mount({navigation:{...nav,view:"changes",eventId,bankId}});await screen.findByTestId("readonly-feed");expect(h.feed.mock.calls.at(-1)![0]).toMatchObject({organizationId:"org-a",actorId:"actor-a",eventId});expect(h.write).not.toHaveBeenCalled();});

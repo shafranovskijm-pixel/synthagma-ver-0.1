@@ -178,18 +178,30 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const [selected, setSelected] = useState<number[]>([]);
   const [checked, setChecked] = useState(false);
   const [mode, setMode] = useState<Mode>("Все");
-  const [list, setList] = useState(false);
+  // Browsing a different list must not change the previous/next buttons
+  // under the open question until the learner actually picks a row.
+  const [listMode, setListMode] = useState<Mode>();
+  const list = listMode !== undefined;
   const [query, setQuery] = useState("");
   const deadline = Date.parse(book.expires);
   const now = useRevisionClock(deadline);
   const [expiredAtSubmit, setExpiredAtSubmit] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusOnResume = useRef(false);
+  const [confirmResume, setConfirmResume] = useState<number>();
   const group = useId();
 
   useEffect(() => { setChecked(false); setSelected([]); }, [current]);
   const scrollTarget = list ? "list" : current;
   useEffect(() => { if (pane.current) pane.current.scrollTop = 0; }, [scrollTarget]);
+  useEffect(() => {
+    if (focusOnResume.current) {
+      focusOnResume.current = false;
+      heading.current?.focus({preventScroll:true});
+    }
+  }, [current]);
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
   const card = book.cards[current-1];
@@ -199,7 +211,8 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const marked = state.saved.includes(card.number);
   const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
-  const currentMode = expired && (mode === "Без ответа" || mode === "Добавлена проверка") ? "Для чтения" : mode;
+  const activeMode = listMode ?? mode;
+  const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка") ? "Для чтения" : activeMode;
   const modeLabel = (m: Mode) => m === "Добавлена проверка" && book.kind === "authored" ? "Новые ситуации" : m;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
@@ -217,15 +230,31 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? (q.sourceNumber ?? q.number) === +text : q.prompt.toLowerCase().includes(text)));
   const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
-  const move = (number: number) => {
+  // An incomplete Б.2.1 workbook projects an unavailable saved slot to 1.
+  // That fallback is not proof that question 1 is the saved position.
+  const projectedFirst = book.code === "Б.2.1" && state.current === 1 && (book.total ?? 0) > book.cards.length;
+  const resume = !archive && !list && sync && storageKey && status === "synced" && readBack &&
+    !awaitingRead && !projectedFirst && state.current !== current ? book.cards[state.current - 1] : undefined;
+  const pendingChoice = graded && !checked && selected.length > 0;
+  const confirming = resume && pendingChoice && confirmResume === resume.number;
+  useEffect(() => { setConfirmResume(undefined); }, [resume?.number, current, selected, checked]);
+
+  const move = (number: number, fromSaved = false) => {
     // Sync can move the resume point, but not the card chosen in this open drill.
     setPreview(number);
-    if (!archive) recordPosition(number);
+    if (fromSaved) {
+      // The saved position was just read back. Don't upload it again.
+      focusOnResume.current = true;
+      if (!matches.includes(book.cards[number-1])) setMode("Все");
+    } else {
+      if (list) setMode(currentMode);
+      if (!archive) recordPosition(number);
+    }
     if (number !== current || checked) {
       setChecked(false); setSelected([]); setAnswering(undefined);
     }
     setUnmatched(false);
-    setList(false); setQuery("");
+    setListMode(undefined); setQuery("");
   };
   const check = () => {
     if (!isExercise(card) || checked || selected.length !== card.solution.length) return;
@@ -239,7 +268,10 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     <div className="shrink-0 border-b px-4 py-2 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
         <span>{expired ? "Ранее отвечено" : "Отвечено"} <b>{scores.length} из {count}</b> · Верно {correct}</span>
-        <Button type="button" variant="ghost" size="sm" className="h-8 text-primary dark:text-foreground" onClick={() => setList(!list)}>
+        <Button type="button" variant="ghost" size="sm" className="h-8 text-primary dark:text-foreground" onClick={() => {
+          setListMode(list ? undefined : currentMode);
+          setQuery("");
+        }}>
           {list ? <ArrowLeft/> : <List/>}{list ? "К вопросу" : "Все вопросы"}{!list && " · " + book.cards.length}
         </Button>
       </div>
@@ -266,7 +298,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
         <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
-          <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setMode(m); setQuery("");}}>
+          <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setListMode(m); setQuery("");}}>
             {modeLabel(m)}{m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
         {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">{book.kind === "authored"
@@ -285,7 +317,8 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           </button>)}</div>
       </div> : <>
         <div className="mb-2 flex items-center justify-between gap-1">
-          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {card.sourceNumber ?? card.number}{currentMode !== "Все" && matches.includes(card) && " · "+modeLabel(currentMode)}</p>
+          <p className="text-sm font-semibold text-primary dark:text-foreground">Вопрос № {sourceNo(card)}{currentMode !== "Все" &&
+            (matches.includes(card) ? " · "+modeLabel(currentMode) : " · Фильтр «"+modeLabel(currentMode)+"»")}</p>
           {archive ? <span className="text-xs text-muted-foreground">{marked && "В закладках"}</span> : <Button size="sm" variant="ghost" aria-pressed={marked} onClick={() => {
             setPreview(card.number);
             setState(s => ({
@@ -294,7 +327,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           }}><Bookmark className={marked ? "fill-primary text-primary dark:text-foreground" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
         </div>
         {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
-        <h3 id={group} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
+        <h3 id={group} ref={heading} tabIndex={-1} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
         {(archive || (!checked && state.results[card.number] !== undefined)) && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
           state.results[card.number] ? "Ранее верно" : "Ранее была ошибка"}</p>}
         {archive && onRevisit && book.sourceHash && <Button variant="outline" size="sm" type="button"
@@ -352,6 +385,19 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         {!archive && status === "synced" && storageKey && <button type="button"
           className="py-1 font-medium text-primary dark:text-foreground underline"
           onClick={() => void flush()}>Обновить отметки с других устройств</button>}
+        {resume && <div role="group" aria-label="Сохранённая позиция" className="space-y-1 rounded-lg bg-muted p-3 text-foreground">
+          <p aria-live="polite">В кабинете сохранён вопрос № {sourceNo(resume)}.
+            {!matches.includes(resume) && " При переходе снимется фильтр «"+modeLabel(currentMode)+"»."}
+            {confirming && " Непроверенный выбор не сохранится."}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <button type="button" className="py-1 font-medium text-primary dark:text-foreground underline"
+              onClick={() => pendingChoice ? setConfirmResume(confirming ? undefined : resume.number) : move(resume.number, true)}>
+              {confirming ? "Остаться на вопросе № "+sourceNo(card) : "Продолжить с вопроса № "+sourceNo(resume)}
+            </button>
+            {confirming && <button type="button" className="py-1 font-medium underline"
+              onClick={() => move(resume.number, true)}>Перейти без проверки</button>}
+          </div>
+        </div>}
         {status === "offline" && storageKey && <button type="button" className="py-1 font-medium text-primary dark:text-foreground underline" onClick={() => void flush()}>Синхронизировать сейчас</button>}
       </div>
     </div>
@@ -361,7 +407,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
       {checked && graded && <Button size="sm" variant="ghost" onClick={() => {move(card.number); pane.current?.scrollTo?.(0,0);}}>Ещё раз</Button>}
       {!checked && graded && isExercise(card)
         ? <Button size="sm" onClick={check} disabled={selected.length !== card.solution.length}>Проверить ответ</Button>
-        : <Button size="sm" onClick={() => next ? move(next.number) : setList(true)}>{next ? "Далее" : "К списку"}<ArrowRight/></Button>}
+        : <Button size="sm" onClick={() => next ? move(next.number) : setListMode(currentMode)}>{next ? "Далее" : "К списку"}<ArrowRight/></Button>}
     </div>}
   </>;
 }

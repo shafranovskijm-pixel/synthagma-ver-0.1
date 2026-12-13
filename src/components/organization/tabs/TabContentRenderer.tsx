@@ -312,6 +312,9 @@ export function TabContentRenderer() {
         <CourseStoreManager
           organizationId={organizationId}
           userId={d.user?.id}
+          isAdminView={d.isAdminView} confirmedAdminOrgId={d.confirmedAdminOrgId}
+          onOpenOwnCourse={d.featureAccess?.ready === true && !d.featureAccess.loading && !d.featureAccess.error &&
+            d.isEnabled("services") && d.isEnabled("courses") ? d.tabNavigation.openCourseDetails : undefined}
           onOwnFreeCourseReceived={d.refreshBaseData}
         />
       )}

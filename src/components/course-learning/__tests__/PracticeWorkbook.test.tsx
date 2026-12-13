@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
+import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
@@ -14,6 +15,115 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
   cards:[single, {...single,number:2,prompt:"Два ответа",context:"Учебное условие",choices:["А","Б","В"],solution:[0,2]}, {number:3,prompt:"Без ключа",page:2}]};
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
 afterEach(()=>{ cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); });
+
+it("commits a list filter only on opening a row and preserves the current answer on return",()=>{
+  render(<Drill book={book} storageKey="back"/>);
+  fireEvent.click(screen.getByLabelText("Второй"));
+  click(/Все вопросы/); click("Для чтения"); click("К вопросу");
+  expect(screen.getByLabelText("Второй")).toBeChecked();
+  expect(screen.getByText("Вопрос № 1")).toBeVisible();
+  click("Проверить ответ"); click("Далее");
+  expect(screen.getByText("Вопрос № 2")).toBeVisible();
+  click(/Все вопросы/); click("Закладки · 0"); click("К вопросу");
+  click("Предыдущий вопрос");
+  expect(screen.getByText("Вопрос № 1")).toBeVisible();
+  click(/Все вопросы/); click("Без ответа"); click(/^№ 2 /);
+  click(/Все вопросы/); click("Все"); click("К вопросу");
+  expect(screen.getByText("Вопрос № 2 · Без ответа")).toBeVisible();
+  fireEvent.click(screen.getByLabelText("А")); fireEvent.click(screen.getByLabelText("В"));
+  click("Проверить ответ");
+  expect(screen.getByText("Вопрос № 2 · Фильтр «Без ответа»")).toBeVisible();
+  click("К списку");
+  expect(screen.getByRole("button",{name:"Без ответа"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByText("Здесь пока нет вопросов.")).toBeVisible();
+});
+
+// The hook supplies internal slots, whereas the learner sees PDF question numbers.
+const handoffBook: Workbook = {...book, total:226, cards:[
+  {...single,sourceNumber:10}, {...single,number:2,sourceNumber:11,prompt:"Другая тема"},
+  {number:3,sourceNumber:194,prompt:"Спорный вопрос",page:12},
+]};
+const syncScope: practiceSync.PracticeSyncScope = {
+  userId:"user",organizationId:"org",courseId:"course",enrollmentId:"enrollment",epoch:"1",sha256:"c".repeat(64),
+};
+function handoff(saved=[1], archive=false, workbook=handoffBook) {
+  const state={current:2,saved,results:{} as Record<number,boolean>};
+  const hook={
+    state, status:"synced" as const, volatile:false, readBack:true, awaitingRead:false,
+    setState:vi.fn(), flush:vi.fn(async()=>{}),
+    recordPosition:vi.fn((n:number)=>{state.current=n;}),
+    recordResult:vi.fn((n:number,correct:boolean)=>{state.current=n;state.results[n]=correct;}),
+  };
+  vi.spyOn(practiceSync,"usePracticeSync").mockReturnValue(hook);
+  const drill=()=> <Drill book={workbook} sync={syncScope} storageKey="handoff" archive={archive}/>;
+  const view=render(drill());
+  const arrive=(n:number)=>{state.current=n;view.rerender(drill());};
+  return {hook,arrive};
+}
+
+it("offers a confirmed handoff by source number without losing an unchecked selection or writing a new position",()=>{
+  const {hook,arrive}=handoff();
+  click(/Все вопросы/); click("Закладки · 1"); click(/^№ 10 /);
+  expect(hook.recordPosition).toHaveBeenCalledExactlyOnceWith(1);
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Второй"));
+  hook.readBack=false;
+  arrive(3);
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+  hook.readBack=true;
+  arrive(3);
+  expect(screen.getByText("Вопрос № 10 · Закладки")).toBeVisible();
+  expect(screen.getByText(/снимется фильтр «Закладки»/)).toBeVisible();
+  expect(screen.getByLabelText("Второй")).toBeChecked();
+  const jump="Продолжить с вопроса № 194";
+  screen.getByRole("button",{name:jump}).focus();
+  click(jump);
+  expect(screen.getByText(/Непроверенный выбор не сохранится/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Остаться на вопросе № 10"})).toHaveFocus();
+  click("Остаться на вопросе № 10");
+  expect(screen.getByLabelText("Второй")).toBeChecked();
+  expect(screen.getByRole("button",{name:jump})).toHaveFocus();
+  click(jump); click("Перейти без проверки");
+  expect(screen.getByText("Вопрос № 194")).toBeVisible();
+  expect(screen.getByRole("heading",{name:"Спорный вопрос"})).toHaveFocus();
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+  expect(hook.recordResult).not.toHaveBeenCalled();
+  expect(hook.recordPosition).toHaveBeenCalledTimes(1);
+  click(/Все вопросы/);
+  expect(screen.getByRole("button",{name:"Все"})).toHaveAttribute("aria-pressed","true");
+});
+
+it("keeps the checked explanation, search and matching bookmark filter through a handoff",()=>{
+  const {hook,arrive}=handoff([1,3]);
+  click(/Все вопросы/); click("Закладки · 2"); click(/^№ 10 /);
+  fireEvent.click(screen.getByLabelText("Второй")); click("Проверить ответ");
+  click(/Все вопросы/);
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"10"}});
+  arrive(3);
+  expect(screen.getByRole("searchbox")).toHaveValue("10");
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+  click("К вопросу");
+  expect(screen.getByText(single.why)).toBeVisible();
+  expect(screen.getByLabelText("Второй")).toBeChecked();
+  click("Продолжить с вопроса № 194");
+  expect(screen.getByText("Вопрос № 194 · Закладки")).toBeVisible();
+  expect(screen.queryByText(single.why)).toBeNull();
+  expect(hook.recordResult).toHaveBeenCalledExactlyOnceWith(1,true);
+  expect(hook.recordPosition).toHaveBeenCalledTimes(1);
+});
+
+it("does not advertise an archive or a projected position as a saved destination",()=>{
+  const archive=handoff([1],true);
+  click(/Все вопросы/); click(/^№ 10 /);
+  archive.arrive(3);
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+  expect(archive.hook.recordPosition).not.toHaveBeenCalled();
+  cleanup();
+  const base=handoff([],false,{...handoffBook,code:"Б.2.1",total:405});
+  click(/Все вопросы/); click(/^№ 11 /);
+  base.arrive(1);
+  expect(screen.queryByText(/Продолжить с вопроса/)).toBeNull();
+});
 
 it("opens the new checks as a focused set, keeps read-only items out, and hides the set in the archive",()=>{
   const extended={...book,addedChecks:[2]};

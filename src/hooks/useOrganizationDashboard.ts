@@ -386,6 +386,7 @@ export function useOrganizationDashboard() {
     user, signOut, handleLogout, isMobile,
     // Org data
     organizationId, organizationName, isFrdoEnabled, isAdminView,
+    confirmedAdminOrgId: isAdminView && dataLoader.adminResolutionUnknown === false ? dataLoader.adminViewOrgId : null,
     courses, setCourses,
     companies, stats, documentsStats, refreshData,
     // Phase 4B.1.c.2.b — granular refresh helpers for mutation-specific

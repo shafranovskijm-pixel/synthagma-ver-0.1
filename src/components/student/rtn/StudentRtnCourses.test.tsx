@@ -1,3 +1,4 @@
+import { energyEditions } from "@/lib/rtnEnergyIndex";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -61,6 +62,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("assigned RTN learner course", () => {
+  it("separates source approval, application and training dates only on the linked module", async () => {
+    const e = energyEditions.find(item => item.code === "ENERGY-V-AUTHORIAL-CORE")!;
+    const item = {...assignment,bank_id:e.bank,code:e.code};
+    api.getRtnStudentWorkspace.mockResolvedValue({access:{allowed:true},assignments:[item]});
+    api.getRtnAssignment.mockResolvedValue({...detail,assignment:item,release:{id:e.release,effective_from:e.moduleFrom,question_count:e.count},source:{...detail.source,approved_on:null}});
+    mount();
+    fireEvent.click(await screen.findByRole("button",{name:"Открыть обучение"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Официальные вопросы с 01.09.2026.")).toBeVisible();
+    expect(dialog.getByText("Перечень утверждён 10.08.2026.")).toBeVisible();
+    expect(dialog.getByText("Учебная редакция применяется с 29.11.2026.")).toBeVisible();
+    expect(dialog.getByText(/В учебной подборке 251 из/)).toBeVisible();
+    expect(api.startRtnAttempt).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["ENERGY-I-AUTHORIAL-CORE", "Работники электросетевых организаций: выбранные нормы", "I · Электрические сети. Выбранные нормы", 112, "112 вопросов"],
     ["ENERGY-II-AUTHORIAL-CORE", "Работники электростанций: выбранные нормы", "II · Электростанции. Выбранные нормы", 11, "11 вопросов"],

@@ -16,6 +16,12 @@ const bindings = [
   // catalogue's2024 heading does not establish a date for this original.
   { source: "c8b8b3b6-39d7-430b-b198-b5073b0741b2", revision: "31f41b6d-b527-44a7-8a29-8d6f76ddde9b", sha256: "69349ffd501308449e68a7f46caf416808faec2795ae72f8f424f7eea9d49bcc", approved_on: null, effective_from: null },
 ] as const;
+/** Check file identity for a separate, versioned projection of workbook rows. */
+export function matchesRtnOriginal(input: { source_id: string; source_revision_id: string; sha256: string }) {
+  return bindings.some(item => item.source === input.source_id && item.revision === input.source_revision_id &&
+    item.sha256 === input.sha256);
+}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function confirmedDate(value: string | null | undefined): string | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return null;
