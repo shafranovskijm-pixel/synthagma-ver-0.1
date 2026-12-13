@@ -17,6 +17,7 @@ vi.mock("@/components/ui/scroll-area", () => ({
 const onTransferred = vi.fn();
 const onOpenChange = vi.fn();
 const unconfirmed = "Курс скопирован, но публикация не подтверждена. Проверьте копию в организации получателя.";
+const practiceNotice = "Тренажёры для самоподготовки в другую организацию не переносятся.";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,6 +40,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function submit(publish = true) {
   render(<TransferCourseDialog open courseId="original" courseTitle="Программа" currentOrganizationId="source"
     onTransferred={onTransferred} onOpenChange={onOpenChange} />);
+  expect(screen.getByText(practiceNotice)).toBeVisible();
+  expect(screen.queryByText(/полная копия курса/i)).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Получатель" }));
   const checkbox = screen.getByRole("checkbox");
   expect(checkbox).not.toBeChecked();
@@ -66,9 +69,22 @@ describe("TransferCourseDialog copy and publication", () => {
     await submit(publish);
     if (publish) expectPublicationAttempt();
     else expect(api.update).not.toHaveBeenCalled();
-    expect(api.success).toHaveBeenCalledTimes(1);
+    expect(api.success).toHaveBeenCalledExactlyOnceWith(
+      "Курс «Программа» скопирован в организацию «Получатель»", { description: practiceNotice });
     expect(api.error).not.toHaveBeenCalled();
     expectClosed();
+  });
+
+  it("requires a visible recipient and a new choice after changing the search", async () => {
+    render(<TransferCourseDialog open courseId="original" courseTitle="Программа" currentOrganizationId="source"
+      onTransferred={onTransferred} onOpenChange={onOpenChange} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Получатель" }));
+    const action = screen.getByRole("button", { name: "Перенести копию" });
+    expect(action).toBeEnabled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "нет совпадений" } });
+    expect(action).toBeDisabled();
+    fireEvent.click(action);
+    expect(api.duplicate).not.toHaveBeenCalled();
   });
 
   it("never publishes or retries a partially copied course", async () => {
@@ -77,8 +93,35 @@ describe("TransferCourseDialog copy and publication", () => {
     api.duplicate.mockRejectedValueOnce(failure);
     await submit();
     expect(api.update).not.toHaveBeenCalled();
-    expect(api.error).toHaveBeenCalledExactlyOnceWith(failure.message);
+    expect(api.error).toHaveBeenCalledExactlyOnceWith(failure.message, {
+      description: expect.stringContaining("Проверьте черновик в организации получателя"),
+    });
+    expect(api.error.mock.calls[0][1].description).toContain(practiceNotice);
     expect(api.success).not.toHaveBeenCalled();
+    expectClosed();
+    // The controlled parent has not yet unmounted the dialog.
+    const action = screen.getByRole("button", { name: "Перенести копию" });
+    expect(action).toBeDisabled();
+    fireEvent.click(action);
+    expect(api.duplicate).toHaveBeenCalledTimes(1);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("allows a manual retry after a confirmed failure before draft creation", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = Object.assign(new Error("Исходный курс недоступен"), { draftCreated: false });
+    api.duplicate.mockRejectedValueOnce(failure);
+    await submit(false);
+    expect(api.error).toHaveBeenCalledExactlyOnceWith(failure.message);
+    expect(onTransferred).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    const action = screen.getByRole("button", { name: "Перенести копию" });
+    expect(action).toBeEnabled();
+    fireEvent.click(action);
+    await waitFor(() => expect(api.success).toHaveBeenCalledTimes(1));
+    expect(api.duplicate).toHaveBeenCalledTimes(2);
+    expect(api.update).not.toHaveBeenCalled();
+    expectClosed();
   });
 
   it.each([
@@ -92,7 +135,8 @@ describe("TransferCourseDialog copy and publication", () => {
     else api.maybeSingle.mockResolvedValueOnce({ data, error });
     await submit();
     expectPublicationAttempt();
-    expect(api.error).toHaveBeenCalledExactlyOnceWith(unconfirmed);
+    expect(api.error).toHaveBeenCalledExactlyOnceWith(unconfirmed, { description: practiceNotice });
+    expect(screen.getByRole("button", { name: "Перенести копию" })).toBeDisabled();
     expect(api.success).not.toHaveBeenCalled();
     expectClosed();
   });
