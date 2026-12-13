@@ -456,3 +456,20 @@ describe("learner version titles retain attempt snapshots", () => {
 });
 
 });
+
+describe("submitted review identity",()=>{
+  it.each([{attempt_id:"different"},{release_id:"new"},{assignment_id:"other"},{code:"other"}])("rejects a mismatched response %o and retries without resubmitting",async mismatch=>{
+    api.getRtnAttempt.mockResolvedValueOnce({...submitted,...mismatch,answers:{q1:["a"]}});
+    mount();
+    await openQuestions();
+    answerAll();
+    fireEvent.click(screen.getByRole("button",{name:"Завершить и отправить результат"}));
+    const retry=await screen.findByRole("button",{name:"Загрузить разбор"});
+    expect(screen.queryByText("Обязанности установлены законом.")).toBeNull();
+    expect(screen.getByRole("button",{name:"Посмотреть свои ответы"})).toBeDisabled();
+    fireEvent.click(retry);
+    expect(await screen.findByText("Обязанности установлены законом.")).toBeVisible();
+    expect(api.submitRtnAttempt).toHaveBeenCalledTimes(1);
+    expect(api.getRtnAttempt).toHaveBeenCalledTimes(2);
+  });
+});

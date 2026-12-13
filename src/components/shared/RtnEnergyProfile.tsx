@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
+import { Button } from "@/components/ui/button";
 import type { EnergyEdition } from "@/lib/rtnEnergyIndex";
 import { energyApplicationDate, energySheets, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
 
@@ -90,11 +91,13 @@ type Props = {
 export function EnergyReviewList(props:Props) {
   const edition = resultEnergyEdition(props.owner,props.attempt);
   if (!edition || props.feedback.length !== edition.count) return <>{props.feedback.map(item=>props.render(item))}</>;
-  return <LinkedReview {...props} edition={edition} key={props.attempt.attempt_id+":"+edition.release}/>;
+  return <LinkedReview {...props} edition={edition} key={[props.owner.organization_id,props.owner.id,props.attempt.attempt_id,edition.release].join(":")}/>;
 }
 
 function LinkedReview({edition,attempt,feedback,render}:Props & {edition: EnergyEdition}) {
-  const [filter,set] = useState(empty);
+  const [filter,setFilter] = useState(empty);
+  const [cards,setCards] = useState(false);
+  const set = (next:Filter) => { setCards(false); setFilter(next); };
   const [verified,save] = useState<{questions:RtnAttempt["questions"]; feedback:Feedback; rows:Map<string,SheetRow>}>();
   const questions = attempt.questions;
   useEffect(()=>{
@@ -111,6 +114,17 @@ function LinkedReview({edition,attempt,feedback,render}:Props & {edition: Energy
     const row=verified.rows.get(item.id);
     return row && matchesEnergyPair(row,pair) && (!filter.topic || row.topic===Number(filter.topic));
   });
+  const byId = new Map(questions.map(q=>[q.id,q]));
+  const ready = visible.length > 0 && feedback === attempt.feedback && !!attempt.attempt_id &&
+    visible.every(item=>{
+      const q=byId.get(item.id);
+      const count=q?.expected_correct_count;
+      return !!q && !!(q.reviewed_display_text ?? q.text)?.trim() && q.options.length >= 2 &&
+        q.options.every(o=>!!o.id && !!o.text.trim()) && new Set(q.options.map(o=>o.id)).size === q.options.length &&
+        (count == null || (Number.isInteger(count) && count > 0 && count <= q.options.length)) &&
+        typeof item.explanation === "string" && !!item.explanation.trim() && item.evidence.some(ref=>!!ref.citation.trim());
+    });
+  const showing = ready && cards;
   return <>
     <div className={panel}>
       <h5 className="font-semibold">{edition.coverage.sheet && edition.topics.length === 1 ? "Состав учебной подборки" : "Подобрать вопросы для повторения"}</h5>
@@ -118,7 +132,79 @@ function LinkedReview({edition,attempt,feedback,render}:Props & {edition: Energy
       <ProfileFields edition={edition} value={filter} set={set} review />
       <p className="font-medium" role="status">Показано {visible.length} из {feedback.length}</p>
       {!visible.length && <p>В этой подборке совпадений нет. Измените тему или сбросьте фильтры.</p>}
+      {ready && <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal"
+        onClick={()=>setCards(!cards)} aria-pressed={showing}>
+        {showing ? "Вернуться к списку" : "Повторить по карточкам"}
+      </Button>}
     </div>
-    {visible.map(item=>render(item,text.get(item.id)))}
+    {showing
+      ? <ReviewDeck items={visible} byId={byId} text={text} render={render} />
+      : visible.map(item=>render(item,text.get(item.id)))}
   </>;
+}
+
+// This exercise uses only the returned review. Never infer a key from the
+// previous selection, the total score or the order of the options.
+function ReviewDeck({items,byId,text,render}:{
+  items:Feedback;
+  byId:Map<string,RtnAttempt["questions"][number]>;
+  text:Map<string,string>;
+  render:Props["render"];
+}) {
+  const [position,setPosition] = useState(0);
+  const [picked,setPicked] = useState<string[]>([]);
+  const [revealed,setRevealed] = useState(false);
+  const [repeat,setRepeat] = useState<string[]>([]);
+  const [round,setRound] = useState<string[]>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const deck = round ? items.filter(i=>round.includes(i.id)) : items;
+  const item = deck[position];
+  const q = item && byId.get(item.id);
+  const count = q?.expected_correct_count;
+  const single = count === 1;
+  const enough = count ? picked.length === count : picked.length > 0;
+  const action = "h-auto min-h-10 whitespace-normal";
+  function move(index:number) {
+    setPicked([]);
+    setRevealed(false);
+    setPosition(index);
+    heading.current?.focus();
+  }
+  function next(again:boolean) {
+    if (again) setRepeat(ids=>[...ids,item.id]);
+    move(position+1);
+  }
+  return <section aria-label="Повторение по карточкам" className="min-w-0 space-y-3 rounded-xl border border-border p-3 [overflow-wrap:anywhere]">
+    <h5 ref={heading} tabIndex={-1} className="font-medium" aria-live="polite">
+      {q ? `Карточка ${position+1} из ${deck.length}` : "Подборка пройдена"}
+    </h5>
+    <p className={hint}>Самопроверка по сохранённой редакции. Сверьте ответ с разбором самостоятельно. Оценка и попытки не меняются. При выходе или смене фильтра выбор сбросится.</p>
+    {q ? <>
+      <fieldset disabled={revealed} className="min-w-0 space-y-2">
+        <legend className="max-w-full whitespace-pre-wrap font-medium">{text.get(item.id)}</legend>
+        <p className={hint}>{single ? "Выберите один вариант." : count ? `Выберите вариантов: ${count}.` : "Можно выбрать несколько вариантов."}</p>
+        {q.options_origin === "authorial_training" && <p className={hint}>Варианты ответов подготовлены СИНТАГМОЙ для обучения.</p>}
+        {q.options.map(o=><label key={o.id} className="flex min-w-0 items-start gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+          <input type={single ? "radio" : "checkbox"} name={single ? "review-"+q.id : undefined}
+            className="mt-1 shrink-0 accent-primary" checked={picked.includes(o.id)}
+            onChange={e=>setPicked(single ? [o.id] : e.target.checked ? [...picked,o.id] : picked.filter(id=>id!==o.id))} />
+          <span className="min-w-0 whitespace-pre-wrap">{o.text}</span>
+        </label>)}
+      </fieldset>
+      {!revealed
+        ? <Button type="button" className={action} disabled={!enough} onClick={()=>setRevealed(true)}>Показать разбор</Button>
+        : <>
+          <div role="region" aria-label="Разбор карточки" aria-live="polite">{render(item)}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" className={action} onClick={()=>next(false)}>Понятно</Button>
+            <Button type="button" variant="outline" className={action} onClick={()=>next(true)}>Отложить и продолжить</Button>
+          </div>
+        </>}
+    </> : <div className="flex flex-wrap gap-2">
+      {repeat.length>0 && <Button type="button" className={action} onClick={()=>{ setRound(repeat); setRepeat([]); move(0); }}>
+        Повторить отложенные ({repeat.length})
+      </Button>}
+      <Button type="button" variant="outline" className={action} onClick={()=>{ setRound(undefined); setRepeat([]); move(0); }}>Пройти подборку ещё раз</Button>
+    </div>}
+  </section>;
 }
