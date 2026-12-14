@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { captureCustomJournalScope, customJournalScopeCurrent } from "@/lib/customJournals/client";
 import { Student, Course } from "@/types/shared";
+import { classifiedCourseOrigin } from "@/lib/courseClassification";
 import { deleteStudent, fetchStudentsByUserIds } from "@/api/students";
 import { qk } from "@/lib/queryKeys";
 import { invalidateOrganizationEnrollmentData } from "@/lib/invalidateOrganizationQueries";
@@ -180,10 +181,26 @@ export function useEnrollmentActions(
         return false;
       }
 
+      // A selected trainer can be unpublished, relabelled or detached from its
+      // original while the list is open. Check its own ID after the other reads.
+      const selected = courses.find(course => course.id === courseId);
+      if (selected && classifiedCourseOrigin(selected.title, selected.id, selected.source_course_id)) {
+        const { data, error } = await supabase.from("courses")
+          .select("id, organization_id, title, source_course_id, is_published")
+          .eq("organization_id", organizationId).eq("id", courseId).eq("is_published", true).maybeSingle();
+        if (error || !data || !data.is_published || !selected.is_published || data.id !== courseId ||
+            data.organization_id !== organizationId || data.title !== selected.title ||
+            data.source_course_id !== (selected.source_course_id ?? null)) {
+          toast.error("Не удалось подтвердить выбранную программу. Обновите список курсов.");
+          return false;
+        }
+      }
+
       // ---------- Mutation ------------------------------------------------
       // A student-card batch can be cancelled while either preflight is in
       // flight (navigation, organization change, or revoked permissions).
       if (options?.canContinue && !options.canContinue()) return false;
+      if (!mounted.current || currentOrganization.current !== organizationId) return false;
       await insertEnrollmentsVerified(
         newUserIds.map(userId => ({
           user_id: userId,

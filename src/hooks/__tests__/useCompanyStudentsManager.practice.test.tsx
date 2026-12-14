@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { useCompanyStudentsManager } from "../useCompanyStudentsManager";
 
 const { from, insert } = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn() }));
@@ -43,7 +44,7 @@ async function selectedCopy() {
 }
 
 describe("company enrollment by local course ID", () => {
-  beforeEach(() => { from.mockReset(); insert.mockReset(); });
+  beforeEach(() => { from.mockReset(); insert.mockReset(); vi.mocked(toast.info).mockClear(); });
 
   it("discards a previous organization's late course list", async () => {
     const { result, rerender } = mount();
@@ -76,7 +77,7 @@ describe("company enrollment by local course ID", () => {
     const { result } = await selectedCopy();
     reply([copy]);
     const profiles = reply([{ user_id: "old" }, { user_id: "new" }, { user_id: "new" }]);
-    const existing = reply([{ user_id: "old", progress: 80 }]);
+    const existing = reply([{ user_id: "old", status: "active", progress: 80 }]);
     await act(async () => result.current.enrollCompanyToCourses());
     expect(profiles.eq).toHaveBeenCalledWith("organization_id", "org");
     expect(profiles.eq).toHaveBeenCalledWith("company_id", company.id);
@@ -84,6 +85,20 @@ describe("company enrollment by local course ID", () => {
     expect(insert).toHaveBeenCalledExactlyOnceWith([
       { course_id: copy.id, user_id: "new", status: "active", progress: 0 },
     ]);
+  });
+
+  it("reports inaccessible assignments without reactivating them or resetting progress", async () => {
+    const { result } = await selectedCopy();
+    reply([copy]);
+    reply([{ user_id: "expired" }, { user_id: "cancelled" }, { user_id: "active" }]);
+    reply([
+      { user_id: "expired", status: "active", expires_at: "2021-01-01", progress: 80 },
+      { user_id: "cancelled", status: "cancelled" },
+      { user_id: "active", status: "cancelled" }, { user_id: "active", status: "active" },
+    ]);
+    await act(async () => result.current.enrollCompanyToCourses());
+    expect(insert).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("карточках учеников: 2"));
   });
 
   it("does not write after the organization changes during the existing-enrollments read", async () => {

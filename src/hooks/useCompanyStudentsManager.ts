@@ -246,23 +246,33 @@ export function useCompanyStudentsManager(organizationId: string) {
 
       const userIds = Array.from(new Set(profiles.map((profile) => profile.user_id)));
       let enrolledCount = 0;
+      let unavailable = 0;
 
       // Existing rows must remain untouched: upsert would reset status/progress.
       for (const courseId of selectedCourseIds) {
         const existingUserIds = new Set<string>();
+        const availableUserIds = new Set<string>();
         for (let offset = 0; offset < userIds.length; offset += ENROLLMENT_BATCH_SIZE) {
           const userIdChunk = userIds.slice(offset, offset + ENROLLMENT_BATCH_SIZE);
           const { data: existing, error: existingError } = await supabase
             .from("enrollments")
-            .select("user_id")
+            .select("user_id, status, expires_at")
             .eq("course_id", courseId)
             .in("user_id", userIdChunk);
 
           if (request !== courseRequest.current) return;
           if (existingError) throw existingError;
-          for (const row of existing || []) existingUserIds.add(row.user_id);
+          for (const row of existing || []) {
+            existingUserIds.add(row.user_id);
+            if (row.status === "completed" || (row.status === "active" &&
+                (!row.expires_at || Date.parse(row.expires_at) > Date.now()))) {
+              availableUserIds.add(row.user_id);
+            }
+          }
         }
 
+        // Do not reactivate a cancelled or expired assignment, or advertise access to it.
+        unavailable += existingUserIds.size - availableUserIds.size;
         const missingUserIds = userIds.filter((userId) => !existingUserIds.has(userId));
         for (let offset = 0; offset < missingUserIds.length; offset += ENROLLMENT_BATCH_SIZE) {
           const missingRows = missingUserIds
@@ -283,8 +293,11 @@ export function useCompanyStudentsManager(organizationId: string) {
 
       if (enrolledCount > 0) {
         toast.success(`Добавлено зачислений: ${enrolledCount}`);
-      } else {
+      } else if (unavailable === 0) {
         toast.info("Все ученики уже зачислены на выбранные курсы");
+      }
+      if (unavailable) {
+        toast.info(`Требуют проверки доступа в карточках учеников: ${unavailable}. Прежние зачисления сохранены.`);
       }
       setShowBulkEnrollDialog(false);
       setSelectedCourseIds([]);
