@@ -50,6 +50,77 @@ afterEach(async()=>{
   vi.restoreAllMocks();
 });
 
+const replicaFolder=[scope.userId,"practice-v1",scope.organizationId,scope.courseId,scope.enrollmentId,
+  scope.epoch,scope.sha256+"-devices"].join("/");
+const replica={name:replicaFolder+"/"+"b".repeat(32)+".json",updated_at:new Date(1700000000000).toISOString()};
+const singlePage={objects:[replica],folders:[],hasNext:false};
+function mockListV2(response:unknown) {
+  const listV2=vi.fn().mockResolvedValue(response);
+  m.bucket.mockReturnValue({download:m.download,upload:m.upload,list:m.list,listV2});
+  return listV2;
+}
+
+it("merges a complete V2 listing with the base and keeps fresh reads separate from versioned edits",async()=>{
+  const listV2=mockListV2({data:singlePage,error:null});
+  const base=blob(JSON.stringify({...empty(),results:{2:[90,"1234567890abcdef",false]}}));
+  m.download.mockImplementation(async(path:string)=>path.split("?")[0]===replica.name ? blob(remoteMarks(100)) : base);
+  const r=start(); await flush(r);
+  expect(listV2).toHaveBeenCalledWith({prefix:replicaFolder+"/",limit:100,with_delimiter:true,
+    sortBy:{column:"name",order:"asc"}});
+  expect(r.result.current.state).toEqual({current:2,results:{1:true,2:false},saved:[3]});
+  expect(r.result.current.readBack).toBe(true);
+  const first=m.download.mock.calls[1][0] as string;
+  expect(first).toMatch(/\.json\?cacheNonce=read-[a-f0-9]{16}$/);
+  await flush(r);
+  expect(m.download.mock.calls[3][0]).toMatch(/\.json\?cacheNonce=read-[a-f0-9]{16}$/);
+  expect(m.download.mock.calls[3][0]).not.toBe(first);
+  expect(m.upload).not.toHaveBeenCalled();
+  act(()=>r.result.current.recordResult(2,true));
+  await flush(r);
+  expect(m.download).toHaveBeenLastCalledWith(replica.name+"?cacheNonce=1700000000000");
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(listV2).toHaveBeenCalledTimes(3);
+  expect(m.list).not.toHaveBeenCalled();
+});
+
+it.each([
+  {reason:"disabled feature",response:{data:null,error:{code:"FeatureNotEnabled"}}},
+  {reason:"missing route",response:{data:null,error:{status:404}}},
+  {reason:"another page",response:{data:{...singlePage,hasNext:true,nextCursor:"next"},error:null}},
+])("uses the complete V1 listing when V2 reports $reason",async({response})=>{
+  const listV2=mockListV2(response);
+  const name="c".repeat(32)+".json";
+  m.list.mockResolvedValue({data:[{name}],error:null});
+  m.download.mockImplementation(async(path:string)=>path.split("?")[0]===replicaFolder+"/"+name
+    ? blob(remoteMarks(100)) : missing);
+  const r=start(); await flush(r);
+  expect(listV2).toHaveBeenCalledTimes(1);
+  expect(m.list).toHaveBeenCalledWith(replicaFolder,expect.objectContaining({limit:100,offset:0}));
+  expect(m.download).toHaveBeenCalledTimes(2);
+  expect(r.result.current.state).toEqual({current:2,results:{1:true},saved:[3]});
+  expect(r.result.current.readBack).toBe(true);
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
+it.each([
+  {reason:"denied",response:{data:null,error:{status:403}}},
+  {reason:"rate limited",response:{data:null,error:{status:429}}},
+  {reason:"foreign path",response:{data:{...singlePage,objects:[{name:"other/"+replica.name}]},error:null}},
+  {reason:"duplicate",response:{data:{...singlePage,objects:[replica,replica]},error:null}},
+  {reason:"invalid name",response:{data:{...singlePage,objects:[{name:replica.name+"?extra"}]},error:null}},
+  {reason:"nested folder",response:{data:{...singlePage,folders:[{name:replicaFolder+"/other"}]},error:null}},
+])("keeps local edits without falling back or writing after a V2 failure ($reason)",async({response})=>{
+  const listV2=mockListV2(response);
+  localStorage.setItem("marks",JSON.stringify({current:3,results:{1:false},saved:[1]}));
+  const r=start(); await flush(r);
+  expect(r.result.current.status).toBe("offline");
+  expect(r.result.current.state).toEqual({current:3,results:{1:false},saved:[1]});
+  expect(listV2).toHaveBeenCalledTimes(1);
+  expect(m.list).not.toHaveBeenCalled();
+  expect(m.download).toHaveBeenCalledTimes(1);
+  expect(m.upload).not.toHaveBeenCalled();
+});
+
 it("rechecks only a missing acknowledged slot before confirming the other device can read it",async()=>{
   const base=blob(remoteMarks(100));
   m.download.mockResolvedValue(base);

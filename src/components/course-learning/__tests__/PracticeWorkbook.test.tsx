@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import * as practiceSync from "@/lib/usePracticeSync";
+import * as workbookReader from "@/lib/practiceWorkbook";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {applyClarifications, clarificationIndex} from "@/lib/practiceClarifications";
 import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
@@ -20,6 +21,70 @@ const book:Workbook = {schema:1, code:"Б.9.3", revision:"v", source:"https://ww
   cards:[single, {...single,number:2,prompt:"Два ответа",context:"Учебное условие",choices:["А","Б","В"],solution:[0,2]}, {number:3,prompt:"Без ключа",page:2}]};
 const click = (name:string|RegExp) => fireEvent.click(screen.getByRole("button",{name}));
 afterEach(()=>{ cleanup(); vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks(); });
+
+const queryDocument = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {from: () => {
+    let id: string;
+    return {
+      select() { return this; }, is() { return this; },
+      eq(field: string, value: string) { if (field === "id") id = value; return this; },
+      maybeSingle: () => queryDocument(id),
+    };
+  }},
+}));
+const documents = {document:"base", clarificationDocument:"extra", course:"course", code:book.code, sha256:"v"};
+const doc = (description: string) => ({data:{description},error:null});
+
+it("opens the verified exercises before slow feedback and keeps the same sync store and answer",async()=>{
+  const sync = vi.spyOn(practiceSync,"usePracticeSync");
+  const verified = vi.spyOn(workbookReader,"readWorkbook").mockResolvedValue(book);
+  const annotate = vi.spyOn(workbookReader,"withWorkbookClarifications").mockResolvedValue({
+    ...book,clarifiedCount:1,cards:[{...single,why:"Уточнённый разбор"},...book.cards.slice(1)],
+  });
+  let finish!: () => void;
+  queryDocument.mockImplementation(id => id === "extra" ?
+    new Promise(resolve => { finish = () => resolve(doc("extra")); }) : doc("body"));
+  render(<PracticeWorkbook releases={[documents]} scope="one" close={()=>{}}/>);
+  expect(await screen.findByText(/Загружаем уточнения/)).toBeVisible();
+  expect(verified).toHaveBeenCalledWith("body",documents,undefined);
+  expect(screen.queryByText(/Уточнения не загрузились/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Второй"));
+  click("Проверить ответ");
+  expect(screen.getByText(single.why)).toBeVisible();
+  await act(async()=>finish());
+  expect(annotate).toHaveBeenCalledWith(book,documents,"extra");
+  expect(screen.getByText("Уточнённый разбор")).toBeVisible();
+  expect(screen.getByLabelText("Второй")).toBeChecked();
+  expect(sync.mock.calls.every(([current])=>current===book)).toBe(true);
+  expect(verified).toHaveBeenCalledTimes(1);
+});
+
+it("never reuses another session's pending feedback and keeps base explanations on denial",async()=>{
+  vi.spyOn(workbookReader,"readWorkbook").mockResolvedValue(book);
+  const annotate = vi.spyOn(workbookReader,"withWorkbookClarifications");
+  let finish!: () => void;
+  queryDocument.mockImplementation(id => id === "extra" ?
+    new Promise(resolve => { finish = () => resolve(doc("first-session")); }) : doc("body"));
+  const view = (scope:string) => <PracticeWorkbook releases={[documents]} scope={scope} close={()=>{}}/>;
+  const first = render(view("one"));
+  await screen.findByText(/Загружаем уточнения/);
+  queryDocument.mockImplementation(id => id === "extra" ? {data:null,error:{status:403}} : doc("body"));
+  first.rerender(view("two"));
+  expect(await screen.findByText(/Уточнения не загрузились/)).toBeVisible();
+  await act(async()=>finish());
+  expect(annotate).not.toHaveBeenCalledWith(book,documents,"first-session");
+  expect(screen.getByText("Вопрос № 1")).toBeVisible();
+});
+
+it("never opens a book from optional feedback alone when required reading fails",async()=>{
+  const verified = vi.spyOn(workbookReader,"readWorkbook");
+  queryDocument.mockImplementation(id => id === "required" ? {data:null,error:{status:403}} : doc(id));
+  render(<PracticeWorkbook releases={[{...documents,readingDocument:"required"}]} close={()=>{}}/>);
+  expect(await screen.findByText(/Не удалось проверить учебный материал/)).toBeVisible();
+  expect(screen.queryByText(single.prompt)).toBeNull();
+  expect(verified).not.toHaveBeenCalled();
+});
 
 it("commits a list filter only on opening a row and preserves the current answer on return",()=>{
   render(<Drill book={book} storageKey="back"/>);

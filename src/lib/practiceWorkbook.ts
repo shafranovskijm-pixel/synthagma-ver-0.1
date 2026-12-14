@@ -257,6 +257,13 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
     book.addedChecks = [7,8,9,10,11,12,13,14,15,16,17,18];
   }
   delete book.clarifiedCount;
+  return withWorkbookClarifications(book, release, clarificationBody);
+}
+
+// Only for the already verified edition. A supplement can change feedback,
+// never the questions, their order or the learner's progress identity.
+export async function withWorkbookClarifications(book: Workbook, release: WorkbookRelease, clarificationBody?: string): Promise<Workbook> {
+  const hash = release.sha256;
   if (release.clarificationDocument && !release.archived && acceptsClarifications(hash) &&
       clarificationBody && await sha256(clarificationBody) === clarificationIndex.sha256) {
     return applyClarifications(book, hash, JSON.parse(clarificationBody));
