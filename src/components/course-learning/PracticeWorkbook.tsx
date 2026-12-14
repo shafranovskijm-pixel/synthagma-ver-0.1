@@ -6,6 +6,7 @@ import { oilExamples, oilRelease, oilSource, type ReadingCase } from "@/lib/oilP
 import { weldingBooks, weldingExamples } from "@/lib/weldingPracticeExamples";
 import { liftingExamples } from "@/lib/liftingPracticeExamples";
 import { passengerBook } from "@/lib/passengerPracticeExamples";
+import { areaBooks } from "@/lib/areaPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
@@ -221,7 +222,8 @@ const readingExamples: ReadingCase[] = [
   },
 ];
 
-function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
+function ReadingExample({example, deadline, onOpen, onExpire, expanded, welding}: {
+  deadline: number;
   example: ReadingCase; onOpen: () => void; onExpire: () => void; expanded: boolean; welding: boolean;
 }) {
   const [open, setOpen] = useState(expanded);
@@ -236,7 +238,7 @@ function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
   return <section className="mt-3 min-w-0 border-t pt-3 text-sm">
     <Button type="button" variant="outline" aria-expanded={open} aria-controls={id}
       className="h-auto max-w-full whitespace-normal" onClick={() => {
-        if (Date.now() >= exampleDeadline) return onExpire();
+        if (Date.now() >= deadline) return onExpire();
         if (!open) onOpen();
         choose(undefined);
         setOpen(!open);
@@ -254,7 +256,7 @@ function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
           className={cn("block min-h-11 w-full break-words rounded-lg border bg-background px-3 py-2 text-left enabled:hover:bg-accent",
             choice === i && "border-primary bg-primary/5")}
           disabled={choice !== undefined} onClick={() => {
-            if (Date.now() >= exampleDeadline) return onExpire();
+            if (Date.now() >= deadline) return onExpire();
             choose(i);
           }}>{answer.text}</button>)}
       </fieldset>
@@ -266,7 +268,7 @@ function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
           rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline underline-offset-4 dark:text-foreground">
           {link.title}<ExternalLink size={14}/></a></div>)}
         <Button type="button" variant="outline" onClick={() => {
-          if (Date.now() >= exampleDeadline) return onExpire();
+          if (Date.now() >= deadline) return onExpire();
           choose(undefined);
           requestAnimationFrame(() => first.current?.focus());
         }}>Попробовать ещё раз</Button>
@@ -339,19 +341,26 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   // Match both the source PDF and the exact published study version.
   // Local copies retain the same digests but use their own document IDs.
-  const examplesEnabled = !expired && book.kind !== "authored" && deadline === exampleDeadline &&
+  const currentEdition = !expired && book.kind !== "authored" &&
     edition && !edition.release.archived && !edition.area.archived && edition.release.sha256 === edition.area.sha256;
+  const examplesEnabled = currentEdition && deadline === exampleDeadline;
+  const areaBook = currentEdition && edition.release.code === book.code && edition.area.code === book.code &&
+    edition.release.expires === book.expires && edition.area.expires === book.expires
+    ? areaBooks.find(a => a.code === book.code && a.source === book.sourceHash &&
+        a.release === edition.release.sha256 && a.expires === book.expires)
+    : undefined;
   const oil = examplesEnabled && book.code === "Б.2.1" && book.sourceHash === oilSource &&
     edition.release.sha256 === oilRelease;
   const welding = examplesEnabled ? weldingExamples(book.code, edition.release.sha256, book.sourceHash) : undefined;
   const lifting = examplesEnabled ? liftingExamples(book.code, edition.release.sha256, book.sourceHash) : undefined;
   const passenger = examplesEnabled && book.code === passengerBook.code &&
     book.sourceHash === passengerBook.source && edition.release.sha256 === passengerBook.release;
-  const supplemental = passenger ? passengerBook.cases : oil ? oilExamples :
-    lifting && welding ? [...lifting, ...welding] : lifting ?? welding;
-  const cases = supplemental ?? (examplesEnabled && book.code === "Б.9.3" &&
+  const supplemental = areaBook?.cases ?? (passenger ? passengerBook.cases : oil ? oilExamples :
+    lifting && welding ? [...lifting, ...welding] : lifting ?? welding);
+  const initial = examplesEnabled && book.code === "Б.9.3" &&
     book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
-    edition.release.sha256 === exampleRelease ? readingExamples : undefined);
+    edition.release.sha256 === exampleRelease ? readingExamples : undefined;
+  const cases = initial && supplemental ? [...initial, ...supplemental] : initial ?? supplemental;
   const exampleFor = (item: Workbook["cards"][number]) => !isExercise(item) && item.note
     ? cases?.find(e => e.number === sourceNo(item) && e.page === item.page) : undefined;
   const example = exampleFor(card);
@@ -551,7 +560,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
           </div>}
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-            {supplemental && example && card.note ? <>
+            {example && supplemental?.includes(example) && card.note ? <>
               <p>К вопросу есть отдельная учебная задача. Её можно решать сколько угодно раз без изменения баллов.</p>
               <details key={example.id}>
                 <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">Разбор исходного вопроса и ссылки</summary>
@@ -563,7 +572,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
               {card.note && <><p>{card.note.why}</p>{card.note.sources.map(renderSource)}</>}
             </>}
           </div>
-          {example && <ReadingExample key={example.id} example={example}
+          {example && <ReadingExample key={example.id} example={example} deadline={deadline}
             expanded={currentMode === "Примеры"} welding={!!welding?.includes(example)}
             onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
         </>}

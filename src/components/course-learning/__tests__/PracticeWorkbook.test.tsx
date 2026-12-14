@@ -10,6 +10,7 @@ import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
 import {weldingBooks,weldingExamples} from "@/lib/weldingPracticeExamples";
 import {liftingBooks, liftingExamples} from "@/lib/liftingPracticeExamples";
 import {passengerBook} from "@/lib/passengerPracticeExamples";
+import {areaBooks, type AreaBook} from "@/lib/areaPracticeExamples";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -923,11 +924,68 @@ it("mixes the lifting examples in source order and changes guidance only on the 
   expect(screen.getByText("0 из 1")).toBeVisible();
 });
 
-function passengerPractice() {
+it("preserves both introductory examples when a third matched reading case is available", () => {
+  const props = readingEdition();
+  render(<Drill {...props}/>);
+  click(/Все вопросы/);
+  click("Примеры · 3");
+  expect(screen.getAllByRole("button", {name: /Задача без оценки/})).toHaveLength(3);
+  click(/^№ 194 /);
+  const task = areaBooks.find(a => a.code === "Б.9.3")!.cases.find(t => t.number === 194)!;
+  expect(screen.queryByText(task.explanation)).toBeNull();
+  click(task.answers.find(a => !a.correct)!.text);
+  expect(screen.getByText(task.explanation)).toBeVisible();
+  click("Попробовать ещё раз");
+  click(task.answers.find(a => a.correct)!.text);
+  expect(screen.getByText(task.explanation).parentElement).toHaveTextContent("Верно");
+  expect(screen.getByText("0 из 1")).toBeVisible();
+});
+
+it.each(areaBooks)("only offers the verified reading cases of $code in their own edition", pin => {
+  const props = practiceFor(pin);
+  expect(pin.cases.length).toBe(({"Б.9.1":14, "Б.9.3":3, "Б.1.1":5})[pin.code]);
+  for (const task of pin.cases) {
+    expect(task.answers.filter(a => a.correct)).toHaveLength(1);
+    expect(new Set(task.answers.map(a => a.text)).size).toBe(3);
+    expect(task.links.length).toBeGreaterThan(0);
+  }
+  const {book: current, edition} = props;
+  for (const data of [
+    {...props, archive: true},
+    {...props, book: {...current, sourceHash: "e".repeat(64)}},
+    {...props, edition: {...edition, area: {...edition.area, code: "Б.8"}}},
+    {...props, edition: {...edition, release: {...edition.release, expires: "2099-01-01T00:00:00Z"}}},
+  ]) {
+    const view = render(<Drill {...data}/>);
+    expect(screen.queryByRole("button", {name:"Разобрать на примере"})).toBeNull();
+    view.unmount();
+  }
+  render(<Drill {...props}/>);
+  click(/Все вопросы/);
+  click("Примеры · " + pin.cases.length);
+  expect(screen.getAllByRole("button", {name:/Задача без оценки/})).toHaveLength(pin.cases.length);
+});
+
+it.each(areaBooks)("expires open practice for $code on that edition's boundary", pin => {
+  const props = practiceFor(pin);
+  vi.setSystemTime(new Date(Date.parse(pin.expires) - 60000));
+  render(<Drill {...props}/>);
+  click("Разобрать на примере");
+  const task = pin.cases[0];
+  click(task.answers[0].text);
+  expect(screen.getByText(task.explanation)).toBeVisible();
+  click("Попробовать ещё раз");
+  vi.setSystemTime(new Date(pin.expires));
+  click(task.answers[1].text);
+  expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
+  expect(screen.queryByText(task.explanation)).toBeNull();
+});
+
+function practiceFor(pin: Omit<AreaBook, "expires">) {
   vi.useFakeTimers({toFake: ["Date"]});
   vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
-  const {code, source, cases} = passengerBook;
-  const release = releaseIndex.find(r => r.sha256 === passengerBook.release)!;
+  const {code, source, cases} = pin;
+  const release = releaseIndex.find(r => r.sha256 === pin.release)!;
   const reading = cases.map(({number, page}, i) => ({
     number: i + 1, sourceNumber: number, page, prompt: "Пункт перечня " + number,
     note: readingNoteFor(release.sha256, number),
@@ -938,7 +996,7 @@ function passengerPractice() {
 }
 
 it("keeps all passenger ropeway cases separate from the official questions and scoring", () => {
-  const props = passengerPractice();
+  const props = practiceFor(passengerBook);
   const cases = passengerBook.cases;
   expect(cases.map(c => c.number)).toEqual([6,10,19,53,75,82,99,101,107,108,112,117,144,150,164,170,213,294,296]);
   for (const item of cases) {
@@ -969,7 +1027,7 @@ it("keeps all passenger ropeway cases separate from the official questions and s
 });
 
 it("hides passenger examples on unverified, archived, mismatched, graded and expired cards", () => {
-  const {book: current, edition} = passengerPractice();
+  const {book: current, edition} = practiceFor(passengerBook);
   const [first] = current.cards;
   const show = "Разобрать на примере";
   const active = render(<Drill book={current} edition={edition}/>);
