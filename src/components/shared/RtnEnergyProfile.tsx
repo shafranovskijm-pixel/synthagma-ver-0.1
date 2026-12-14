@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { Button } from "@/components/ui/button";
 import type { EnergyEdition } from "@/lib/rtnEnergyIndex";
-import { energyApplicationDate, energyReviewClarifications, type EnergyClarification, energySheets, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
+import { energyApplicationDate, energyReviewClarifications, type EnergyClarification, energySheets, linkEnergyReview, matchesEnergyPair, repeatedNumbers, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
 
 const field = "block mt-1 w-full min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm";
 const panel = "min-w-0 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm";
@@ -86,7 +86,7 @@ export function StaffEnergyProfile({banks}:{banks: RtnBank[]}) {
 type Feedback = NonNullable<RtnAttempt["feedback"]>;
 type Props = {
   owner: RtnStudentAssignment; attempt: RtnAttempt; feedback: Feedback;
-  render: (item: Feedback[number], statement?: string) => ReactNode;
+  render: (item: Feedback[number], statement?: string, position?: string) => ReactNode;
 };
 export function EnergyReviewList(props:Props) {
   const edition = resultEnergyEdition(props.owner,props.attempt);
@@ -117,6 +117,7 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
     const row=verified.rows.get(item.id);
     return row && matchesEnergyPair(row,pair) && (!filter.topic || row.topic===Number(filter.topic));
   });
+  const positions = repeatedNumbers(questions,edition,verified.rows);
   const byId = new Map(questions.map(q=>[q.id,q]));
   const ready = visible.length > 0 && feedback === attempt.feedback && !!attempt.attempt_id &&
     visible.every(item=>{
@@ -147,14 +148,15 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
       </div>}
     </div>
     {showing
-      ? <ReviewDeck items={replay} notes={verified.notes} byId={byId} text={text} render={render} />
-      : visible.map(item=>render(item,text.get(item.id)))}
+      ? <ReviewDeck positions={positions} items={replay} notes={verified.notes} byId={byId} text={text} render={render} />
+      : visible.map(item=>render(item,text.get(item.id),positions.get(item.id)))}
   </>;
 }
 
 // This exercise uses only the returned review. Never infer a key from the
 // previous selection, the total score or the order of the options.
-function ReviewDeck({items,byId,text,render,notes}:{
+function ReviewDeck({items,byId,text,render,notes,positions}:{
+  positions:Map<string,string>;
   items:Feedback;
   byId:Map<string,RtnAttempt["questions"][number]>;
   text:Map<string,string>;
@@ -193,6 +195,7 @@ function ReviewDeck({items,byId,text,render,notes}:{
     {q ? <>
       <fieldset disabled={revealed} className="min-w-0 space-y-2">
         <legend className="max-w-full whitespace-pre-wrap font-medium">
+          {positions.has(item.id) && <span className="mb-1 block text-xs text-muted-foreground">№ {q.number} · {positions.get(item.id)}</span>}
           {example && <span className="mb-3 block rounded-lg bg-muted p-3 text-sm font-normal">
             <strong className="mb-1 block">Условие только для повторения</strong>{example.context}
           </span>}
@@ -212,13 +215,13 @@ function ReviewDeck({items,byId,text,render,notes}:{
         : <>
           <div role="region" aria-label="Разбор карточки" aria-live="polite" className="space-y-3">
             {example && <div className={panel}>
-              <h6 className="font-medium">Разбор примера · Правила № 903н</h6>
+              <h6 className="font-medium">{example.rule==="796" ? "Разбор примера · Правила № 796" : "Разбор примера · Правила № 903н"}</h6>
               <p>{example.note}</p>
               {example.links.map(link=><a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer"
                 className="block break-words text-primary underline underline-offset-4">{link.title}</a>)}
               <p className={hint}>Уточнение СИНТАГМЫ от 14.12.2026. Ниже сохранённый разбор попытки.</p>
             </div>}
-            {render(item)}
+            {render(item,undefined,positions.get(item.id))}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={action} onClick={()=>next(false)}>Понятно</Button>

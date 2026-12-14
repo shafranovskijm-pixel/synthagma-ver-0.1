@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RtnAssignmentDetail, RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { energyOriginal, energyEditions, type EnergyEdition } from "@/lib/rtnEnergyIndex";
 import { decodeEnergyRows, energyIntroduction, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition } from "@/lib/rtnEnergyScope";
+import { linkedPremises } from "@/lib/rtnEnergyPremises";
 import * as scope from "@/lib/rtnEnergyScope";
 import { EnergyReviewList, StaffEnergyProfile } from "./RtnEnergyProfile";
 
@@ -18,6 +19,25 @@ const bank = (e: EnergyEdition): RtnBank => ({
 afterEach(()=>{ cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("energy module selection",()=>{
+  it("scopes the new examples to the exact five releases without an answer key",()=>{
+    const org="cdd87239-1b04-47c9-8cd6-7ad57af4c54b";
+    const packs=energyEditions.map(e=>linkedPremises(org,e));
+    expect(packs.map(x=>x.length)).toEqual([6,6,0,0,6,2,2]);
+    expect(new Set(packs.flat().map(x=>x.id)).size).toBe(22);
+    for (const e of energyEditions) {
+      expect(linkedPremises("other",e)).toEqual([]);
+      for (const key of ["code","bank","release","revision","idsDigest"]) {
+        expect(linkedPremises(org,{...e,[key]:"different"})).toEqual([]);
+      }
+      for (const card of linkedPremises(org,e)) {
+        expect(card.promptHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(card.feedbackHash).toMatch(/^[a-f0-9]{64}$/);
+        expect(card.context.length).toBeGreaterThan(0);
+        expect(card.links.every(link=>link.url.startsWith("https://www.consultant.ru/document/"))).toBe(true);
+        expect(card).not.toHaveProperty("correct_option_ids");
+      }
+    }
+  });
   it("checks all sheets against pinned module totals and each intersection",()=>{
     expect(energyEditions).toHaveLength(7);
     expect(energyEditions.reduce((s,e)=>s+e.count,0)).toBe(621);
@@ -111,6 +131,7 @@ describe("review cards for an already submitted set",()=>{
     const before=JSON.stringify(attempt);
     render(<EnergyReviewList {...props} />);
     await start();
+    expect(screen.getByText("№ 7 · Тема А · 2 из 2")).toBeVisible();
     expect(screen.getByText("Условие Вопрос a")).toBeVisible();
     expect(screen.queryByText("Разбор a")).toBeNull();
     expect(screen.getByLabelText("a1")).not.toBeChecked();
@@ -124,6 +145,7 @@ describe("review cards for an already submitted set",()=>{
     expect(screen.queryByText("Разбор b")).toBeNull();
     click("Отложить и продолжить");
     expect(screen.getByText("Карточка 2 из 2")).toHaveFocus();
+    expect(screen.getByText("№ 7 · Тема Б · 1 из 2")).toBeVisible();
     fireEvent.click(screen.getByLabelText("b1"));
     expect(screen.getByText("Показать разбор")).toBeDisabled();
     fireEvent.click(screen.getByLabelText("b2"));
@@ -160,7 +182,7 @@ describe("review cards for an already submitted set",()=>{
     const {props,attempt}=fixture();
     const q=attempt.questions[1];
     delete q.training_context;
-    const notes=new Map([[q.id,{context:"Условие A",note:"Комментарий A",links:[{title:"Пункт A",url:"https://example.org/a"}]}]]);
+    const notes=new Map([[q.id,{context:"Условие A",note:"Комментарий A",rule:"796" as const,links:[{title:"Пункт A",url:"https://example.org/a"}]}]]);
     vi.spyOn(scope,"energyReviewClarifications").mockResolvedValue(notes);
     const before=JSON.stringify(attempt);
     render(<EnergyReviewList {...props}/>);
@@ -172,6 +194,7 @@ describe("review cards for an already submitted set",()=>{
     expect(screen.getByText("Показать разбор")).toBeDisabled();
     fireEvent.click(screen.getByLabelText("a1"));
     click("Показать разбор");
+    expect(screen.getByText("Разбор примера · Правила № 796")).toBeVisible();
     expect(screen.getByRole("link",{name:"Пункт A"})).toHaveAttribute("href","https://example.org/a");
     expect(screen.getByText("Комментарий A")).toBeVisible();
     expect(screen.getByText("Разбор a")).toBeVisible();

@@ -1,3 +1,5 @@
+import { linkedPremises, matchingEdition, type EnergyClarification, type PinnedContext } from "./rtnEnergyPremises";
+export type { EnergyClarification } from "./rtnEnergyPremises";
 import type { RtnAssignmentDetail, RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { energyEditions, energyOriginal, type EnergyEdition } from "./rtnEnergyIndex";
 import { rtnOfficialQuestionDates, matchesRtnOriginal } from "./rtnOfficialQuestionDates";
@@ -83,14 +85,35 @@ export function resultEnergyEdition(owner: Enrollment, attempt: RtnAttempt) {
   return findEdition(owner.code, owner.bank_id, attempt.release_id, attempt.questions.length);
 }
 
+// Preserve the position in the actual attempt even after the review is
+// filtered or reordered. Workbook numbers restart in each topic.
+export function repeatedNumbers(questions: RtnAttempt["questions"], edition: EnergyEdition, rows: Map<string,SheetRow>) {
+  const labels=new Map<string,string>();
+  const counts=new Map<number,number>();
+  for(const q of questions) counts.set(q.number,(counts.get(q.number) ?? 0)+1);
+  questions.forEach((q,i)=>{
+    const row=rows.get(q.id);
+    if (row && (counts.get(q.number) ?? 0)>1) {
+      labels.set(q.id,`${edition.topics[row.topic]} · ${i+1} из ${questions.length}`);
+    }
+  });
+  return labels;
+}
+
 // Question numbers repeat between sections, and attempts can have a different order.
 // Fail back to the entire original review if a single ID or the set digest differs.
 export async function linkEnergyReview(e: EnergyEdition, questions: readonly {id: string}[], feedback: readonly {id: string}[]) {
   if (questions.length !== e.count || feedback.length !== e.count) return;
-  const ids = questions.map(q => q.id).sort();
   const reviewed = new Set(feedback.map(q => q.id));
-  if (reviewed.size !== ids.length || ids.some((id,i) => typeof id !== "string" ||
-      !/^[0-9a-f]{64}$/.test(id) || !reviewed.has(id) || id === ids[i-1])) return;
+  if (reviewed.size !== questions.length || questions.some(q=>!reviewed.has(q.id))) return;
+  return linkEnergyQuestions(e,questions);
+}
+
+async function linkEnergyQuestions(e: EnergyEdition, questions: readonly {id:string}[]) {
+  if (questions.length !== e.count) return;
+  const ids = questions.map(q => q.id).sort();
+  if (ids.some((id,i) => typeof id !== "string" ||
+      !/^[0-9a-f]{64}$/.test(id) || id === ids[i-1])) return;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ids.join(",")));
   if (Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("") !== e.idsDigest) return;
   const rows = decodeEnergyRows(e);
@@ -98,18 +121,10 @@ export async function linkEnergyReview(e: EnergyEdition, questions: readonly {id
   return new Map(ids.map((id,i) => [id,rows[i]]));
 }
 
-// Extra context for replaying three reviewed items. Never write to a question,
-// an attempt or its feedback, or use worksheet marks as an answer key.
-export interface EnergyClarification {
-  context: string;
-  note: string;
-  links: {title:string; url:string}[];
-}
-const clarifications: (EnergyClarification & {
-  id:string; number:number; promptHash:string; feedbackHash:string;
-})[] = [
+// Original V-only cases are pinned to their own release as well.
+const originalV: PinnedContext[] = [
   {
-    id:"de4387d243b9a3df3ff792592bce6ff6a145d3aa393c32efbfaef9293286b086", number:43,
+    id:"de4387d243b9a3df3ff792592bce6ff6a145d3aa393c32efbfaef9293286b086", number:43, optionCount:3,
     promptHash:"6027a49ccaaed2b7d1daf9656f15a624594f1d790d55e2f5a5df6af8f74a9299",
     feedbackHash:"033146f1b3dae710013b8f5c2e159822b4deee162cc8d49e1b1e7a6660a3e465",
     context:"Для работ в электроустановке 6 кВ уже принято решение назначить ответственного руководителя. Какое сочетание категории персонала и группы подходит?",
@@ -117,7 +132,7 @@ const clarifications: (EnergyClarification & {
     links:[{title:"Пункты 5.7 и 5.12 · Ответственный руководитель",url:"https://www.consultant.ru/document/cons_doc_LAW_372952/5f58ca59427377b5afe409df85126cb9885ccab4/"}],
   },
   {
-    id:"0c1a8ff93d2e2dcde3a3c7d10390f41d25c9cbb669c3a2f0a39c65153f2bb905", number:65,
+    id:"0c1a8ff93d2e2dcde3a3c7d10390f41d25c9cbb669c3a2f0a39c65153f2bb905", number:65, optionCount:3,
     promptHash:"6554d777f6e2b017f42fa435d97562f1f45f3f28f88ab62fd2b32f254040581c",
     feedbackHash:"a48ed8d3895e597135263b5bc569cbbab711b129d9c3cf6bb885169df0d8a717",
     context:"Рассмотрите два случая отдельно. В первом наряд выдают на работы на электродвигателях, во втором — на питающих их присоединениях в распределительном устройстве (РУ). В вариантах под «распределяющим устройством» имеется в виду РУ. Какой ответ верно передаёт оба ограничения при соблюдении остальных требований?",
@@ -125,7 +140,7 @@ const clarifications: (EnergyClarification & {
     links:[{title:"Пункт 6.9 · Границы наряда-допуска",url:"https://www.consultant.ru/document/cons_doc_LAW_372952/6f3c460669836a64c9eed97ad418370b46b29758/"}],
   },
   {
-    id:"07eef6d10e546e9101d37ed639abfdfd2ae09710b5fc394b3c3b4bc0ac17b3c5", number:72,
+    id:"07eef6d10e546e9101d37ed639abfdfd2ae09710b5fc394b3c3b4bc0ac17b3c5", number:72, optionCount:3,
     promptHash:"b0b81b20bc7990da9935a629cbcfd59b47c4544647ef227b34be9ddda6ec292a",
     feedbackHash:"c1ffa9565d7b479a0b5af4c2df0e6ac407986765c9f22e1d76cc26a5dc322188",
     context:"В наземном распределительном устройстве 0,4 кВ с простой наглядной схемой запланирована работа по наряду-допуску со снятием напряжения. Работнику оперативного персонала с III группой приказом предоставлены права производителя работ и допускающего. Случай п. 42.5 исключён. Выберите ответ, учитывающий и возможность совмещения, и порядок подготовки рабочего места.",
@@ -144,15 +159,15 @@ async function textDigest(text:string) {
   return Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,"0")).join("");
 }
 
-function isClarifiedEdition(org:string, edition:EnergyEdition) {
-  return org==="cdd87239-1b04-47c9-8cd6-7ad57af4c54b" && edition.code==="ENERGY-V-AUTHORIAL-CORE" &&
-    edition.bank==="525935a5-3d75-4591-a533-a44c0f872673" && edition.release==="ef099f06-962d-4f89-b8c9-56d4d2d33e5e" &&
-    edition.revision==="658372f8-5e1c-482f-a40e-df046899b87b";
+function entries(org:string, edition:EnergyEdition) {
+  const cases=linkedPremises(org,edition);
+  if (cases.length && edition.release==="ef099f06-962d-4f89-b8c9-56d4d2d33e5e") cases.push(...originalV);
+  return cases;
 }
 
-async function matchesPrompt(q:RtnAttempt["questions"][number] | undefined, entry:typeof clarifications[number]) {
+async function matchesPrompt(q:RtnAttempt["questions"][number] | undefined, entry:PinnedContext) {
   if (!q || q.number!==entry.number || q.training_context != null || q.reviewed_display_text != null ||
-      q.options_origin!=="official" || q.expected_correct_count!==1 || q.options.length!==3) return false;
+      q.options_origin!=="official" || q.expected_correct_count!==1 || q.options.length!==entry.optionCount) return false;
   const sorted=[...q.options].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
   const parts=[q.id,q.text,...sorted.flatMap(o=>[o.id,o.text])];
   if (parts.some(s=>typeof s!=="string" || s.includes("\u001f"))) return false;
@@ -166,24 +181,23 @@ export function energyExerciseEdition(owner:Enrollment, attempt:RtnAttempt) {
       (attempt.assignment_id!=null && attempt.assignment_id!==owner.id) ||
       (attempt.total!=null && attempt.total!==attempt.questions.length)) return;
   const e=findEdition(owner.code,owner.bank_id,attempt.release_id,attempt.questions.length);
-  return e && isClarifiedEdition(owner.organization_id,e) ? e : undefined;
+  return e && matchingEdition(owner.organization_id,e) ? e : undefined;
 }
 
 // Before answering, show only the premises of the exercise. No feedback,
 // answer IDs or grading data are requested or returned by this path.
-export async function energyExerciseContexts(owner:Enrollment, attempt:RtnAttempt) {
+export async function energyExerciseGuide(owner:Enrollment, attempt:RtnAttempt) {
   const contexts=new Map<string,string>();
   const e=energyExerciseEdition(owner,attempt);
-  if (!e) return contexts;
-  const ids=attempt.questions.map(q=>q.id).sort();
-  if (ids.some((id,i)=>!/^[0-9a-f]{64}$/.test(id) || id===ids[i-1]) ||
-      await textDigest(ids.join(","))!==e.idsDigest) return contexts;
-  await Promise.all(clarifications.map(async entry=>{
+  if (!e) return;
+  const rows=await linkEnergyQuestions(e,attempt.questions);
+  if (!rows) return;
+  await Promise.all(entries(owner.organization_id,e).map(async entry=>{
     if (await matchesPrompt(attempt.questions.find(q=>q.id===entry.id),entry)) {
       contexts.set(entry.id,entry.context);
     }
   }));
-  return contexts;
+  return {contexts,labels:repeatedNumbers(attempt.questions,e,rows)};
 }
 
 // Only called after the exact submitted set passed linkEnergyReview. A new
@@ -193,8 +207,7 @@ export async function energyReviewClarifications(
   feedback:NonNullable<RtnAttempt["feedback"]>,
 ) {
   const notes=new Map<string,EnergyClarification>();
-  if (!isClarifiedEdition(organizationId,edition)) return notes;
-  await Promise.all(clarifications.map(async entry=>{
+  await Promise.all(entries(organizationId,edition).map(async entry=>{
     const explanation=feedback.find(item=>item.id===entry.id)?.explanation;
     if (!explanation) return;
     const [match,feedbackHash]=await Promise.all([
