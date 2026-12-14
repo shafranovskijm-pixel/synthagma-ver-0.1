@@ -5,8 +5,8 @@ import { releaseIndex } from "@/lib/practiceReleaseIndex";
 import { WORKBOOK_TYPE } from "@/lib/practiceWorkbook";
 const practiceOverrides = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 const retry = vi.hoisted(() => ({ visible: false, open: vi.fn() }));
-const mocks = vi.hoisted(() => ({ kind: "text", content: "", legacy: false, library: false, download: false, image: false, generation: 1, course: "course-a", dialog: vi.fn(), reader: vi.fn(), video: vi.fn(), slider: vi.fn(), blocks: vi.fn(), complete: vi.fn(), submit: vi.fn(), answers: vi.fn(), mobile: false, lessonCount: 1, accessible: [0], completed: [] as number[], current: 0, run: null as { enrollmentId: string; epoch: string } | null, offline: false, admin: false, go: vi.fn(), history: vi.fn() }));
-vi.mock("react-router-dom", () => ({ useParams: () => ({ courseId: mocks.course }), useSearchParams: () => [new URLSearchParams(mocks.library ? "view=library" : ""), vi.fn()] }));
+const mocks = vi.hoisted(() => ({ practiceOnly: false, kind: "text", content: "", legacy: false, library: false, download: false, image: false, generation: 1, course: "course-a", dialog: vi.fn(), reader: vi.fn(), video: vi.fn(), slider: vi.fn(), blocks: vi.fn(), complete: vi.fn(), submit: vi.fn(), answers: vi.fn(), mobile: false, lessonCount: 1, accessible: [0], completed: [] as number[], current: 0, run: null as { enrollmentId: string; epoch: string } | null, offline: false, admin: false, go: vi.fn(), history: vi.fn() }));
+vi.mock("react-router-dom", () => ({ useParams: () => ({ courseId: mocks.course }), useSearchParams: () => [new URLSearchParams(mocks.practiceOnly ? "view=practice" : mocks.library ? "view=library" : ""), vi.fn()] }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => false } }));
 vi.mock("@/hooks/useSwipeGesture", () => ({ useSwipeGesture: () => ({ current: null }) }));
 vi.mock("@/hooks/usePostpaidLessonActivity", () => ({ usePostpaidLessonActivity: () => {} }));
@@ -46,7 +46,7 @@ vi.mock("@/components/course-learning/ManagedRtnCourseTest", () => ({ ManagedRtn
 import CourseLearning from "../CourseLearning";
 beforeEach(() => { vi.clearAllMocks(); mocks.kind = "text"; mocks.content = "Учебный текст"; mocks.legacy = false; mocks.library = false; mocks.download = false; mocks.image = false; mocks.generation = 1; mocks.course = "course-a"; mocks.mobile = false; mocks.lessonCount = 1; mocks.accessible = [0]; mocks.completed = []; mocks.current = 0; mocks.run = null; mocks.offline = false; mocks.admin = false; });
 afterEach(cleanup);
-afterEach(() => { practiceOverrides.value = {}; });
+afterEach(() => { mocks.practiceOnly = false; practiceOverrides.value = {}; });
 describe("learner file delivery page integration", () => {
   it("shows a practice lesson's existing blocks instead of an empty page", () => {
     mocks.kind = "practice"; mocks.legacy = true;
@@ -192,4 +192,28 @@ it('lets the learner retry a connection error without implying removal', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Повторить загрузку'}));
     expect(retry.open).toHaveBeenCalledTimes(1);
   } finally {retry.visible = false;}
+});
+
+it("opens the registered practice directly without mounting or completing a lesson", async () => {
+  mocks.practiceOnly = true;
+  mocks.course = "3ef04715-2be1-4981-a5c1-c84e6b57087c";
+  mocks.legacy = true; mocks.kind = "slider";
+  const run = {enrollmentId:"enrollment",epoch:"0",userId:"actor",courseId:mocks.course,resetAt:null};
+  practiceOverrides.value = {practiceLearner:true, learningRun:run};
+  const tree = render(<CourseLearning />);
+  expect(await screen.findByTestId("open-workbook")).toBeVisible();
+  expect(mocks.slider).not.toHaveBeenCalled();
+  expect(mocks.complete).not.toHaveBeenCalled();
+  for (const patch of [
+    {practiceLearner:false}, {learningRun:null}, {learningRun:{...run,userId:"other"}},
+    {isAdminView:true}, {isOfflineMode:true}, {fileEffectiveUserId:"other"}, {courseDocuments:[]},
+    {managedRtnBridge:{blockOrdinaryTest:true}},
+  ]) {
+    practiceOverrides.value = {practiceLearner:true,learningRun:run,...patch};
+    tree.rerender(<CourseLearning />);
+    expect(screen.queryByTestId("open-workbook")).toBeNull();
+    expect(screen.getByRole("button",{name:"К моим курсам"})).toBeVisible();
+  }
+  expect(mocks.complete).not.toHaveBeenCalled();
+  expect(mocks.submit).not.toHaveBeenCalled();
 });

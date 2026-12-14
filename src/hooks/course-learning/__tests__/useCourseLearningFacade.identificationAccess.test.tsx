@@ -5,7 +5,7 @@ import {useCourseLearning} from '../useCourseLearningFacade';
 import {setOfflineAuthActor} from '@/utils/courseCache';
 const mocks=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),navigate:vi.fn(),enrollment:null as any,toast:{error:vi.fn(),info:vi.fn(),success:vi.fn()}}));
 vi.mock('react-router-dom',()=>({useParams:()=>({courseId:'course'}),useNavigate:()=>mocks.navigate}));
-vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'student'},loading:false})}));
+vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'student'},userRole:'student',loading:false})}));
 vi.mock('@/hooks/use-mobile',()=>({useIsMobile:()=>false}));
 vi.mock('@/hooks/useSwipeGesture',()=>({useSwipeGesture:()=>({current:null})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:mocks.from,rpc:mocks.rpc}}));
@@ -41,6 +41,22 @@ beforeEach(()=>{vi.clearAllMocks();localStorage.clear();setOfflineAuthActor(null
 });
 afterEach(()=>{cleanup();setOfflineAuthActor(null);});
 describe('existing learning rights are independent from newly pending photo evidence',()=>{
+  it('opens practice through the same enrollment without activating any lesson',async()=>{
+    const h=renderHook(()=>useCourseLearning(true));
+    await waitFor(()=>expect(h.result.current.practiceLearner).toBe(true));
+    expect(h.result.current.enrollmentId).toBe('enrollment');
+    expect(h.result.current.currentLesson).toBeUndefined();
+    expect(h.result.current.learningRun?.userId).toBe('student');
+    expect(mocks.rpc.mock.calls.some(([name])=>name==='get_course_learning_snapshot')).toBe(true);
+    expect(mocks.rpc.mock.calls.some(([name])=>/start_test|save_learning/.test(name))).toBe(false);
+  });
+  it('does not turn a practice URL into access to an expired course',async()=>{
+    mocks.enrollment={...mocks.enrollment,expires_at:'2020-01-01T00:00:00Z'};
+    const h=renderHook(()=>useCourseLearning(true));
+    await waitFor(()=>expect(mocks.navigate).toHaveBeenCalledWith('/student'));
+    expect(h.result.current.practiceLearner).toBe(false);
+    expect(h.result.current.learningRun).toBeNull();
+  });
   it('a current active enrollment still opens with pending identity and no selfie approval/grant query',async()=>{const h=renderHook(()=>useCourseLearning());await waitFor(()=>expect(h.result.current.enrollmentId).toBe('enrollment'));expect(h.result.current.course?.title).toBe('Existing course');expect(mocks.navigate).not.toHaveBeenCalled();expect(mocks.from.mock.calls.some(call=>call[0]==='video_identifications')).toBe(false);});
   it('completed enrollment retains existing expired-access compatibility',async()=>{mocks.enrollment={...mocks.enrollment,status:'completed',expires_at:'2020-01-01T00:00:00Z'};const h=renderHook(()=>useCourseLearning());await waitFor(()=>expect(h.result.current.enrollmentId).toBe('enrollment'));expect(mocks.navigate).not.toHaveBeenCalled();});
   it('pending identity cannot create a missing enrollment',async()=>{mocks.enrollment=null;const h=renderHook(()=>useCourseLearning());await waitFor(()=>expect(mocks.navigate).toHaveBeenCalledWith('/student'));expect(h.result.current.enrollmentId).toBeNull();expect(h.result.current.course).toBeNull();});

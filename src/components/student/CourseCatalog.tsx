@@ -28,6 +28,8 @@ interface CatalogCourse {
 interface CourseCatalogProps {
   courses: CatalogCourse[];
   categories: { id: string; name: string; color: string | null }[];
+  practiceLinks?: ReadonlyMap<string,readonly string[]>;
+  onPractice?: (courseId: string) => void;
   onCourseClick: (courseId: string, isEnrolled: boolean) => void;
   enrolledCourses?: {
     id: string;
@@ -54,7 +56,7 @@ interface CourseCatalogProps {
 }
 
 export function CourseCatalog({
-  courses, categories, onCourseClick,
+  courses, categories, onCourseClick, practiceLinks, onPractice,
   enrolledCourses, isVideoIdentified,
   totalProgress = 0, totalTimeSpent = 0, totalCompletedLessons = 0,
   formatTime = (m) => `${Math.floor(m / 60)}ч ${m % 60}м`,
@@ -140,6 +142,8 @@ export function CourseCatalog({
                 completedLessons={course.completedLessons}
                 status={course.status === "completed" ? "completed" : "in_progress"}
                 needsVideoId={!isAdminView && course.skip_video_identification === false && !isVideoIdentified}
+                practiceCodes={!isAdminView && course.status !== "locked" ? practiceLinks?.get(course.id) : undefined}
+                onPractice={onPractice && (() => onPractice(course.id))}
                 onClick={() => onCourseClick(course.id, true)}
               />
             ))}

@@ -1,5 +1,5 @@
 import { classifiedCourseTitle } from "@/lib/courseClassification";
-import { BookOpen, Clock, Lock, CheckCircle2, ShoppingCart, Play, ClipboardCheck, CreditCard, Eye } from "lucide-react";
+import { BookCheck, BookOpen, Clock, Lock, CheckCircle2, ShoppingCart, Play, ClipboardCheck, CreditCard, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ interface CourseCardNewProps {
   status?: "in_progress" | "completed" | "not_enrolled" | "locked" | "pending";
   needsVideoId?: boolean;
   onClick: () => void;
+  practiceCodes?: readonly string[];
+  onPractice?: () => void;
   onBuy?: () => void;
   onEnroll?: () => void;
 }
@@ -28,7 +30,7 @@ interface CourseCardNewProps {
 export function CourseCardNew({
   id, sourceCourseId, title: originalTitle, description, coverImageUrl, categoryName, categoryColor,
   duration, price, progress, totalLessons, completedLessons,
-  status = "not_enrolled", needsVideoId, onClick, onBuy, onEnroll,
+  status = "not_enrolled", needsVideoId, onClick, onBuy, onEnroll, practiceCodes, onPractice,
 }: CourseCardNewProps) {
   const title = classifiedCourseTitle(originalTitle, id, sourceCourseId);
   const isEnrolled = status === "in_progress" || status === "completed";
@@ -104,6 +106,15 @@ export function CourseCardNew({
             )}
           </div>
 
+          {isEnrolled && onPractice && !!practiceCodes?.length && (
+            <Button type="button" variant="outline" size="sm" className="mb-1.5 h-auto min-h-9 w-full gap-1.5 whitespace-normal py-2"
+              onClick={event => { event.stopPropagation(); onPractice(); }}>
+              <BookCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 break-words">Обучающий тренажёр
+                <span className="block text-xs font-normal text-muted-foreground">{practiceCodes.join(" · ")}</span>
+              </span>
+            </Button>
+          )}
           {/* Action buttons */}
           {status === "pending" ? (
             <Button size="sm" className="w-full gap-1.5" variant="outline" disabled>

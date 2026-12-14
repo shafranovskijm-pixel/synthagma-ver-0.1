@@ -39,7 +39,7 @@ export function parseContentToBlocks(content: string): ContentBlock[] {
   return parseLessonContent(content);
 }
 
-export function useCourseLearning() {
+export function useCourseLearning(practiceOnly = false) {
   const { courseId } = useParams();
   const { user, userRole, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ export function useCourseLearning() {
   const adminView = adminViewRef.current;
   const isAdminView = adminView !== null;
   const effectiveUserId = adminView?.userId || user?.id;
-  const identityKey = JSON.stringify([user?.id, effectiveUserId, courseId, isAdminView, !!authLoading, captureOfflineActor(user?.id)]);
+  const identityKey = JSON.stringify([user?.id, effectiveUserId, courseId, isAdminView, practiceOnly, !!authLoading, captureOfflineActor(user?.id)]);
   const identityRef = useRef({ key: identityKey, generation: 0 });
   if (identityRef.current.key !== identityKey) identityRef.current = { key: identityKey, generation: identityRef.current.generation + 1 };
   const requestRef = useRef(0);
@@ -155,7 +155,9 @@ export function useCourseLearning() {
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackSending, setFeedbackSending] = useState(false);
 
-  const baseLesson = privateVisible ? lessons[currentLessonIndex] : undefined;
+  // Direct practice keeps the course's normal access and reset checks, but
+  // the lesson player, test and time tracker must have no current lesson.
+  const baseLesson = privateVisible && !practiceOnly ? lessons[currentLessonIndex] : undefined;
   // Merge lazy-loaded content into currentLesson so all downstream consumers
   // (TTS, chat, slider viewer) read a normal lesson shape.
   const currentLesson = baseLesson
@@ -215,12 +217,13 @@ export function useCourseLearning() {
   }, [user?.id]);
 
   useEffect(() => {
+    if (practiceOnly) return;
     const cur = lessons[currentLessonIndex];
     if (!cur) return;
     if (cur.content == null && lessonContents[cur.id] === undefined) void loadLessonContent(cur.id);
     const next = lessons[currentLessonIndex + 1];
     if (next && next.content == null && lessonContents[next.id] === undefined) void loadLessonContent(next.id);
-  }, [currentLessonIndex, lessons, lessonContents, loadLessonContent]);
+  }, [practiceOnly, currentLessonIndex, lessons, lessonContents, loadLessonContent]);
 
 
 
@@ -250,7 +253,7 @@ export function useCourseLearning() {
   };
 
   const saveLessonTime = useCallback(async (lessonId?: string) => {
-    if (isAdminView) return;
+    if (isAdminView || practiceOnly) return;
     const lid = lessonId || currentLesson?.id, captured = captureProgress();
     if (!lid || !captured) return;
     const elapsed = Math.floor((Date.now() - lessonStartTimeRef.current) / 1000);
@@ -259,7 +262,7 @@ export function useCourseLearning() {
     try {
       await saveOwnLearningProgress(captured.run, lid, { seconds: elapsed });
     } catch (error) { if (captured.current()) await handleProgressReset(error); }
-  }, [currentLesson?.id, user?.id, enrollmentId, isAdminView, learningRun, isOfflineMode, privateVisible]);
+  }, [currentLesson?.id, user?.id, enrollmentId, isAdminView, learningRun, isOfflineMode, privateVisible, practiceOnly]);
 
   const handleCourseCompletion = async (_testScoreData?: { score: number; max: number }) => {
     if (isAdminView) return; // never complete the student's course in admin view
@@ -889,6 +892,7 @@ export function useCourseLearning() {
   const getLessonIcon = (type: string) => type;
 
   return {
+    practiceLearner: privateVisible && userRole === "student" && !isAdminView && !isOfflineMode,
     course: privateVisible ? course : null, lessons: privateVisible ? lessons : [], currentLesson: privateVisible ? currentLesson : undefined,
     currentLessonIndex, loading: !!authLoading || (!!user && (loading || settledGeneration !== identityRef.current.generation)), enrollmentId: privateVisible ? enrollmentId : null,
     retryOpen: failedOpen === identityRef.current.generation && !privateVisible && user && !authLoading ? () => {
