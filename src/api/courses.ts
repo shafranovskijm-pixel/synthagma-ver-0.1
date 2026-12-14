@@ -256,15 +256,30 @@ async function prepareDraftPractice(course: {
   const resolve = (rows: PracticeHeader[]) => availableWorkbooks(course.id,
     rows.map(d => ({...d,documentType:d.type})), course.title, course.source_course_id);
   const direct = course.id.toLowerCase() === origin;
-  // A single edition needs just one scoped read. For versioned packs, first
-  // choose the local head of each area without downloading past answer banks.
+  // Match the learner's full set of visible names before applying the stricter
+  // copy policy. Otherwise an ineligible namesake could silently resolve a
+  // conflict and reactivate an area that the learner cannot open.
+  const copyHeaders = async () => {
+    const {data, error, count} = await supabase.from("course_documents").select(practiceHeader, {count:"exact"})
+      .eq("course_id", course.id).eq("type", WORKBOOK_TYPE).eq("visible_to_students", true)
+      .is("file_url", null).is("library_document_id", null).is("library_category", null);
+    if (error || !data || data.length !== count) throw new PracticeCopyError(false);
+    return data;
+  };
+  const selectEligible = (rows: PracticeHeader[]) => {
+    const allowed = new Set(rows.filter(d => isLocalPractice(d, course.id, WORKBOOK_TYPE)).map(d => d.id));
+    return resolve(rows).filter(r => allowed.has(r.document))
+      .map(r => r.readingDocument && !allowed.has(r.readingDocument) ? {...r, readingDocument:undefined} : r);
+  };
+  // Direct, single-edition originals keep their one scoped read. Read only
+  // metadata to identify current areas in copies and multi-edition packs.
   let selected: PracticeHeader[] | undefined;
   let releases: ReturnType<typeof availableWorkbooks> = [];
-  if (expected.some(r => "supersedes" in r)) {
-    const {data, error} = await scoped(practiceHeader);
+  if (!direct || expected.some(r => "supersedes" in r)) {
+    const {data, error} = direct ? await scoped(practiceHeader) : {data:await copyHeaders(), error:null};
     if (error || !data) throw new PracticeCopyError(false);
-    const headers = data.filter(d => isLocalPractice(d, course.id, WORKBOOK_TYPE));
-    releases = resolve(headers);
+    const headers = direct ? data.filter(d => isLocalPractice(d, course.id, WORKBOOK_TYPE)) : data;
+    releases = selectEligible(headers);
     if (releases.some(r => r.label && !headers.some(d => d.id === r.document && d.name === r.label))) {
       throw new PracticeCopyError(false);
     }
@@ -297,6 +312,18 @@ async function prepareDraftPractice(course: {
     const body = getBody(release.document, release.label);
     const extra = release.readingDocument ? getBody(release.readingDocument) : undefined;
     await readWorkbook(body, release, extra);
+  }
+  // A conflicting module or download may have appeared while loading the
+  // selected bodies. Check lightweight headers again before the first write.
+  if (!direct && selected?.length) {
+    const latest = await copyHeaders();
+    const current = selectEligible(latest);
+    if (current.length !== releases.length || !releases.every(r => current.some(now =>
+      now.code === r.code && now.document === r.document && now.readingDocument === r.readingDocument)) ||
+      !selected.every(h => latest.some(d => d.id === h.id && d.name === h.name &&
+        d.sort_order === h.sort_order && d.updated_at === h.updated_at))) {
+      throw new PracticeCopyError(false);
+    }
   }
   // Compare areas, not the number of files. Archive versions and reading
   // supplements must never count as additional areas with answer checking.

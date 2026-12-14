@@ -41,7 +41,7 @@ vi.mock('@/integrations/supabase/client', () => ({
           if (!inserted) state.reads.push({columns,filters,ids:rows.map(d=>d.id)});
           else state.returned=columns;
           const values=rows.map(row=>Object.fromEntries(columns.map(k=>[k,row[k]])));
-          return {data:state.reply(values,inserted ? "insert" : columns.includes("description") ? "bodies" : "headers"),error:null};
+          return {count:rows.length,data:state.reply(values,inserted ? "insert" : columns.includes("description") ? "bodies" : "headers"),error:null};
         }
         const stage = table + (inserted ? '.insert' : '.read');
         if (state.fault === stage) return { data: null, error: { message: 'denied' } };
@@ -186,12 +186,20 @@ describe("practice inside local drafts",()=>{
   it.each([false,true])("fetches only the selected oil edition, local copy = %s",async local=>{
     const {id,latest}=oilEditions(local);
     await duplicateCourse(id);
-    expect(state.reads).toHaveLength(2);
-    expect(state.reads[0].columns).not.toContain('description');
-    for(const call of state.reads) expect(call.filters).toMatchObject({
-      course_id:id,type:"practice_workbook_v1",visible_to_students:true,allow_download:false,
-      file_url:null,library_document_id:null,library_category:null,module_id:null,
-    });
+    expect(state.reads).toHaveLength(local ? 3 : 2);
+    expect(state.reads.filter(call=>call.columns.includes("description"))).toHaveLength(1);
+    for(const call of state.reads) {
+      expect(call.filters).toMatchObject({
+        course_id:id,type:"practice_workbook_v1",visible_to_students:true,
+        file_url:null,library_document_id:null,library_category:null,
+      });
+      if (!local || call.columns.includes("description")) {
+        expect(call.filters).toMatchObject({allow_download:false,module_id:null});
+      } else {
+        expect(call.filters).not.toHaveProperty("allow_download");
+        expect(call.filters).not.toHaveProperty("module_id");
+      }
+    }
     expect(state.reads[1].ids).toEqual([local?"local-"+latest.document:latest.document]);
     expect(state.verify).toHaveBeenCalledExactlyOnceWith(latest.sha256,expect.objectContaining({course:id}),undefined);
     expect(state.writes.find(w=>w.table==="course_documents")?.payload).toHaveLength(1);
@@ -200,6 +208,14 @@ describe("practice inside local drafts",()=>{
   it("refuses a substituted direct label before loading the body",async()=>{
     state.materials[0].name="Unrelated";
     await expect(duplicateCourse(source)).rejects.toMatchObject({draftCreated:false});
+    expect(state.reads).toHaveLength(1);
+    expect(state.reads[0].columns).not.toContain("description");
+    expect(state.writes).toHaveLength(0);
+  });
+  it("refuses an incomplete view of local headers without retrieving any workbook",async()=>{
+    const {id}=oilEditions(true);
+    state.reply=(rows,stage)=>stage==="headers"?rows.slice(1):rows;
+    await expect(duplicateCourse(id)).rejects.toMatchObject({draftCreated:false});
     expect(state.reads).toHaveLength(1);
     expect(state.reads[0].columns).not.toContain("description");
     expect(state.writes).toHaveLength(0);
@@ -310,6 +326,51 @@ describe("practice inside local drafts",()=>{
     state.failBatch=true;
     await expect(duplicateCourse(source,undefined,warning)).rejects.toMatchObject({draftCreated:true});
     expect(warning).not.toHaveBeenCalled();
+  });
+  it.each([{module_id:"other-module"},{allow_download:true},{allow_download:null}])(
+    "does not reactivate an ambiguous area from a second copy with a conflicting header %j", async conflict=>{
+      const original="3ef04715-2be1-4981-a5c1-c84e6b57087c";
+      state.original={...state.original,id:"local",source_course_id:original,
+        title:"Требования промышленной безопасности к подъёмным сооружениям (копия)"};
+      const base=state.materials[0];
+      const areas=releaseIndex.filter(r=>r.course===original);
+      const blocked=areas.find(r=>r.code==="Б.9.3")!;
+      state.materials=areas.map(r=>({...base,course_id:"local",name:r.label,id:"copy-"+r.document}));
+      state.materials.push({...base,course_id:"local",id:"shadow",name:blocked.label,...conflict});
+      const warning=vi.fn();
+      const clock=vi.spyOn(Date,"now").mockReturnValue(Date.parse("2026-12-14"));
+      try {
+        const copy=await duplicateCourse("local",undefined,warning);
+        expect(copy).toMatchObject({is_published:false,source_course_id:original});
+        expect(warning).toHaveBeenCalledExactlyOnceWith("Не перенесены тренажёры Б.9.3.");
+        const written=state.writes.find(w=>w.table==="course_documents")!.payload as unknown as Row[];
+        expect(written.map(d=>d.name).sort()).toEqual(areas.filter(r=>r!==blocked).map(r=>r.label).sort());
+        const bodies=state.reads.filter(q=>q.columns.includes("description"));
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0].ids).not.toContain("shadow");
+        expect(bodies[0].ids).not.toContain("copy-"+blocked.document);
+      } finally { clock.mockRestore(); }
+    });
+  it.each([{library_category:"library"},{library_document_id:"ref"},{visible_to_students:false},
+    {course_id:"other"},{file_url:"external"},{type:"pdf"}])(
+    "keeps assignments when a similar row is outside the learner view %j",async patch=>{
+      const {id,latest}=oilEditions(true);
+      const current=state.materials.find(d=>d.course_id===id && d.name===latest.label)!;
+      state.materials.push({...current,id:"shadow",...patch});
+      const copy=await duplicateCourse(id);
+      expect(copy).toMatchObject({is_published:false, source_course_id:source});
+      expect(state.verify).toHaveBeenCalledExactlyOnceWith(latest.sha256,expect.objectContaining({course:id}),undefined);
+      expect(state.reads.flatMap(q=>q.ids)).not.toContain("shadow");
+    });
+  it("rejects a new module conflict during the body read before writing a draft",async()=>{
+    const {id,latest}=oilEditions(true);
+    const current=state.materials.find(d=>d.course_id===id && d.name===latest.label)!;
+    state.reply=(rows,stage)=>{
+      if(stage==="bodies") state.materials.push({...current,id:"shadow",module_id:"other-module"});
+      return rows;
+    };
+    await expect(duplicateCourse(id)).rejects.toMatchObject({draftCreated:false});
+    expect(state.writes).toHaveLength(0);
   });
   it.each(["absent","ambiguous","current","expired"])("reports coverage for %s lifting material in a local copy", async scenario=>{
     const original="3ef04715-2be1-4981-a5c1-c84e6b57087c";
