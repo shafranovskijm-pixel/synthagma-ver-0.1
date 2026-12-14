@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { Company, CompanyStudent } from "./useCompaniesManager";
@@ -14,6 +14,15 @@ interface AvailableStudent {
   email: string;
   company_id: string | null;
   company_name: string | null;
+}
+
+interface CompanyCourse {
+  id: string;
+  title: string;
+  organization_id: string;
+  source_course_id: string | null;
+  category_id: string | null;
+  is_published: boolean;
 }
 
 const ENROLLMENT_BATCH_SIZE = 100;
@@ -39,7 +48,9 @@ export function useCompanyStudentsManager(organizationId: string) {
   // Bulk enroll to courses dialog
   const [showBulkEnrollDialog, setShowBulkEnrollDialog] = useState(false);
   const [selectedCompanyForEnroll, setSelectedCompanyForEnroll] = useState<Company | null>(null);
-  const [availableCourses, setAvailableCourses] = useState<{ id: string; title: string; is_published: boolean }[]>([]);
+  const [courseRows, setCourseRows] = useState<CompanyCourse[]>([]);
+  const availableCourses = courseRows.filter(c => c.organization_id === organizationId && c.is_published);
+  const courseRequest = useRef(0);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const [isLoadingCourses, setIsLoadingCourses] = useState(false);
   const [isEnrolling, setIsEnrolling] = useState(false);
@@ -151,21 +162,34 @@ export function useCompanyStudentsManager(organizationId: string) {
     }
   };
 
+  useEffect(() => {
+    setShowBulkEnrollDialog(false);
+    setSelectedCompanyForEnroll(null);
+    setSelectedCourseIds([]);
+    setCourseRows([]);
+    setIsLoadingCourses(false);
+    return () => { courseRequest.current++; };
+  }, [organizationId]);
+
   const fetchAvailableCourses = useCallback(async () => {
+    const request = ++courseRequest.current;
+    setCourseRows([]);
     setIsLoadingCourses(true);
     try {
       const { data, error } = await supabase
         .from("courses")
-        .select("id, title, is_published")
+        .select("id, organization_id, title, source_course_id, category_id, is_published")
         .eq("organization_id", organizationId)
+        .eq("is_published", true)
         .order("title");
 
+      if (request !== courseRequest.current) return;
       if (error) throw error;
-      setAvailableCourses(data || []);
-    } catch (error) {
-      console.error("Error fetching courses:", error);
+      setCourseRows(data ?? []);
+    } catch {
+      if (request === courseRequest.current) toast.error("Не удалось загрузить курсы. Откройте список ещё раз.");
     } finally {
-      setIsLoadingCourses(false);
+      if (request === courseRequest.current) setIsLoadingCourses(false);
     }
   }, [organizationId]);
 
@@ -177,18 +201,41 @@ export function useCompanyStudentsManager(organizationId: string) {
   };
 
   const enrollCompanyToCourses = async () => {
-    if (!selectedCompanyForEnroll || selectedCourseIds.length === 0) {
+    if (isEnrolling || isLoadingCourses || !showBulkEnrollDialog) return;
+    const selected = availableCourses.filter(course => selectedCourseIds.includes(course.id));
+    if (!selectedCompanyForEnroll || !selected.length || selected.length !== selectedCourseIds.length) {
       toast.error("Выберите курсы");
       return;
     }
 
     setIsEnrolling(true);
     try {
+      // Recheck before any insert. A draft or reclassified copy requires a fresh choice.
+      const request = courseRequest.current;
+      for (let i = 0; i < selected.length; i += ENROLLMENT_BATCH_SIZE) {
+        const batch = selected.slice(i, i + ENROLLMENT_BATCH_SIZE);
+        const { data, error } = await supabase.from("courses")
+          .select("id, title, organization_id, source_course_id, is_published")
+          .eq("organization_id", organizationId).eq("is_published", true)
+          .in("id", batch.map(c => c.id));
+        if (request !== courseRequest.current) return;
+        if (error) throw error;
+        if (!batch.every(c => data?.some(row => row.id === c.id && row.title === c.title &&
+            row.organization_id === organizationId && row.is_published && row.source_course_id === c.source_course_id))) {
+          setSelectedCourseIds([]);
+          toast.error("Список курсов изменился. Выберите опубликованные курсы заново.");
+          await fetchAvailableCourses();
+          return;
+        }
+      }
       // Get all students from this company
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
         .select("user_id")
+        .eq("organization_id", organizationId)
         .eq("company_id", selectedCompanyForEnroll.id);
+
+      if (request !== courseRequest.current) return;
 
       if (profilesError) throw profilesError;
 
@@ -211,6 +258,7 @@ export function useCompanyStudentsManager(organizationId: string) {
             .eq("course_id", courseId)
             .in("user_id", userIdChunk);
 
+          if (request !== courseRequest.current) return;
           if (existingError) throw existingError;
           for (const row of existing || []) existingUserIds.add(row.user_id);
         }
@@ -226,7 +274,9 @@ export function useCompanyStudentsManager(organizationId: string) {
               progress: 0,
             }));
 
+          if (request !== courseRequest.current) return;
           await insertEnrollmentsVerified(missingRows);
+          if (request !== courseRequest.current) return;
           enrolledCount += missingRows.length;
         }
       }
@@ -321,6 +371,7 @@ export function useCompanyStudentsManager(organizationId: string) {
       }
     },
     toggleCourseSelection: (courseId: string) => {
+      if (isEnrolling || isLoadingCourses || !availableCourses.some(c => c.id === courseId)) return;
       setSelectedCourseIds((prev) =>
         prev.includes(courseId)
           ? prev.filter((id) => id !== courseId)

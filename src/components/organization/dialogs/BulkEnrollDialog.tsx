@@ -1,4 +1,7 @@
 import { classifiedCourseTitle } from "@/lib/courseClassification";
+import { matchesEnrollmentCourse, PracticeCaption, useEnrollmentPractice } from "./EnrollmentPractice";
+import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -31,6 +34,7 @@ interface Course {
 
 interface BulkEnrollDialogProps {
   open: boolean;
+  organizationId?: string | null;
   onOpenChange: (open: boolean) => void;
   company: Company | null;
   courses: Course[];
@@ -45,6 +49,7 @@ interface BulkEnrollDialogProps {
 
 export function BulkEnrollDialog({
   open,
+  organizationId,
   onOpenChange,
   company,
   courses,
@@ -53,10 +58,15 @@ export function BulkEnrollDialog({
   isEnrolling,
   onToggleCourse,
   onEnroll,
-  categories = [],
   getCategoryById = () => undefined }: BulkEnrollDialogProps) {
+  const [search, setSearch] = useState("");
+  useEffect(() => { setSearch(""); }, [open, organizationId, company?.id]);
+  const practice = useEnrollmentPractice(open && !isLoading, organizationId, courses);
+  const visible = courses.filter(c => matchesEnrollmentCourse(c, search, practice.codes));
+  const validSelection = selectedCourseIds.length > 0 &&
+    selectedCourseIds.every(id => courses.some(c => c.id === id && c.is_published));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!isEnrolling) onOpenChange(value); }}>
       <DialogContent className="rounded-2xl max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="font-display flex items-center gap-2">
@@ -69,6 +79,9 @@ export function BulkEnrollDialog({
         </DialogHeader>
 
         <div className="py-4 space-y-4 flex-1 overflow-hidden flex flex-col">
+          <Input aria-label="Поиск курсов" placeholder="Название или шифр, например Б.9.3"
+            value={search} disabled={isLoading || isEnrolling} onChange={e => setSearch(e.target.value)} />
+          {practice.notice && <p role="status" className="text-sm text-muted-foreground">{practice.notice}</p>}
           {selectedCourseIds.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 bg-orange-500/10 rounded-lg w-fit">
               <Check className="w-4 h-4 text-orange-500" />
@@ -81,51 +94,42 @@ export function BulkEnrollDialog({
               <div className="flex items-center justify-center py-12">
                 <SigmaSpinner size="lg" />
               </div>
-            ) : courses.length === 0 ? (
+            ) : !courses.some(c => c.is_published) ? (
               <div className="text-center py-12 text-muted-foreground">
                 <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
                 <p>Нет доступных курсов</p>
               </div>
             ) : (
               <CourseGroupedList
-                courses={courses}
+                courses={visible}
                 getCategoryById={getCategoryById}
-                emptyMessage="Нет доступных курсов"
+                emptyMessage={practice.notice || "Курсы не найдены"}
                 renderCourse={(course) => {
                   const isSelected = selectedCourseIds.includes(course.id);
                   return (
-                    <div
+                    <label
                       key={course.id}
                       className={`flex items-center gap-4 p-4 hover:bg-secondary/50 transition-colors cursor-pointer rounded-xl ${
                         isSelected ? "bg-orange-500/5" : ""
                       }`}
-                      onClick={() => onToggleCourse(course.id)}
                     >
                       <Checkbox
+                        disabled={isEnrolling}
+                        aria-label={classifiedCourseTitle(course.title, course.id, course.source_course_id)}
                         checked={isSelected}
                         onCheckedChange={() => onToggleCourse(course.id)}
                       />
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center">
+                      <span className="flex min-w-0 items-center gap-3 flex-1">
+                        <span className="w-10 h-10 shrink-0 rounded-lg bg-orange-500/10 flex items-center justify-center">
                           <BookOpen className="w-5 h-5 text-orange-500" />
-                        </div>
-                        <div>
-                          <div className="font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {course.is_published ? "Опубликован" : "Черновик"}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs px-2 py-1 rounded-full ${
-                          course.is_published
-                            ? "bg-sigma-green/10 text-sigma-green"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {course.is_published ? "Активный" : "Неактивный"}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</span>
+                          <PracticeCaption codes={practice.codes.get(course.id)} />
+                        </span>
                       </span>
-                    </div>
+                      <span className="text-xs px-2 py-1 rounded-full bg-sigma-green/10 text-sigma-green">Опубликован</span>
+                    </label>
                   );
                 }}
               />
@@ -137,6 +141,7 @@ export function BulkEnrollDialog({
           <Button
             variant="outline"
             className="rounded-xl"
+            disabled={isEnrolling}
             onClick={() => onOpenChange(false)}
           >
             Отмена
@@ -144,7 +149,7 @@ export function BulkEnrollDialog({
           <Button
             className="btn-gradient rounded-xl gap-2"
             onClick={onEnroll}
-            disabled={selectedCourseIds.length === 0 || isEnrolling}
+            disabled={!validSelection || isLoading || isEnrolling}
           >
             {isEnrolling ? (
               <>

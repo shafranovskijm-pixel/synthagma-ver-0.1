@@ -1,4 +1,5 @@
-import { classifiedCourseTitle, matchesClassifiedCourse } from "@/lib/courseClassification";
+import { classifiedCourseTitle } from "@/lib/courseClassification";
+import { matchesEnrollmentCourse, PracticeCaption, useEnrollmentPractice } from "./EnrollmentPractice";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ export interface StudentCourseEnrollmentResult {
 
 interface Props {
   open: boolean;
+  organizationId?: string | null;
   onOpenChange: (open: boolean) => void;
   courses: { id: string; source_course_id?: string | null; title: string; is_published: boolean; category_id?: string | null }[];
   sourceIdByCourseId?: ReadonlyMap<string, string | null | undefined>;
@@ -26,13 +28,14 @@ interface Props {
 }
 
 /** A separate dialog keeps the shared many-students / one-course flow unchanged. */
-export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, sourceIdByCourseId, getCategoryById, isEnrolling, results, onEnroll }: Props) {
+export function StudentCoursesEnrollDialog({ open, organizationId, onOpenChange, courses, sourceIdByCourseId, getCategoryById, isEnrolling, results, onEnroll }: Props) {
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const practice = useEnrollmentPractice(open, organizationId, courses);
   const eligibleCourses = courses.filter(course => course.is_published && !results.some(result => result.courseId === course.id && result.confirmed));
   const eligibleIds = new Set(eligibleCourses.map(course => course.id));
   const selection = selectedIds.filter(id => eligibleIds.has(id));
-  const visibleCourses = eligibleCourses.filter(course => matchesClassifiedCourse(course.title, search.trim(), course.id, course.source_course_id));
+  const visibleCourses = eligibleCourses.filter(course => matchesEnrollmentCourse(course, search.trim(), practice.codes));
 
   useEffect(() => {
     const confirmedIds = new Set(results.filter(result => result.confirmed).map(result => result.courseId));
@@ -53,6 +56,7 @@ export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, source
           <DialogDescription>Отметьте один или несколько курсов. Уже назначенные курсы повторно не добавляются.</DialogDescription>
         </DialogHeader>
         <Input aria-label="Поиск курсов" placeholder="Поиск курса..." value={search} disabled={isEnrolling} onChange={event => setSearch(event.target.value)} />
+        {practice.notice && <p role="status" className="text-sm text-muted-foreground">{practice.notice}</p>}
         <div className="flex items-center justify-between gap-2 text-sm">
           <span aria-live="polite">Выбрано курсов: {selection.length}</span>
           <Button variant="ghost" size="sm" disabled={isEnrolling || visibleCourses.length === 0} onClick={() => {
@@ -65,7 +69,10 @@ export function StudentCoursesEnrollDialog({ open, onOpenChange, courses, source
           <CourseGroupedList courses={visibleCourses} getCategoryById={getCategoryById} emptyMessage="Доступных новых курсов не найдено" renderCourse={course => (
             <label key={course.id} className={`flex items-center gap-3 rounded-lg p-3 ${selection.includes(course.id) ? "bg-primary/10" : "hover:bg-secondary/50"} ${isEnrolling ? "opacity-60" : "cursor-pointer"}`}>
               <Checkbox checked={selection.includes(course.id)} disabled={isEnrolling} onCheckedChange={() => toggle(course.id)} aria-label={classifiedCourseTitle(course.title, course.id, course.source_course_id)} />
-              <span className="text-sm font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium">{classifiedCourseTitle(course.title, course.id, course.source_course_id)}</span>
+                <PracticeCaption codes={practice.codes.get(course.id)} />
+              </span>
             </label>
           )} />
         </div>
