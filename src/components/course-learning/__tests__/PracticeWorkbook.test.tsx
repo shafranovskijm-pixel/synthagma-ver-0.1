@@ -4,6 +4,7 @@ import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
@@ -37,6 +38,71 @@ it("commits a list filter only on opening a row and preserves the current answer
   click("К списку");
   expect(screen.getByRole("button",{name:"Без ответа"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByText("Здесь пока нет вопросов.")).toBeVisible();
+});
+
+const sourceEdition = (hash: string) => {
+  const release = releaseIndex.find(r => r.sha256 === hash)!;
+  return {area: release, release, switchTo: vi.fn()};
+};
+
+it("reveals the relevant paragraph after grading only and keeps the section link",()=>{
+  const edition = sourceEdition("a643bb89b199bcc986d54d16374ae08e12cf053e240cd61fc72a2ebdaa9ba7f9");
+  const ref = {"url":"https://www.consultant.ru/document/cons_doc_LAW_15234/3b668215163e75b4b35ed3e0c0286007fd4ddfbd/","citation":"116-ФЗ, ст. 9, п. 1"};
+  const exercise = {...single, sourceNumber:5, sources:[ref]};
+  render(<Drill book={{...book,code:"Б.7",cards:[exercise]}} edition={edition}/>);
+  expect(screen.queryByText(/Фрагмент закона/)).toBeNull();
+  expect(screen.queryByText(/приборов и систем контроля/)).toBeNull();
+  fireEvent.click(screen.getByLabelText("Первый"));
+  click("Проверить ответ");
+  expect(screen.getByRole("link",{name:ref.citation})).toHaveAttribute("href",ref.url);
+  expect(screen.getByText(/приборов и систем контроля/)).not.toBeVisible();
+  fireEvent.click(screen.getByText(/Фрагмент закона/));
+  expect(screen.getByText(/приборов и систем контроля/)).toBeVisible();
+  expect(screen.getByText(/pravo.gov.ru от 28.11.2026/)).toBeVisible();
+  expect(screen.queryByText(/вести учет аварий/)).toBeNull();
+});
+
+it("uses the exact edition, question, section and label even for identical citations",()=>{
+  const hash = "a643bb89b199bcc986d54d16374ae08e12cf053e240cd61fc72a2ebdaa9ba7f9";
+  const ref = {"url":"https://www.consultant.ru/document/cons_doc_LAW_15234/3b668215163e75b4b35ed3e0c0286007fd4ddfbd/","citation":"116-ФЗ, ст. 9, п. 1"};
+  expect(sourceGuide("10d100191182c188aa81e7e1eaf5f36db74761ae8c678f8f22c4b26e660a5c39",5,ref)).toMatchObject({kind:"law",paragraphs:[expect.any(String),expect.stringContaining("вести учет аварий")]});
+  expect(sourceGuide(hash,6,ref)).toBeUndefined();
+  expect(sourceGuide(undefined,5,ref)).toBeUndefined();
+  expect(sourceGuide("0".repeat(64),5,ref)).toBeUndefined();
+  expect(sourceGuide(hash,5,{...ref,url:ref.url+"?other"})).toBeUndefined();
+  expect(sourceGuide(hash,5,{...ref,citation:ref.citation+"а"})).toBeUndefined();
+});
+
+it("adds pages for each relevant document after a correct response",()=>{
+  const edition = sourceEdition("1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61");
+  const sources = [{"url":"https://www.consultant.ru/document/cons_doc_LAW_372483/601cbc4c9b1a8f59351e55befd3cdb760cbb1452/","citation":"Правила № 528, п. 27"},{"url":"https://www.consultant.ru/document/cons_doc_LAW_372483/5dc0a3e602ba215d47a65b9f3b14a846f6e0799f/","citation":"Правила № 528, пп. 2–4"},{"url":"https://www.consultant.ru/document/cons_doc_LAW_372483/111d7ff61a9ca79dafe5444acb983b8edba3cc39/","citation":"Правила № 528, п. 21"}];
+  const exercise = {...single,sourceNumber:395,sources};
+  render(<Drill book={{...book,code:"Б.2.1",cards:[exercise]}} edition={edition}/>);
+  expect(screen.queryByRole("link",{name:/Приказ № 528/})).toBeNull();
+  fireEvent.click(screen.getByLabelText("Второй")); click("Проверить ответ");
+  expect(screen.getAllByRole("link",{name:/Приказ № 528, PDF/}).map(a=>a.getAttribute("href"))).toEqual(
+    [15,2,3,4,12,13].map(n=>"http://publication.pravo.gov.ru/file/pdf?eoNumber=0001202012280041#page="+n));
+});
+
+it("preserves both ungraded references without directing learners to the superseded PDF",()=>{
+  const edition = sourceEdition("1c31190f82dd8f134abdcc90c40a192042c4aa6e12949c6740d3e4887ea1ea61");
+  const note = readingNoteFor(edition.release.sha256,2)!;
+  render(<Drill edition={edition} book={{...book,code:"Б.2.1",cards:[{number:1,sourceNumber:2,prompt:"Разбор",page:2,note}]}}/>);
+  expect(screen.getByText(/Только для чтения.*В статистику/)).toBeVisible();
+  for(const ref of note.sources) expect(screen.getByRole("link",{name:ref.citation})).toHaveAttribute("href",ref.url);
+  expect(screen.getAllByRole("link",{name:/PDF, страница/}).map(a=>a.getAttribute("href"))).toEqual(
+    [4,5].map(n=>"http://publication.pravo.gov.ru/file/pdf?eoNumber=0001202009180021#page="+n));
+  expect(screen.queryByRole("button",{name:"Проверить ответ"})).toBeNull();
+});
+
+it("keeps the scope of the exception in the read-only article 7 extract",()=>{
+  const edition = sourceEdition("60dbcfde0718ad34a39200f4d8f48433ec3bc3ff964e6c532dcee90c8482cb92");
+  const note=readingNoteFor(edition.release.sha256,49)!;
+  render(<Drill edition={edition} book={{...book,code:"Б.9.1",cards:[{number:1,sourceNumber:49,prompt:"Разбор",page:6,note}]}}/>);
+  fireEvent.click(screen.getByText(/Фрагмент закона/));
+  expect(screen.getByText(/^2\. Если техническим регламентом/)).toBeVisible();
+  expect(screen.getByText(/^при отсутствии в технической документации/)).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Проверить ответ"})).toBeNull();
 });
 
 // The hook supplies internal slots, whereas the learner sees PDF question numbers.

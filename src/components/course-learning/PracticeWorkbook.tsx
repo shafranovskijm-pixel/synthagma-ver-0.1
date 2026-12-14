@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ExternalLink, List, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
 import {
@@ -361,6 +362,30 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     recordResult(card.number, matchesSolution(card, selected));
   };
   const linkStyle = "inline-flex max-w-full items-center gap-1 break-words text-sm text-primary dark:text-foreground underline underline-offset-4";
+  const renderSource = (ref: { citation: string; url: string }) => {
+    const guide = sourceGuide(edition?.release.sha256, sourceNo(card), ref);
+    const scan = guide?.kind === "pdf" ? guide : sourcePages(ref);
+    return <div key={JSON.stringify([current, ref.url, ref.citation])} className="flex flex-wrap items-center gap-x-3">
+      <a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">
+        {ref.citation}<ExternalLink size={14} className="shrink-0"/>
+      </a>
+      {scan && <span className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        {scan.label}
+        {scan.pages.map(page => <a key={page} className={cn(linkStyle, "min-h-7 whitespace-nowrap")}
+          href={scan.pdf + "#page=" + page} target="_blank" rel="noopener noreferrer"
+          aria-label={scan.title + ", PDF, страница " + page}>с. {page}</a>)}
+      </span>}
+      {guide?.kind === "law" && <details className="w-full text-sm">
+        <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">
+          Фрагмент закона<span className="sr-only"> · {ref.citation}</span>
+        </summary>
+        <div className="space-y-2 border-l-2 border-primary/30 pl-3 leading-relaxed">
+          <p className="text-xs text-muted-foreground">{guide.label}</p>
+          {guide.paragraphs.map((text, i) => <p key={i}>{text}</p>)}
+        </div>
+      </details>}
+    </div>;
+  };
   return <>
     {edition && <EditionBar {...edition} expired={expired}/>}
     <div className="shrink-0 border-b px-4 py-2 sm:px-6">
@@ -456,25 +481,12 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
             <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
             <p className="whitespace-pre-wrap">{card.why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
-            {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}
+            {card.sources.map(renderSource)}
           </div>}
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
             <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
-            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref => {
-              const scan = sourcePages(ref);
-              return <div key={ref.url+ref.citation} className="flex flex-wrap items-center gap-x-3">
-                <a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">
-                  {ref.citation}<ExternalLink size={14} className="shrink-0"/>
-                </a>
-                {scan && <span className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                  {scan.label}
-                  {scan.pages.map(page => <a key={page} className={cn(linkStyle, "min-h-7 whitespace-nowrap")}
-                    href={scan.pdf + "#page=" + page} target="_blank" rel="noopener noreferrer"
-                    aria-label={scan.title + ", PDF, страница " + page}>с. {page}</a>)}
-                </span>}
-              </div>;
-            })}</>}
+            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(renderSource)}</>}
           </div>
           {example && <ReadingExample key={example.id} example={example}
             onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
