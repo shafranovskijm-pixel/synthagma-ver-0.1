@@ -428,6 +428,7 @@ export function StudentDetailsTab() {
 
       {addCourseOpen && organizationId && canAssignCourse && (
         <StudentCoursesEnrollDialog
+          organizationId={organizationId}
           key={`${organizationId}:${student.user_id}`}
           open={addCourseOpen}
           onOpenChange={open => { if (!enrollmentPendingRef.current) setAddCourseOpen(open); }}

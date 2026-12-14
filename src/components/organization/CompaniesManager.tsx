@@ -462,6 +462,7 @@ export function CompaniesManager({ organizationId }: CompaniesManagerProps) {
       />
 
       <BulkEnrollDialog
+        organizationId={organizationId}
         open={sm.showBulkEnrollDialog} onOpenChange={sm.setShowBulkEnrollDialog}
         company={sm.selectedCompanyForEnroll} courses={sm.availableCourses}
         selectedCourseIds={sm.selectedCourseIds} isLoading={sm.isLoadingCourses}

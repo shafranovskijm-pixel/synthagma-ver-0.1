@@ -85,6 +85,7 @@ export function DialogsContainer() {
       />
 
       <EnrollDialog
+        organizationId={d.organizationId}
         open={d.enrollmentActions.showEnrollDialog}
         onOpenChange={d.enrollmentActions.setShowEnrollDialog}
         selectedCount={d.enrollmentActions.selectedStudentIds.size}

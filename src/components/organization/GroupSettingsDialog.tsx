@@ -51,6 +51,7 @@ interface GroupSettings {
 }
 
 interface CourseOption {
+  source_course_id?: string | null;
   id: string;
   title: string;
   duration: number | null;
@@ -198,7 +199,7 @@ export function GroupSettingsDialog({ open, onOpenChange, groupId, organizationI
     void (async () => {
       const { data, error } = await supabase
         .from("courses")
-        .select("id, title, duration, frdo_duration_hours, training_form")
+        .select("id, source_course_id, title, duration, frdo_duration_hours, training_form")
         .eq("organization_id", organizationId)
         .order("title");
       if (!isCurrentRequest()) return;
@@ -462,7 +463,7 @@ export function GroupSettingsDialog({ open, onOpenChange, groupId, organizationI
                           >
                             <option value="">Не выбран</option>
                             {courses.map(c => (
-                              <option key={c.id} value={c.id}>{classifiedCourseTitle(c.title, c.id)}</option>
+                              <option key={c.id} value={c.id}>{classifiedCourseTitle(c.title, c.id, c.source_course_id)}</option>
                             ))}
                           </select>
                           <p className="text-xs text-muted-foreground mt-1">
