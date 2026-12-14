@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { oilExamples, oilRelease, oilSource, type ReadingCase } from "@/lib/oilPracticeExamples";
 import { weldingBooks, weldingExamples } from "@/lib/weldingPracticeExamples";
 import { liftingExamples } from "@/lib/liftingPracticeExamples";
+import { passengerBook } from "@/lib/passengerPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
@@ -344,7 +345,11 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
     edition.release.sha256 === oilRelease;
   const welding = examplesEnabled ? weldingExamples(book.code, edition.release.sha256, book.sourceHash) : undefined;
   const lifting = examplesEnabled ? liftingExamples(book.code, edition.release.sha256, book.sourceHash) : undefined;
-  const cases = lifting && welding ? [...lifting, ...welding] : lifting ?? welding ?? (oil ? oilExamples : examplesEnabled && book.code === "Б.9.3" &&
+  const passenger = examplesEnabled && book.code === passengerBook.code &&
+    book.sourceHash === passengerBook.source && edition.release.sha256 === passengerBook.release;
+  const supplemental = passenger ? passengerBook.cases : oil ? oilExamples :
+    lifting && welding ? [...lifting, ...welding] : lifting ?? welding;
+  const cases = supplemental ?? (examplesEnabled && book.code === "Б.9.3" &&
     book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
     edition.release.sha256 === exampleRelease ? readingExamples : undefined);
   const exampleFor = (item: Workbook["cards"][number]) => !isExercise(item) && item.note
@@ -546,7 +551,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
           </div>}
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-            {(oil || welding || lifting) && example && card.note ? <>
+            {supplemental && example && card.note ? <>
               <p>К вопросу есть отдельная учебная задача. Её можно решать сколько угодно раз без изменения баллов.</p>
               <details key={example.id}>
                 <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">Разбор исходного вопроса и ссылки</summary>
