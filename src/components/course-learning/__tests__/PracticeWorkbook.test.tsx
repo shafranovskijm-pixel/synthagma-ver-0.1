@@ -5,6 +5,7 @@ import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {applyClarifications, clarificationIndex} from "@/lib/practiceClarifications";
+import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -725,6 +726,86 @@ it("does not promise explanations or show a partial count after expiry",()=>{
   view.unmount();
   render(<Drill book={{...past,kind:"authored"}}/>);
   expect(screen.queryByText(/Основание открывается/)).not.toBeInTheDocument();
+});
+
+function oilPractice() {
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-12-14T08:00:00Z"));
+  const release=releaseIndex.find(r=>r.sha256===oilRelease)!;
+  const cards=oilExamples.map(({number,page},i)=>({
+    number:i+1,sourceNumber:number,page,prompt:"Чтение "+number,note:readingNoteFor(oilRelease,number)
+  }));
+  const current:Workbook={...book,code:"Б.2.1",expires:release.expires!,sourceHash:oilSource,
+    cards:[...cards,{...single,number:cards.length+1,sourceNumber:404}]};
+  return {book:current,edition:{area:release,release,switchTo:vi.fn()}};
+}
+
+it("keeps the oil scenarios in their own edition and lists them without inflating the score",()=>{
+  const props=oilPractice();
+  render(<Drill {...props}/>);
+  expect(screen.getByText("0 из 1")).toBeVisible();
+  click(/Все вопросы/);
+  click("Для чтения · 20");
+  expect(screen.getAllByRole("button",{name:/Для чтения · Есть пример/})).toHaveLength(20);
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"155"}});
+  click(/Чтение 155/);
+  expect(screen.getByText("Разбор исходного вопроса и ссылки")).toBeVisible();
+  click("Разобрать на примере");
+  expect(screen.getByRole("group",{name:/применить исключение/})).toHaveAccessibleDescription(/не выполнено/);
+  click(/Да, достаточно обоснования/);
+  const feedback=screen.getByText(/Верный вариант — Нет/);
+  expect(feedback).toBeVisible();
+  expect(within(feedback.parentElement!).getByRole("link",{name:/Приказ № 88.*с\. 4/})).toHaveAttribute("href","https://minjust.consultant.ru/files/55102#page=4");
+  click("Попробовать ещё раз");
+  click(/Нет, все предусмотренные/);
+  expect(screen.getByText("Верно")).toBeVisible();
+  expect(screen.getByText("0 из 1")).toBeVisible();
+  click("Далее");
+  expect(screen.queryByText("Верно")).toBeNull();
+  expect(screen.getByRole("button",{name:"Разобрать на примере"})).toHaveAttribute("aria-expanded","false");
+});
+
+it("retains the original reading note and shows a separate reason for the updated plan abbreviation",()=>{
+  const props=oilPractice();
+  render(<Drill {...props} storageKey="plan-case"/>);
+  const before=localStorage.getItem("plan-case");
+  fireEvent.click(screen.getByText("Разбор исходного вопроса и ссылки"));
+  expect(screen.getByText(/Представьте, что в плане/)).toBeVisible();
+  click("Разобрать на примере");
+  click(/Указать пути выхода/);
+  expect(screen.getByText("Верно")).toBeVisible();
+  expect(screen.getByRole("link",{name:/замена сокращения/})).toHaveAttribute("href","https://minjust.consultant.ru/files/47314#page=3");
+  expect(screen.getAllByRole("link").some(l=>l.getAttribute("href")?.includes("/25437"))).toBe(false);
+  expect(localStorage.getItem("plan-case")).toBe(before);
+});
+
+it("never attaches an oil exercise to a graded, unrelated, expired or archived question",()=>{
+  const props=oilPractice();
+  const {book:current,edition}=props;
+  const first=current.cards[0];
+  for (const variant of [
+    {...props,archive:true}, {...props,edition:undefined},
+    {...props,edition:{...edition,area:{...edition.area,archived:true}}},
+    {...props,edition:{...edition,release:{...edition.release,archived:true}}},
+    {...props,edition:{...edition,area:{...edition.area,sha256:"other"}}},
+    {...props,edition:{...edition,release:{...edition.release,sha256:"other"}}},
+    {...props,book:{...current,code:"Б.9.3"}},
+    {...props,book:{...current,sourceHash:"other"}},
+    {...props,book:{...current,expires:"2099-01-01T00:00:00Z"}},
+    ...[{...first,page:4},{...first,sourceNumber:1},{...first,note:undefined},{...single,sourceNumber:2}]
+      .map(card=>({...props,book:{...current,cards:[card]}})),
+  ]) {
+    const view=render(<Drill {...variant}/>);
+    expect(screen.queryByText("Разобрать на примере")).toBeNull();
+    view.unmount();
+  }
+  render(<Drill {...props}/>);
+  click("Разобрать на примере");
+  vi.setSystemTime(new Date(current.expires));
+  click(/Указать пути выхода/);
+  expect(screen.queryByText("Верно")).toBeNull();
+  expect(screen.queryByText("Скрыть пример")).toBeNull();
+  expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
 });
 
 function readingEdition() {

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ExternalLink, List, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { oilExamples, oilRelease, oilSource, type ReadingCase } from "@/lib/oilPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
@@ -169,11 +170,6 @@ type Mode = typeof modes[number];
 // Separate, unscored reading examples. They are not answer keys or attempts.
 const exampleRelease = "4ec4d81ee6935083ec9a78717036b7334b9ab867a021a42ee12967e2321016bd";
 const exampleDeadline = Date.parse("2026-12-31T21:00:00Z");
-interface ReadingCase {
-  id: string; number: number; page: number; context: string; question: string;
-  answers: {text: string; correct?: boolean}[]; explanation: string;
-  links: {title: string; url: string}[];
-}
 const readingExamples: ReadingCase[] = [
   {
     id: "b93-plate", number: 108, page: 11,
@@ -313,12 +309,19 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const graded = isExercise(card) && !expired;
   const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
-  const example = !expired && !isExercise(card) && card.note && book.kind !== "authored" &&
-    book.code === "Б.9.3" && book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
-    deadline === exampleDeadline && edition?.release.sha256 === exampleRelease &&
-    !edition.release.archived && edition.area.sha256 === exampleRelease && !edition.area.archived
-    ? readingExamples.find(item => item.number === sourceNo(card) && item.page === card.page)
-    : undefined;
+  // Match both the source PDF and the exact published study version.
+  // Local copies retain the same digests but use their own document IDs.
+  const examplesEnabled = !expired && book.kind !== "authored" && deadline === exampleDeadline &&
+    edition && !edition.release.archived && !edition.area.archived && edition.release.sha256 === edition.area.sha256;
+  const oil = examplesEnabled && book.code === "Б.2.1" && book.sourceHash === oilSource &&
+    edition.release.sha256 === oilRelease;
+  const cases = oil ? oilExamples : examplesEnabled && book.code === "Б.9.3" &&
+    book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
+    edition.release.sha256 === exampleRelease ? readingExamples : undefined;
+  const exampleFor = (item: Workbook["cards"][number]) => !isExercise(item) && item.note
+    ? cases?.find(e => e.number === sourceNo(item) && e.page === item.page) : undefined;
+  const example = exampleFor(card);
+  const oilCount = oil ? book.cards.filter(exampleFor).length : 0;
   const matches = book.cards.filter(item => {
     if (currentMode === "Добавлена проверка") return !expired && isExercise(item) && book.addedChecks?.includes(sourceNo(item));
     if (currentMode === "Закладки") return state.saved.includes(item.number);
@@ -427,8 +430,11 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
           <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setListMode(m); setQuery("");}}>
-            {modeLabel(m)}{m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+            {modeLabel(m)}{m === "Для чтения" && oilCount > 0 ? " · "+(book.cards.length-count) : m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
+        {currentMode === "Для чтения" && oilCount > 0 && <p className="text-xs text-muted-foreground">
+          Практические примеры без оценки · {oilCount}. Откройте вопрос и нажмите «Разобрать на примере».
+        </p>}
         {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">{book.kind === "authored"
           ? "В этой редакции добавлены учебные ситуации с разбором. Выберите любую, чтобы начать."
           : "Эти вопросы уже были в перечне. В этой учебной редакции появились проверка ответа и разбор."}</p>}
@@ -440,7 +446,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
               <span className="block text-xs text-muted-foreground">{expired
                 ? (state.results[q.number] === false ? "Только чтение · Ранее была ошибка" :
                   state.results[q.number] ? "Только чтение · Ранее верно" : "Только чтение")
-                : !isExercise(q) ? "Только чтение" : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
+                : !isExercise(q) ? (oil && exampleFor(q) ? "Для чтения · Есть пример" : "Только чтение") : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
             </span>{state.saved.includes(q.number) && <Bookmark size={15} aria-label="В закладках"/>}
           </button>)}</div>
       </div> : <>
@@ -492,8 +498,17 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           </div>}
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-            <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
-            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(renderSource)}</>}
+            {oil && example && card.note ? <>
+              <p>К вопросу есть отдельная учебная задача. Её можно решать сколько угодно раз без изменения баллов.</p>
+              <details key={example.id}>
+                <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">Разбор исходного вопроса и ссылки</summary>
+                <p className="mb-2">{card.note.why}</p>
+                {card.note.sources.map(renderSource)}
+              </details>
+            </> : <>
+              <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
+              {card.note && <><p>{card.note.why}</p>{card.note.sources.map(renderSource)}</>}
+            </>}
           </div>
           {example && <ReadingExample key={example.id} example={example}
             onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
