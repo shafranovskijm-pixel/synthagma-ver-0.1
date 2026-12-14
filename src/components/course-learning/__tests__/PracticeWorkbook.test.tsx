@@ -6,6 +6,7 @@ import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
 import {applyClarifications, clarificationIndex} from "@/lib/practiceClarifications";
 import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
+import {weldingBooks,weldingExamples} from "@/lib/weldingPracticeExamples";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -806,6 +807,96 @@ it("never attaches an oil exercise to a graded, unrelated, expired or archived q
   expect(screen.queryByText("Верно")).toBeNull();
   expect(screen.queryByText("Скрыть пример")).toBeNull();
   expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
+});
+
+function weldingPractice(code: "Б.9.5" | "Б.9.8") {
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-12-14T08:00:00Z"));
+  const pin = weldingBooks[code];
+  const release = releaseIndex.find(r=>r.sha256===pin.release)!;
+  const cards = pin.slots.map(([number,page],i)=>({
+    number:i+1, sourceNumber:number, page, prompt:"Чтение "+number, note:readingNoteFor(pin.release,number),
+  }));
+  const current:Workbook = {...book,code,expires:release.expires!,sourceHash:pin.source,
+    cards:[...cards,{...single,number:cards.length+1,sourceNumber:2}]};
+  return {book:current,edition:{area:release,release,switchTo:vi.fn()}};
+}
+
+it("opens ungraded welding cases directly, searches their context and keeps next within the selection",()=>{
+  const props=weldingPractice("Б.9.8");
+  render(<Drill {...props}/>);
+  click(/Все вопросы/);
+  click("Примеры · 17");
+  expect(screen.getAllByRole("button",{name:/Задача без оценки/})).toHaveLength(17);
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"многопроходного"}});
+  click(/^№ 112 /);
+  expect(screen.getByText(/Разбираем общие рекомендации/)).toBeVisible();
+  expect(screen.getByText("Пример СИНТАГМЫ · без оценки")).toBeVisible();
+  click(/Срок действия удостоверения исполнителя/);
+  expect(screen.getByText(/Верный вариант — Результаты сопоставления/)).toBeVisible();
+  expect(screen.getByRole("link",{name:"Руководство № 212 · PDF, с. 14"}))
+    .toHaveAttribute("href",expect.stringContaining("#page=14"));
+  click("Далее");
+  expect(screen.getByText("Вопрос № 113 · Примеры")).toBeVisible();
+  expect(screen.queryByText(/Верный вариант/)).toBeNull();
+  expect(screen.getByRole("button",{name:"Скрыть пример"})).toBeVisible();
+  expect(screen.getByText("0 из 1")).toBeVisible();
+});
+
+it("maps both welding lists, keeping the three distinct topics and the original references",()=>{
+  const [a,b]=(["Б.9.5","Б.9.8"] as const).map(code=>{
+    const pin=weldingBooks[code];
+    return weldingExamples(code,pin.release,pin.source)!;
+  });
+  expect([a.length,b.length]).toEqual([16,17]);
+  expect(new Set([...a,...b].map(x=>x.question)).size).toBe(18);
+  const question=(list:typeof a,n:number)=>list.find(x=>x.number===n)!.question;
+  expect(question(a,91)).toBe(question(b,99));
+  expect(question(a,101)).toContain("впервые");
+  expect(question(b,109)).toContain("границах допуска");
+  expect(question(b,112)).toContain("п. 32");
+  expect(question(a,103)).toBe(question(b,111));
+  expect(question(a,104)).toBe(question(b,113));
+  const props=weldingPractice("Б.9.5");
+  render(<Drill {...props}/>);
+  click(/Все вопросы/);click("Для чтения · 16");click(/^№ 91 /);
+  expect(screen.getByText("Разбор исходного вопроса и ссылки")).toBeVisible();
+  expect(screen.getByRole("button",{name:"Разобрать на примере"})).toBeVisible();
+});
+
+it("hides standalone cases for mismatched, expired, archived or graded questions",()=>{
+  const {book:current,edition}=weldingPractice("Б.9.5");
+  const props={book:current,edition};
+  const [row]=current.cards;
+  for(const delta of [
+    {archive:true},{edition:undefined},{book:{...current,sourceHash:"other"}},
+    {book:{...current,code:"Б.9.8"}},{book:{...current,kind:"authored" as const}},
+    {book:{...current,cards:[{...row,page:27},{...single,number:2}]}},
+    {book:{...current,cards:[{...row,note:undefined},{...single,number:2}]}},
+    {book:{...current,cards:[{...single,sourceNumber:91,page:9}]}},
+    {edition:{...edition,release:{...edition.release,archived:true}}},
+    {edition:{...edition,area:{...edition.area,sha256:"replacement"}}},
+    {book:{...current,expires:"2026-12-01T00:00:00Z"}},
+  ]){
+    const view=render(<Drill {...props} {...delta}/>);
+    expect(screen.queryByRole("button",{name:"Разобрать на примере"})).toBeNull();
+    click(/Все вопросы/);
+    expect(screen.queryByRole("button",{name:/^Примеры/})).toBeNull();
+    view.unmount();
+  }
+});
+
+it("repairs only the display of fused numbers for the pinned cargo edition",()=>{
+  const props=weldingPractice("Б.9.8");
+  const card={...single, choices:["Не более3,5 м/с.","Не более6 м/с."],why:"Пункт9. В20 указано не менее0,5 м."};
+  render(<Drill {...props} book={{...props.book,cards:[card]}}/>);
+  click(/Все вопросы/);click("К вопросу");
+  fireEvent.click(screen.getByRole("radio",{name:/Не более 6 м/}));
+  expect(screen.getByRole("radio",{name:/Не более 3,5 м/})).toBeVisible();
+  click("Проверить ответ");
+  expect(screen.getByText("Пункт 9. В 20 указано не менее 0,5 м.")).toBeVisible();
+  expect(card.choices[0]).toBe("Не более3,5 м/с.");
+  expect(screen.getByText("Верно")).toBeVisible();
 });
 
 function readingEdition() {
