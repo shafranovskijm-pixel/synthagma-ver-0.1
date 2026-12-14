@@ -1,3 +1,4 @@
+import { acceptsClarifications, applyClarifications, clarificationIndex } from "./practiceClarifications";
 import { isExercise } from "./drillState";
 import { releaseIndex } from "./practiceReleaseIndex";
 import { classifiedCourseOrigin } from "./courseClassification";
@@ -9,6 +10,7 @@ export const WORKBOOK_TYPE = "practice_workbook_v1";
 export interface WorkbookRelease {
   document: string;
   readingDocument?: string;
+  clarificationDocument?: string;
   course: string;
   code: string;
   sha256: string;
@@ -111,6 +113,12 @@ export function availableWorkbooks(courseId: string, documents: DocumentRef[], t
         d.documentType === WORKBOOK_TYPE &&
         d.name === readingIndex.label && (direct ? d.id === readingIndex.document : d.id !== assigned.document)) : [];
       if (reading.length === 1) assigned.readingDocument = reading[0].id;
+      if (!assigned.archived && acceptsClarifications(assigned.sha256)) {
+        const feedback = local.filter(d => d.documentType === WORKBOOK_TYPE &&
+          d.name === clarificationIndex.label && d.id !== assigned.document &&
+          (direct ? d.id === clarificationIndex.document : d.id !== clarificationIndex.document));
+        if (feedback.length === 1) assigned.clarificationDocument = feedback[0].id;
+      }
       visible.push(assigned);
     }
     if (!visible.length) continue;
@@ -139,6 +147,7 @@ export type Workbook = {
   schema: number; code: string; revision: string; source?: string; sourceHash?: string;
   total?: number; kind?: "authored" | "official";
   addedChecks?: number[];
+  clarifiedCount?: number;
   observedAt: string; reviewDue: string; expires: string; cards: Card[];
 };
 
@@ -175,7 +184,7 @@ async function sha256(body: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
 }
 
-export async function readWorkbook(body: string, release: WorkbookRelease, readingBody?: string): Promise<Workbook> {
+export async function readWorkbook(body: string, release: WorkbookRelease, readingBody?: string, clarificationBody?: string): Promise<Workbook> {
   const hash = await sha256(body);
   if (hash !== release.sha256) throw Error("workbook_revision_mismatch");
   const book = JSON.parse(body) as Workbook;
@@ -246,6 +255,11 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
       hash === "10d100191182c188aa81e7e1eaf5f36db74761ae8c678f8f22c4b26e660a5c39" &&
       release.supersedes === "d5c841dbdbd0a2abde85655cb6f8d2c055f5c133c75528f3fe14219a106993be") {
     book.addedChecks = [7,8,9,10,11,12,13,14,15,16,17,18];
+  }
+  delete book.clarifiedCount;
+  if (release.clarificationDocument && !release.archived && acceptsClarifications(hash) &&
+      clarificationBody && await sha256(clarificationBody) === clarificationIndex.sha256) {
+    return applyClarifications(book, hash, JSON.parse(clarificationBody));
   }
   return book;
 }
