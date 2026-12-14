@@ -80,6 +80,8 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
           <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(r.expires))
             ? "На пересмотре · Для чтения " + r.total
             : "С проверкой ответа · " + r.graded + " из " + r.total}</span>
+          {r.kind === "official" && <span className="block text-xs text-muted-foreground">По перечню Ростехнадзора</span>}
+          {r.kind === "authored" && <span className="block text-xs text-muted-foreground">Практикум СИНТАГМЫ</span>}
         </span><ArrowRight className="mt-1 h-4 w-4 shrink-0"/>
       </button>)}</div>
     </DialogContent>
@@ -170,7 +172,7 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
           <span className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary dark:text-foreground">{release.code}</span>
           Обучающий тренажёр
         </DialogTitle>
-        <DialogDescription className="text-xs">{release.name} · Без оценки и расхода попыток.</DialogDescription>
+        <DialogDescription className="text-xs">{release.name} · Тренировка без расхода экзаменационных попыток.</DialogDescription>
       </DialogHeader>
       {choose && <button type="button" className="flex items-center gap-1 self-start px-4 pt-2 text-sm font-medium text-primary dark:text-foreground sm:px-6" onClick={choose}><ArrowLeft size={15}/>К выбору области</button>}
       {!book && <EditionBar area={area} release={release} switchTo={switchTo}/>}
@@ -185,7 +187,7 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
   </Dialog>;
 }
 
-const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Примеры", "Для чтения"] as const;
+const modes = ["Все", "С проверкой", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Примеры", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
 // Separate, unscored reading examples. They are not answer keys or attempts.
@@ -325,20 +327,25 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const card = book.cards[current-1];
   const annotated = wording.cards[current-1];
   const why = isExercise(annotated) ? annotated.why : "";
-  const count = book.cards.filter(isExercise).length;
+  const exercises = book.cards.filter(isExercise);
+  const count = exercises.length;
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
   const marked = state.saved.includes(card.number);
   const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
   const activeMode = listMode ?? mode;
-  const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка" || activeMode === "Примеры") ? "Для чтения" : activeMode;
+  const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка" ||
+    activeMode === "Примеры" || activeMode === "С проверкой") ? "Для чтения" : activeMode;
   const modeLabel = (m: Mode) => m === "Добавлена проверка" && book.kind === "authored" ? "Новые ситуации" : m;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
   const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
+  // Display order follows the original PDF. Saved progress uses the workbook's local numbers.
+  const orderedExercises = !expired && !isExercise(card) ? exercises.sort((a,b) => sourceNo(a)-sourceNo(b)) : [];
+  const nextExercise = orderedExercises.find(item => sourceNo(item) > sourceNo(card)) ?? orderedExercises[0];
   // Match both the source PDF and the exact published study version.
   // Local copies retain the same digests but use their own document IDs.
   const currentEdition = !expired && book.kind !== "authored" &&
@@ -372,6 +379,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
     edition?.release.sha256 === cargo.release && book.sourceHash === cargo.source
     ? value.replace(/([а-яё]|(?:^|\s)В)(?=\d)/g, "$1 ") : value;
   const matches = book.cards.filter(item => {
+    if (currentMode === "С проверкой") return !expired && isExercise(item);
     if (currentMode === "Примеры") return !!exampleFor(item);
     if (currentMode === "Добавлена проверка") return !expired && isExercise(item) && book.addedChecks?.includes(sourceNo(item));
     if (currentMode === "Закладки") return state.saved.includes(item.number);
@@ -485,11 +493,15 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
       {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
       {list ? <div className="space-y-3">
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
-        <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Примеры" ? exampleCount > 0 : m === "Добавлена проверка" ?
+        <div className="flex flex-wrap gap-1">{modes.filter(m => m === "С проверкой" ? available > 0 && available < book.cards.length :
+          m === "Примеры" ? exampleCount > 0 : m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
           <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setListMode(m); setQuery("");}}>
-            {modeLabel(m)}{m === "Примеры" ? " · "+exampleCount : m === "Для чтения" && exampleCount > 0 ? " · "+(book.cards.length-count) : m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+            {modeLabel(m)}{m === "С проверкой" ? " · "+available : m === "Примеры" ? " · "+exampleCount : m === "Для чтения" && exampleCount > 0 ? " · "+(book.cards.length-count) : m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
+        {currentMode === "С проверкой" && <p className="text-xs text-muted-foreground">
+          Можно повторить любой вопрос. После ответа появятся объяснение и ссылки на пункты документов.
+        </p>}
         {currentMode === "Примеры" && <p className="text-xs text-muted-foreground">
           Выберите задачу для тренировки без оценки. Номер ведёт к исходному вопросу. После ответа появятся разбор и ссылки на пункты.
         </p>}
@@ -559,6 +571,13 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
             {card.sources.map(renderSource)}
           </div>}
         </> : !expired && <>
+          {nextExercise && <Button type="button" size="sm" className="mt-3 h-auto max-w-full whitespace-normal py-2"
+            onClick={() => {
+              if (!(Date.now() < deadline)) { setExpiredAtSubmit(true); return; }
+              setMode("С проверкой");
+              focusOnResume.current = true;
+              move(nextExercise.number);
+            }}>К вопросу с проверкой<ArrowRight aria-hidden="true"/></Button>}
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
             {example && supplemental?.includes(example) && card.note ? <>
               <p>К вопросу есть отдельная учебная задача. Её можно решать сколько угодно раз без изменения баллов.</p>

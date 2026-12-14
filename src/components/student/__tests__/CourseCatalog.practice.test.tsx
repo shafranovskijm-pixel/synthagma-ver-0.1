@@ -21,11 +21,26 @@ function fixture(overrides: Partial<Props> = {}) {
   return {
     courses: [], categories: [], enrolledCourses: [course],
     onCourseClick: vi.fn(), onPractice: vi.fn(),
-    practiceLinks: new Map([[course.id, ["Б.9.3", "Б.9.1"]]]),
+    practiceLinks: new Map([[course.id, [{code:"Б.9.3",kind:"official"}, {code:"Б.9.1",kind:"official"}] as const]]),
     ...overrides,
   };
 }
 afterEach(cleanup);
+
+it("labels only the verified practice kind and never infers the source from a course title", () => {
+  const view = render(<CourseCatalog {...fixture()} />);
+  expect(screen.getByText("По перечням Ростехнадзора")).toBeVisible();
+  const setLinks = (kind?: "authored" | "official") => view.rerender(<CourseCatalog {...fixture({
+    practiceLinks: new Map([[course.id, [{code:"Б.9.3", kind}]]]),
+  })}/>);
+  setLinks("authored");
+  expect(screen.getByText("Практикум СИНТАГМЫ")).toBeVisible();
+  expect(screen.queryByText("По перечням Ростехнадзора")).toBeNull();
+  setLinks();
+  expect(screen.queryByText("Практикум СИНТАГМЫ")).toBeNull();
+  expect(screen.queryByText("По перечням Ростехнадзора")).toBeNull();
+  expect(screen.getByRole("button", practice)).toBeVisible();
+});
 
 it.each(["in_progress", "completed"] as const)("opens practice separately from a %s course", status => {
   const props = fixture({ enrolledCourses: [{ ...course, status }] });
@@ -52,7 +67,7 @@ it("finds Б.9 by Б.9.3 without transferring the practice link to an unconfirme
   expect(props.onPractice).toHaveBeenCalledWith(course.id);
   view.rerender(<CourseCatalog {...props} enrolledCourses={[copy]} />);
   expect(screen.queryByRole("button", practice)).toBeNull();
-  view.rerender(<CourseCatalog {...props} enrolledCourses={[copy]} practiceLinks={new Map([[copy.id, ["Б.9.3"]]])} />);
+  view.rerender(<CourseCatalog {...props} enrolledCourses={[copy]} practiceLinks={new Map([[copy.id, [{code:"Б.9.3", kind:"official"}]]])} />);
   fireEvent.click(screen.getByRole("button", practice));
   expect(props.onPractice).toHaveBeenLastCalledWith(copy.id);
 });
