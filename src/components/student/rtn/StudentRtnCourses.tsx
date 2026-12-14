@@ -12,7 +12,7 @@ import { useRtnDraftSync } from "./useRtnDraftSync";
 import { useRtnNavigationGuard } from "./useRtnNavigationGuard";
 import { defaultRtnTrainingProvider, type RtnTrainingProvider } from "./rtnTrainingProvider";
 
-export type OpenTraining = { assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
+export type OpenTraining = { learnerId?: string; assignment: RtnStudentAssignment; mode: "start" | "resume" | "result"; displayTitle?: string };
 type EntryProps = { provider?: RtnTrainingProvider; scopeKey?: string; onSubmitted?: (result: RtnSubmission) => void; onVersionTitle: (assignmentId: string, mode: OpenTraining["mode"], title: string) => void; opened: OpenTraining; onUpdated: () => void; onCloseReadiness: (ready: boolean) => void; accessConfirmed: boolean; accessChecking: boolean; onRecheckAccess: () => void };
 
 // Shorten only known repeated labels. Distinct editorial titles stay verbatim.
@@ -106,7 +106,7 @@ function StudentRtnWorkspace({ userId, organizationId }: { userId: string; organ
       </div>}
     </article>)}</div>}
     {!accessConfirmed && <p role="alert" className="text-sm text-muted-foreground">Не удалось подтвердить доступ. Открытая попытка сохранена в этом окне; действия приостановлены до повторной проверки. <button className="text-primary underline" disabled={query.isFetching} onClick={() => void query.refetch()}>Проверить доступ</button></p>}
-    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened && learnerHeading(opened.assignment.code, opened.displayTitle || (opened.mode === "start" ? opened.assignment.title : "Учебная попытка"))}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={opened} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
+    <Dialog open={!!opened} onOpenChange={open => { if (!open) { if (closeReady.current) setOpened(null); else setCloseBlocked(true); } }}><DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"><DialogHeader><DialogTitle className="break-words pr-5">{opened && learnerHeading(opened.assignment.code, opened.displayTitle || (opened.mode === "start" ? opened.assignment.title : "Учебная попытка"))}</DialogTitle><DialogDescription>Учебный тренажёр. Не заменяет официальную аттестацию Ростехнадзора.</DialogDescription></DialogHeader>{closeBlocked && <p role="alert" className="text-sm text-destructive">Сохранение ответов или отправка результата ещё не подтверждены. Дождитесь подтверждения или повторите действие перед закрытием.</p>}{opened && <TrainingEntry accessConfirmed={accessConfirmed} accessChecking={accessChecking} onRecheckAccess={onRecheckAccess} onVersionTitle={onVersionTitle} onCloseReadiness={onCloseReadiness} key={`${opened.assignment.id}:${opened.mode}`} opened={{...opened, learnerId:userId}} onUpdated={() => void client.invalidateQueries({ queryKey })} />}</DialogContent></Dialog>
   </section>;
 }
 
@@ -340,6 +340,7 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     {submit.isError && <div role="alert" className="space-y-2 text-sm"><p>{requestError(submit.error)}</p><p className="text-muted-foreground">Выбранные ответы сохранены в этом окне. Повторная отправка использует ту же попытку и те же ответы.</p><Button size="sm" variant="outline" disabled={busy} onClick={() => verify.mutate()}>Проверить отправку</Button></div>}
     {verify.isError && <p role="alert" className="text-sm text-destructive">{requestError(verify.error)}</p>}
     {finalResult && reviewedAttempt && reviewedAttempt.feedback?.length > 0 && <section className="space-y-3" aria-label="Разбор учебной попытки"><h4 className="font-semibold">Разбор и нормативные основания</h4><EnergyReviewList
+      learnerId={accessConfirmed && provider === defaultRtnTrainingProvider && !scopeKey && !reviewedAttempt.managed_context ? opened.learnerId : undefined}
       owner={assignment}
       attempt={reviewedAttempt}
       feedback={reviewedAttempt.feedback}

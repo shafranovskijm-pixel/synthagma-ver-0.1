@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { Button } from "@/components/ui/button";
+import { useEnergyBookmarks } from "@/lib/usePracticeSync";
 import type { EnergyEdition } from "@/lib/rtnEnergyIndex";
 import { energyApplicationDate, energyReviewClarifications, type EnergyClarification, energySheets, linkEnergyReview, matchesEnergyPair, repeatedNumbers, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
 
@@ -85,18 +86,19 @@ export function StaffEnergyProfile({banks}:{banks: RtnBank[]}) {
 
 type Feedback = NonNullable<RtnAttempt["feedback"]>;
 type Props = {
+  learnerId?: string;
   owner: RtnStudentAssignment; attempt: RtnAttempt; feedback: Feedback;
   render: (item: Feedback[number], statement?: string, position?: string) => ReactNode;
 };
 export function EnergyReviewList(props:Props) {
   const edition = resultEnergyEdition(props.owner,props.attempt);
   if (!edition || props.feedback.length !== edition.count) return <>{props.feedback.map(item=>props.render(item))}</>;
-  return <LinkedReview {...props} edition={edition} key={[props.owner.organization_id,props.owner.id,props.attempt.attempt_id,edition.release].join(":")}/>;
+  return <LinkedReview {...props} edition={edition} key={[props.learnerId,props.owner.organization_id,props.owner.id,props.attempt.attempt_id,edition.release].join(":")}/>;
 }
 
-function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: EnergyEdition}) {
+function LinkedReview({edition,attempt,feedback,render,owner,learnerId}:Props & {edition: EnergyEdition}) {
   const [filter,setFilter] = useState(empty);
-  const [cards,setCards] = useState<false | "all" | "clarified">(false);
+  const [cards,setCards] = useState<false | "all" | "clarified" | {saved:string[]}>(false);
   const set = (next:Filter) => { setCards(false); setFilter(next); };
   const [verified,save] = useState<{questions:RtnAttempt["questions"]; feedback:Feedback; rows:Map<string,SheetRow>; notes:Map<string,EnergyClarification>}>();
   const questions = attempt.questions;
@@ -110,7 +112,16 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
     }).catch(()=>{ if(active) save(undefined); });
     return ()=>{active=false;};
   },[edition,questions,feedback,owner.organization_id]);
-  if (!verified || verified.questions!==questions || verified.feedback!==feedback) return <>{feedback.map(item=>render(item))}</>;
+  const linked = verified && verified.questions===questions && verified.feedback===feedback;
+  const ids = useMemo(()=>linked ? Array.from(verified.rows.keys()).sort() : [],[linked,verified]);
+  const bookmarks = useEnergyBookmarks(linked && learnerId && feedback===attempt.feedback &&
+    attempt.status==="submitted" && !attempt.managed_context && !owner.managed_course?.integration_ready &&
+    owner.access_allowed===true && owner.id===owner.assignment_id && attempt.assignment_id===owner.id &&
+    attempt.code===owner.code && attempt.release_id===edition.release ? {
+      userId:learnerId, organizationId:owner.organization_id, assignmentId:owner.id, bankId:owner.bank_id,
+      releaseId:edition.release, attemptId:attempt.attempt_id, code:owner.code, sha256:edition.idsDigest,
+    } : undefined, ids);
+  if (!linked) return <>{feedback.map(item=>render(item))}</>;
   const pair = filter.voltage && filter.group ? filter.voltage+filter.group : "";
   const text = new Map(questions.map(q=>[q.id,[q.training_context,q.reviewed_display_text ?? q.text].filter(Boolean).join(" ")]));
   const visible = feedback.filter(item=>{
@@ -129,7 +140,11 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
         typeof item.explanation === "string" && !!item.explanation.trim() && item.evidence.some(ref=>!!ref.citation.trim());
     });
   const clarified = visible.filter(item=>verified.notes.has(item.id));
-  const replay = cards === "clarified" ? clarified : visible;
+  const deferred = visible.filter(item=>bookmarks.saved.has(item.id));
+  // Freeze a round on entry. A removal or a background sync must never swap
+  // the question under a learner who is choosing an answer.
+  const replay = typeof cards==="object" ? visible.filter(item=>cards.saved.includes(item.id))
+    : cards === "clarified" ? clarified : visible;
   const showing = ready && !!cards && replay.length > 0;
   return <>
     <div className={panel}>
@@ -137,6 +152,23 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
       {(!edition.coverage.sheet || edition.topics.length>1) && <p className={hint}>Фильтры меняют только разбор. Ответы, оценка и следующая попытка остаются без изменений.</p>}
       <ProfileFields edition={edition} value={filter} set={set} review />
       <p className="font-medium" role="status">Показано {showing ? replay.length : visible.length} из {feedback.length}</p>
+      {bookmarks.enabled && <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span aria-live="polite">{bookmarks.status==="syncing" ? "Сверяем отложенные карточки…"
+            : bookmarks.clockError ? "Проверьте дату и время на устройстве. Список пока не синхронизирован."
+            : bookmarks.status==="offline" ? (bookmarks.volatile ? "Отложенные доступны только в этом окне." : "Нет синхронизации. Изменения остаются на этом устройстве.")
+            : bookmarks.awaitingRead ? "Сохранение ещё не подтверждено. Повторите сверку."
+            : "Список отложенных синхронизирован"}</span>
+          <button type="button" disabled={bookmarks.status==="syncing"} onClick={()=>void bookmarks.flush()}
+            className="min-h-9 text-primary underline underline-offset-4 disabled:opacity-60">Сверить отложенные</button>
+        </div>
+        {!showing && ready && deferred.length>0 && <Button type="button" variant="outline"
+          className="h-auto min-h-10 max-w-full whitespace-normal" onClick={()=>setCards({saved:deferred.map(item=>item.id)})}>
+          Открыть отложенные ({deferred.length})
+        </Button>}
+        {!showing && deferred.length<bookmarks.saved.size &&
+          <p className={hint}>Всего отложено {bookmarks.saved.size}. Сбросьте фильтры, чтобы увидеть все карточки.</p>}
+      </div>}
       {!visible.length && <p>В этой подборке совпадений нет. Измените тему или сбросьте фильтры.</p>}
       {ready && <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal"
         onClick={()=>setCards(showing ? false : "all")} aria-pressed={showing}>
@@ -148,14 +180,16 @@ function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: 
       </div>}
     </div>
     {showing
-      ? <ReviewDeck positions={positions} items={replay} notes={verified.notes} byId={byId} text={text} render={render} />
+      ? <ReviewDeck onMark={bookmarks.enabled ? bookmarks.mark : undefined} saved={bookmarks.saved} positions={positions} items={replay} notes={verified.notes} byId={byId} text={text} render={render} />
       : visible.map(item=>render(item,text.get(item.id),positions.get(item.id)))}
   </>;
 }
 
 // This exercise uses only the returned review. Never infer a key from the
 // previous selection, the total score or the order of the options.
-function ReviewDeck({items,byId,text,render,notes,positions}:{
+function ReviewDeck({items,byId,text,render,notes,positions,onMark,saved}:{
+  onMark?: (id:string, again:boolean)=>void;
+  saved: Set<string>;
   positions:Map<string,string>;
   items:Feedback;
   byId:Map<string,RtnAttempt["questions"][number]>;
@@ -184,6 +218,7 @@ function ReviewDeck({items,byId,text,render,notes,positions}:{
     heading.current?.focus();
   }
   function next(again:boolean) {
+    onMark?.(item.id,again);
     if (again) setRepeat(ids=>[...ids,item.id]);
     move(position+1);
   }
@@ -192,6 +227,9 @@ function ReviewDeck({items,byId,text,render,notes,positions}:{
       {q ? `Карточка ${position+1} из ${deck.length}` : "Подборка пройдена"}
     </h5>
     <p className={hint}>Самопроверка по сохранённой редакции. Сверьте ответ с разбором самостоятельно. Оценка и попытки не меняются. При выходе или смене фильтра выбор сбросится.</p>
+    {q && onMark && <p className={hint}>{saved.has(item.id)
+      ? "Карточка отложена. Нажмите «Понятно» после разбора, чтобы убрать её из списка."
+      : "После разбора можно отложить карточку и вернуться к ней в результате этой попытки."}</p>}
     {q ? <>
       <fieldset disabled={revealed} className="min-w-0 space-y-2">
         <legend className="max-w-full whitespace-pre-wrap font-medium">
