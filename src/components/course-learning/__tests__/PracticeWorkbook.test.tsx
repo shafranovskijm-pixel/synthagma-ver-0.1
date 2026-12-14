@@ -8,6 +8,7 @@ import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, s
 import {applyClarifications, clarificationIndex} from "@/lib/practiceClarifications";
 import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
 import {weldingBooks,weldingExamples} from "@/lib/weldingPracticeExamples";
+import {liftingBooks, liftingExamples} from "@/lib/liftingPracticeExamples";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -872,6 +873,53 @@ it("never attaches an oil exercise to a graded, unrelated, expired or archived q
   expect(screen.queryByText("Верно")).toBeNull();
   expect(screen.queryByText("Скрыть пример")).toBeNull();
   expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
+});
+
+it("limits the extra lifting cases to their reviewed book and source, separate from welding", () => {
+  for (const code of ["Б.9.5", "Б.9.8"] as const) {
+    const { release, source, cases } = liftingBooks[code];
+    expect(liftingExamples(code, release, source)).toHaveLength(code === "Б.9.5" ? 10 : 12);
+    expect(liftingExamples(code, release)).toBeUndefined();
+    expect(liftingExamples(code, source, source)).toBeUndefined();
+    expect(liftingExamples(code, release, release)).toBeUndefined();
+    expect(liftingExamples("Б.9.3", release, source)).toBeUndefined();
+    const covered = new Set(weldingExamples(code, release, source)!.map(e => e.number));
+    for (const e of cases) {
+      expect(covered.has(e.number)).toBe(false);
+      covered.add(e.number);
+      expect(readingNoteFor(release, e.number)).toBeDefined();
+      expect(e.answers.filter(a => a.correct)).toHaveLength(1);
+      expect(new Set(e.answers.map(a => a.text)).size).toBe(3);
+      expect(e.links.length).toBeGreaterThan(0);
+    }
+  }
+});
+
+it("mixes the lifting examples in source order and changes guidance only on the welding cards", () => {
+  const { book: current, edition } = weldingPractice("Б.9.5");
+  const pin = liftingBooks["Б.9.5"];
+  const items = pin.cases.map(({ number, page }) => ({
+    number, sourceNumber: number, page, prompt: "Чтение " + number, note: readingNoteFor(pin.release, number),
+  }));
+  const cards = [...current.cards, ...items].sort((a,b) => a.sourceNumber! - b.sourceNumber!)
+    .map((item,i) => ({...item, number:i+1}));
+  const example = pin.cases.find(e => e.number === 71)!;
+  render(<Drill edition={edition} book={{...current, cards}}/>);
+  click(/Все вопросы/);
+  click("Примеры · 26");
+  click(/^№ 71 /);
+  expect(screen.queryByText(/Разбираем общие рекомендации/)).toBeNull();
+  expect(screen.queryByText(example.explanation)).toBeNull();
+  click(example.answers.find(a => !a.correct)!.text);
+  const feedback = within(screen.getByText(example.explanation).parentElement!);
+  expect(feedback.getByRole("link", {name:example.links[1].title})).toHaveAttribute("href", example.links[1].url);
+  click("Попробовать ещё раз");
+  click(example.answers.find(a => a.correct)!.text);
+  expect(screen.getByText(example.explanation)).toBeVisible();
+  click("Далее");
+  expect(screen.getByText("Вопрос № 91 · Примеры")).toBeVisible();
+  expect(screen.getByText(/Разбираем общие рекомендации/)).toBeVisible();
+  expect(screen.getByText("0 из 1")).toBeVisible();
 });
 
 function weldingPractice(code: "Б.9.5" | "Б.9.8") {
