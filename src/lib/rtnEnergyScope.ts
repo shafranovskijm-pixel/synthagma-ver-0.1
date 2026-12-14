@@ -144,6 +144,48 @@ async function textDigest(text:string) {
   return Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,"0")).join("");
 }
 
+function isClarifiedEdition(org:string, edition:EnergyEdition) {
+  return org==="cdd87239-1b04-47c9-8cd6-7ad57af4c54b" && edition.code==="ENERGY-V-AUTHORIAL-CORE" &&
+    edition.bank==="525935a5-3d75-4591-a533-a44c0f872673" && edition.release==="ef099f06-962d-4f89-b8c9-56d4d2d33e5e" &&
+    edition.revision==="658372f8-5e1c-482f-a40e-df046899b87b";
+}
+
+async function matchesPrompt(q:RtnAttempt["questions"][number] | undefined, entry:typeof clarifications[number]) {
+  if (!q || q.number!==entry.number || q.training_context != null || q.reviewed_display_text != null ||
+      q.options_origin!=="official" || q.expected_correct_count!==1 || q.options.length!==3) return false;
+  const sorted=[...q.options].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  const parts=[q.id,q.text,...sorted.flatMap(o=>[o.id,o.text])];
+  if (parts.some(s=>typeof s!=="string" || s.includes("\u001f"))) return false;
+  return await textDigest(parts.join("\u001f"))===entry.promptHash;
+}
+
+// Standalone learner practice only. The start endpoint includes the bank code
+// but returns assignment_id only on resume. Never change the attempt snapshot.
+export function energyExerciseEdition(owner:Enrollment, attempt:RtnAttempt) {
+  if (attempt.status!=="active" || attempt.managed_context || attempt.code!==owner.code ||
+      (attempt.assignment_id!=null && attempt.assignment_id!==owner.id) ||
+      (attempt.total!=null && attempt.total!==attempt.questions.length)) return;
+  const e=findEdition(owner.code,owner.bank_id,attempt.release_id,attempt.questions.length);
+  return e && isClarifiedEdition(owner.organization_id,e) ? e : undefined;
+}
+
+// Before answering, show only the premises of the exercise. No feedback,
+// answer IDs or grading data are requested or returned by this path.
+export async function energyExerciseContexts(owner:Enrollment, attempt:RtnAttempt) {
+  const contexts=new Map<string,string>();
+  const e=energyExerciseEdition(owner,attempt);
+  if (!e) return contexts;
+  const ids=attempt.questions.map(q=>q.id).sort();
+  if (ids.some((id,i)=>!/^[0-9a-f]{64}$/.test(id) || id===ids[i-1]) ||
+      await textDigest(ids.join(","))!==e.idsDigest) return contexts;
+  await Promise.all(clarifications.map(async entry=>{
+    if (await matchesPrompt(attempt.questions.find(q=>q.id===entry.id),entry)) {
+      contexts.set(entry.id,entry.context);
+    }
+  }));
+  return contexts;
+}
+
 // Only called after the exact submitted set passed linkEnergyReview. A new
 // release, a revised explanation or a pre-existing training context wins.
 export async function energyReviewClarifications(
@@ -151,19 +193,14 @@ export async function energyReviewClarifications(
   feedback:NonNullable<RtnAttempt["feedback"]>,
 ) {
   const notes=new Map<string,EnergyClarification>();
-  if (organizationId!=="cdd87239-1b04-47c9-8cd6-7ad57af4c54b" ||
-      edition.code!=="ENERGY-V-AUTHORIAL-CORE" || edition.bank!=="525935a5-3d75-4591-a533-a44c0f872673" ||
-      edition.release!=="ef099f06-962d-4f89-b8c9-56d4d2d33e5e" || edition.revision!=="658372f8-5e1c-482f-a40e-df046899b87b") return notes;
+  if (!isClarifiedEdition(organizationId,edition)) return notes;
   await Promise.all(clarifications.map(async entry=>{
-    const q=questions.find(item=>item.id===entry.id);
     const explanation=feedback.find(item=>item.id===entry.id)?.explanation;
-    if (!q || q.number!==entry.number || q.training_context || q.reviewed_display_text != null ||
-        q.options_origin!=="official" || q.expected_correct_count!==1 || q.options.length!==3 || !explanation) return;
-    const sorted=[...q.options].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-    const parts=[q.id,q.text,...sorted.flatMap(o=>[o.id,o.text])];
-    if (parts.some(s=>typeof s!=="string" || s.includes("\u001f"))) return;
-    const [promptHash,feedbackHash]=await Promise.all([textDigest(parts.join("\u001f")),textDigest(explanation)]);
-    if (promptHash===entry.promptHash && feedbackHash===entry.feedbackHash) notes.set(q.id,entry);
+    if (!explanation) return;
+    const [match,feedbackHash]=await Promise.all([
+      matchesPrompt(questions.find(item=>item.id===entry.id),entry), textDigest(explanation),
+    ]);
+    if (match && feedbackHash===entry.feedbackHash) notes.set(entry.id,entry);
   }));
   return notes;
 }

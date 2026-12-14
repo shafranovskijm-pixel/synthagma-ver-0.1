@@ -115,3 +115,45 @@ describe("source-preserving learner display and visible training context", () =>
     expect(api.startRtnAttempt).not.toHaveBeenCalled();
   });
 });
+
+describe("standalone energy practice", () => {
+  const energy: RtnStudentAssignment = {
+    ...assignment, code: "ENERGY-I-AUTHORIAL-CORE", status: "in_progress", last_attempt_id: attempt.attempt_id,
+    editorial_status: "due", editorial_review_before: "2026-12-06",
+  };
+  it("focuses a partially answered question on resume without writing answers or starting an attempt", async () => {
+    const one = attempt.questions[0];
+    const two = { ...one, id: "partial", number: 65, text: "Выберите два варианта", expected_correct_count: 2 };
+    const three = { ...one, id: "last", number: 72, text: "Вопрос с пропущенным ответом" };
+    const resumed: RtnAttempt = { ...attempt, code: energy.code, materials: [], questions: [one, two, three],
+      answers: { [one.id]: ["a"], partial: ["b"] }, draft_revision: 3 };
+    api.getRtnStudentWorkspace.mockResolvedValue({ access: { allowed: true }, assignments: [energy] });
+    api.getRtnAttempt.mockResolvedValue(resumed);
+    mount();
+    expect(await screen.findByText("Можно тренироваться по сохранённой редакции.")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Продолжить" }));
+    const jumps = await screen.findAllByRole("button", { name: "К вопросу № 65 без полного ответа" });
+    expect(jumps).toHaveLength(2);
+    const group = screen.getByRole("group", { name: /65\. Выберите два варианта/ });
+    for (const jump of jumps) {
+      fireEvent.click(jump);
+      expect(group).toHaveFocus();
+    }
+    expect(api.saveRtnAttemptDraft).not.toHaveBeenCalled();
+    expect(api.startRtnAttempt).not.toHaveBeenCalled();
+    expect(api.submitRtnAttempt).not.toHaveBeenCalled();
+    fireEvent.click(group.querySelector('[role="checkbox"]')!);
+    expect(screen.getAllByText("К вопросу № 72 без полного ответа")).toHaveLength(2);
+    expect(screen.queryByText("К вопросу № 65 без полного ответа")).not.toBeInTheDocument();
+  });
+
+  it("does not claim permission when the server declines another start", async () => {
+    api.getRtnStudentWorkspace.mockResolvedValue({ access: { allowed: true }, assignments: [
+      { ...energy, status: "completed", can_start: false },
+    ] });
+    mount();
+    expect(await screen.findByRole("button", {name: "Пройти ещё раз"})).toBeDisabled();
+    expect(screen.queryByText("Можно тренироваться по сохранённой редакции.")).toBeNull();
+    expect(screen.queryByText(/без полного ответа/)).toBeNull();
+  });
+});
