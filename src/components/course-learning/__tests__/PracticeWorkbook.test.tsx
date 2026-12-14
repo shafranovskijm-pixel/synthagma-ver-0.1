@@ -4,6 +4,7 @@ import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
 import {releaseIndex} from "@/lib/practiceReleaseIndex";
 
@@ -376,6 +377,57 @@ it("matches all reading slots to their pinned edition without adding a grade", (
   expect(installation(109)).toBeUndefined();
   expect(installation(112)).toBeUndefined();
   expect(readingNoteFor("a".repeat(64), 99)).toBeUndefined();
+});
+
+it("matches the scanned pages for all 33 reading cards, including the distinct cargo cases", () => {
+  const installation = [[6,7],[6],[8,10],[10,11],[12],[12],[5,10,11],[13,14,15],[14,15],[16],[6,12],[15,16],[12,13,15],[6],[8,9,10,15],[11]];
+  const cargo = [...installation.slice(0,10),[6],installation[11],installation[12],[14],...installation.slice(13)];
+  let total = 0;
+  for (const [code, first, pages] of [["Б.9.5",91,installation],["Б.9.8",99,cargo]] as const) {
+    const hash = releaseIndex.find(row => row.code === code)!.sha256;
+    pages.forEach((expected, offset) => {
+      const note = readingNoteFor(hash, first + offset)!;
+      const ref = note.sources[0];
+      expect(sourcePages(ref)).toMatchObject({pdf:"https://www.gosnadzor.ru/industrial/rukovodstva-po-bezopasnosti/Пр-212.pdf", pages:expected});
+      expect(sourcePages({...ref,url:ref.url+"#other"})).toBeUndefined();
+      expect(sourcePages({...ref,citation:ref.citation+"0"})).toBeUndefined();
+      for (const other of note.sources.slice(1)) {
+        if (other.citation.startsWith("Приказ № 519")) {
+          expect(sourcePages(other)).toMatchObject({pdf:"https://minjust.consultant.ru/files/54606",pages:[1,2]});
+        } else if (other.citation.startsWith("Приказ № 412")) {
+          expect(sourcePages(other)).toMatchObject({pdf:"http://publication.pravo.gov.ru/file/pdf?eoNumber=0001202611300110",pages:[1]});
+        } else expect(sourcePages(other)).toBeUndefined();
+      }
+      total += note.sources.filter(sourcePages).length;
+    });
+  }
+  expect(total).toEqual(70);
+});
+
+it("keeps the text link and separates the guide, amended date and future order on an ungraded card", () => {
+  const code="Б.9.8";
+  const note=readingNoteFor(releaseIndex.find(row => row.code === code)!.sha256,112)!;
+  const current = {...book,code,cards:[{number:1,sourceNumber:112,prompt:"Для чтения",page:1,note}]};
+  const {rerender}=render(<Drill book={current} storageKey="source-pages"/>);
+  const saved=localStorage.getItem("source-pages");
+  const links=screen.getAllByRole("link",{name:/PDF, страница/});
+  for (const ref of note.sources) expect(screen.getByRole("link",{name:ref.citation})).toHaveAttribute("href",ref.url);
+  for (const [name,url] of [
+    ["Руководство № 212, PDF, страница 14","https://www.gosnadzor.ru/industrial/rukovodstva-po-bezopasnosti/Пр-212.pdf#page=14"],
+    ["Изменение срока по приказу № 4, PDF, страница 1","https://minjust.consultant.ru/files/54606#page=1"],
+    ["Изменение срока по приказу № 4, PDF, страница 2","https://minjust.consultant.ru/files/54606#page=2"],
+    ["Приказ № 412, PDF, страница 1","http://publication.pravo.gov.ru/file/pdf?eoNumber=0001202611300110#page=1"],
+  ]) {
+    const link=screen.getByRole("link",{name});
+    expect(link).toHaveAttribute("href",url);
+    expect(link).toHaveAttribute("rel","noopener noreferrer");
+    expect(link).toHaveAttribute("target","_blank");
+  }
+  expect(links.filter(a=>a.getAttribute("href")?.includes("#page="))).toHaveLength(4);
+  expect(screen.queryByRole("button",{name:"Проверить"})).toBeNull();
+  expect(localStorage.getItem("source-pages")).toBe(saved);
+  rerender(<Drill book={current} storageKey="source-pages" archive/>);
+  expect(screen.queryByRole("link",{name:/PDF, страница/})).toBeNull();
 });
 
 it("binds the escalator references to the fourteen reading items without inventing a key",()=>{
