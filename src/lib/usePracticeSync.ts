@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
-import { isExercise, restoreDrill, type DrillState, type Workbook } from "./practiceWorkbook";
+import { isExercise, restoreDrill, type DrillState } from "./drillState";
+import type { Workbook } from "./practiceWorkbook";
 import { readCourseMaterial, transientMaterialFailure } from "./readCourseMaterial";
 
 export type PracticeSyncScope = Readonly<{
   userId: string; organizationId: string; courseId: string;
   enrollmentId: string; epoch: string; sha256: string;
 }>;
+export type EnergyScope = Readonly<{
+  userId: string; organizationId: string; assignmentId: string; bankId: string;
+  releaseId: string; attemptId: string; code: string; sha256: string;
+}>;
+type SyncScope = PracticeSyncScope | EnergyScope;
+type MarkIndex = Workbook | {kind:"energy"; code:string; total:number; cards:{number:number}[]};
 type Status = "local" | "syncing" | "synced" | "offline";
 type Snapshot = { state: DrillState; volatile: boolean; status: Status; readBack?: boolean; clockError?: boolean; awaitingRead?: boolean };
 class ClockError extends Error {}
@@ -27,8 +34,14 @@ type Marks = {
 };
 
 const id = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-function objectPath(s?: PracticeSyncScope) {
-  if (!s || ![s.userId, s.organizationId, s.courseId, s.enrollmentId].every(x => id.test(x))
+function objectPath(s?: SyncScope) {
+  if (!s) return;
+  if ("attemptId" in s) {
+    if (![s.userId,s.organizationId,s.assignmentId,s.bankId,s.releaseId,s.attemptId].every(x=>id.test(x))
+      || !s.code || !/^[0-9a-f]{64}$/.test(s.sha256)) return;
+    return [s.userId,"energy-review-v1",s.organizationId,s.assignmentId,s.bankId,s.releaseId,s.attemptId,s.sha256+".json"].join("/");
+  }
+  if (![s.userId, s.organizationId, s.courseId, s.enrollmentId].every(x => id.test(x))
     || !/^(0|[1-9][0-9]{0,18})$/.test(s.epoch) || !/^[0-9a-f]{64}$/.test(s.sha256)) return;
   return [s.userId, "practice-v1", s.organizationId, s.courseId, s.enrollmentId, s.epoch, s.sha256 + ".json"].join("/");
 }
@@ -44,14 +57,14 @@ function seed(state?: DrillState): Marks {
 // Б.2.1 appends read-only slots after the immutable graded base. A browser
 // without the supplement must retain the full profile's coordinates without
 // presenting missing cards or ever accepting marks for answers on them.
-function validSlot(book: Workbook, n: number) {
+function validSlot(book: MarkIndex, n: number) {
   if (!Number.isSafeInteger(n) || n < 1) return false;
   if (book.cards[n - 1]?.number === n) return true;
   return book.code === "Б.2.1" && n > book.cards.length &&
     Number.isSafeInteger(book.total) && n <= (book.total ?? 0);
 }
 
-function decode(raw: unknown, book: Workbook, local = false): Marks {
+function decode(raw: unknown, book: MarkIndex, local = false): Marks {
   const m = raw as Marks;
   // A corrected system clock can move behind valid edits in this browser.
   // Keep their timestamps and removal markers locally, but refuse to send
@@ -59,7 +72,8 @@ function decode(raw: unknown, book: Workbook, local = false): Marks {
   const valid = (x: unknown) => Array.isArray(x) && x.length === 3 && Number.isSafeInteger(x[0])
     && (local ? x[0] >= 0 && x[0] <= 8640000000000000 : validateTime(x[0])) && typeof x[1] === "string"
     && (x[0] === 0 ? x[1] === "" : /^[a-f0-9]{16}$/.test(x[1]));
-  if (m?.v !== 1 || !valid(m.current) || !validSlot(book, m.current[2]))
+  if (m?.v !== 1 || !valid(m.current) || !validSlot(book, m.current[2])
+    || (book.kind === "energy" && (m.current[0] !== 0 || m.current[2] !== 1)))
     throw Error("invalid_position");
   const clean = seed();
   clean.current = m.current;
@@ -124,7 +138,7 @@ async function missing(error: unknown) {
   return String(body?.statusCode) === "404" || body?.error === "NoSuchKey";
 }
 
-async function openOwnMarks(scope: PracticeSyncScope) {
+async function openOwnMarks(scope: SyncScope) {
   const {supabase} = await import("@/integrations/supabase/client");
   const session = async () => {
     const { data, error } = await supabase.auth.getSession();
@@ -134,6 +148,21 @@ async function openOwnMarks(scope: PracticeSyncScope) {
   };
   const token = await session();
   const headers = {Authorization: "Bearer " + token};
+  const check = async () => { if (await session() !== token) throw Error("session_changed"); };
+  if ("attemptId" in scope) {
+    // Standalone energy reviews use assignments, not course enrollments. Check
+    // the signed-in learner's current workspace before accessing any replica.
+    const {getRtnStudentWorkspace} = await import("@/api/rostechnadzor");
+    await check();
+    const [actor, workspace] = await Promise.all([supabase.auth.getUser(token), getRtnStudentWorkspace()]);
+    await check();
+    if (actor.error || actor.data.user?.id !== scope.userId || !workspace.access.allowed ||
+        !workspace.assignments.some(row=>row.id === scope.assignmentId && row.assignment_id === scope.assignmentId
+          && row.organization_id === scope.organizationId && row.bank_id === scope.bankId && row.code === scope.code
+          && row.status === "completed" && row.last_attempt_id === scope.attemptId && row.access_allowed === true
+          && !row.managed_course?.integration_ready)) throw Error("unconfirmed_review");
+    return {bucket: supabase.storage.from("student-documents"), headers, check};
+  }
   const [actor, enrollment] = await Promise.all([
     supabase.auth.getUser(token),
     supabase.from("enrollments").select("id,user_id,course_id,status,expires_at,learning_progress_epoch,courses!inner(organization_id)")
@@ -148,7 +177,6 @@ async function openOwnMarks(scope: PracticeSyncScope) {
     || String(row.learning_progress_epoch) !== scope.epoch || (typeof row.learning_progress_epoch === "number" && !Number.isSafeInteger(row.learning_progress_epoch))
     || (row.status !== "completed" && (row.status !== "active" || (row.expires_at && !(Date.parse(row.expires_at) >= Date.now())))))
     throw Error("unconfirmed_enrollment");
-  const check = async () => { if (await session() !== token) throw Error("session_changed"); };
   await check();
   return {bucket: supabase.storage.from("student-documents"), headers, check};
 }
@@ -188,7 +216,7 @@ function takeWriterSlot(path: string, locked: boolean) {
 
 type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
 async function readReplicas(bucket: OwnBucket, folder: string, check: () => Promise<void>,
-  active: () => boolean, book: Workbook, base: Marks, fresh: boolean) {
+  active: () => boolean, book: MarkIndex, base: Marks, fresh: boolean) {
   const names = new Set<string>();
   const versions = new Map<string, number>();
   const limit = 100;
@@ -230,7 +258,7 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
   return {names, remote};
 }
 
-function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, archive = false) {
+function createStore(book: MarkIndex, key?: string, scope?: SyncScope, archive = false) {
   const path = objectPath(scope);
   const listeners = new Set<() => void>();
   const load = () => {
@@ -240,7 +268,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
         if (raw?._marks) return decode(raw._marks, book, true);
       } catch { /* Fall back to the original locally validated shape. */ }
     }
-    return seed(restoreDrill(book, key));
+    return seed(book.kind === "energy" ? undefined : restoreDrill(book, key));
   };
   let marks = load();
   let snapshot: Snapshot = {state: project(marks, book.cards.length), volatile: false, status: path ? "syncing" : "local"};
@@ -257,7 +285,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
 
   function publish(status: Status, persist = false, flags: Pick<Snapshot, "readBack" | "clockError" | "awaitingRead"> = {}) {
     let volatile = snapshot.volatile;
-    if (!archive && persist && key) {
+    if (!archive && persist && key && (book.kind !== "energy" || Object.keys(marks.saved).length > 0)) {
       try {
         marks = merge(marks, load());
         const json = JSON.stringify({...project(marks), _marks: marks});
@@ -426,7 +454,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     // Only the edit timer is conditional. Explicit refresh still reads clean state.
     timer = setTimeout(() => { if (dirty) void flush(); }, 1200);
   }
-  const applyState = (action: SetStateAction<DrillState>, answered?: number, positioned = false) => {
+  const applyState = (action: SetStateAction<DrillState>, answered?: number, positioned = false, bookmark?: number) => {
     if (!mounted || archive) return;
     const prev = snapshot.state;
     const next = typeof action === "function" ? action(prev) : action;
@@ -440,7 +468,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
       const n = card.number;
       if (isExercise(card) && typeof next.results[n] === "boolean" && (n === answered || prev.results[n] !== next.results[n]))
         marks.results[n] = [stamp, nonce, next.results[n]];
-      if (next.saved.includes(n) !== prev.saved.includes(n)) marks.saved[n] = [stamp, nonce, next.saved.includes(n)];
+      if (bookmark===n || next.saved.includes(n) !== prev.saved.includes(n)) marks.saved[n] = [stamp, nonce, next.saved.includes(n)];
     }
     dirty = !!path;
     publish(path ? "syncing" : "local", true);
@@ -458,6 +486,14 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     // Repeating the same answer is still a new event, even if the local
     // boolean is unchanged and another device corrected it in the meantime.
     applyState(prev => ({...prev, current:n, results:{...prev.results,[n]:correct}}), n);
+  };
+  const recordBookmark = (n:number, again:boolean) => {
+    if (book.kind !== "energy" || !validSlot(book,n)) return;
+    // Reaffirming a mark is a fresh operation even when the visible value
+    // is stale. Avoid creating removals for already confirmed unmarked cards.
+    if (!again && !snapshot.state.saved.includes(n) && snapshot.status==="synced" && !snapshot.awaitingRead) return;
+    applyState(prev=>({...prev, saved:again ? [...new Set([...prev.saved,n])] : prev.saved.filter(k=>k!==n)}),
+      undefined, false, n);
   };
   const start = () => {
     mounted = true;
@@ -505,7 +541,7 @@ function createStore(book: Workbook, key?: string, scope?: PracticeSyncScope, ar
     };
   };
   return {
-    start, setState, recordPosition, recordResult, flush: () => flush(true), getSnapshot: () => snapshot,
+    start, setState, recordPosition, recordResult, recordBookmark, flush: () => flush(true), getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
 }
@@ -519,5 +555,27 @@ export function usePracticeSync(book: Workbook, storageKey?: string, scope?: Pra
   const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
   useEffect(store.start, [store]);
   return {...current, setState: store.setState, recordPosition: store.recordPosition, recordResult: store.recordResult, flush: store.flush};
+}
+
+
+// Use positions in the verified, digest-bound sorted ID list. Printed question
+// numbers recur across topics and the order in a particular review may vary.
+export function useEnergyBookmarks(scope: EnergyScope | undefined, orderedIds: readonly string[]) {
+  const {userId, organizationId, assignmentId, bankId, releaseId, attemptId, code, sha256} = scope ?? {};
+  const total = orderedIds.length;
+  const enabled = !!objectPath(scope) && total > 0;
+  const store = useMemo(() => {
+    const run = enabled ? {userId, organizationId, assignmentId, bankId, releaseId, attemptId, code, sha256} : undefined;
+    const cards = Array.from({length:total}, (_,i)=>({number:i+1}));
+    return createStore({kind:"energy", code:"energy", total, cards}, run ? "marks:"+objectPath(run) : undefined, run);
+  }, [enabled, total, userId, organizationId, assignmentId, bankId, releaseId, attemptId, code, sha256]);
+  const current = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  useEffect(store.start, [store]);
+  const saved = new Set(current.state.saved.map(n=>orderedIds[n-1]));
+  function mark(questionId: string, again: boolean) {
+    const n = orderedIds.indexOf(questionId)+1;
+    if (enabled && n) store.recordBookmark(n,again);
+  }
+  return {...current, saved, mark, enabled, flush:store.flush};
 }
 

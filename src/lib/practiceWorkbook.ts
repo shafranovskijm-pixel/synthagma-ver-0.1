@@ -1,3 +1,4 @@
+import { isExercise } from "./drillState";
 import { releaseIndex } from "./practiceReleaseIndex";
 import { classifiedCourseOrigin } from "./courseClassification";
 import { readingNoteFor } from "./practiceReadingNotes";
@@ -164,7 +165,7 @@ export function sourceApproval(book: Pick<Workbook, "kind" | "code" | "sourceHas
   if (book.code === "Б.9.1" && book.sourceHash === "a4e7c18b0465b82b32f2c1ad82d8943fd7829d48c99952ecccfc05973751ddd4")
     return {date: "2024-07-10", order: "54-рп"};
 }
-export const isExercise = (c: Card): c is Exercise => "choices" in c;
+export { isExercise, restoreDrill, type DrillState } from "./drillState";
 export const matchesSolution = (exercise: Exercise, selected: number[]) =>
   selected.length === exercise.solution.length && exercise.solution.every(i => selected.includes(i));
 
@@ -254,22 +255,4 @@ export function validCitation(ref: Citation) {
   return /^https:\/\/minjust\.consultant\.ru\/files\/\d+#page=[1-9]\d*$/.test(ref.url)
     || /^https?:\/\/publication\.pravo\.gov\.ru\/(?:file\/pdf\?eoNumber=|document\/|Document\/View\/)\d{16}(?:#page=[1-9]\d*)?$/.test(ref.url)
     || /^https:\/\/www\.consultant\.ru\/document\/cons_doc_LAW_\d+\/(?:[0-9a-f]{40}\/)?(?:#[a-zA-Z0-9_-]+)?$/.test(ref.url);
-}
-
-export type DrillState = { current: number; results: Record<number, boolean>; saved: number[] };
-export function restoreDrill(book: Workbook, key?: string): DrillState {
-  const empty: DrillState = {current: 1, results: {}, saved: []};
-  if (!key) return empty;
-  try {
-    const stored = JSON.parse(localStorage.getItem(key) || "null");
-    if (!stored) return empty;
-    const state: DrillState = { ...empty, results: {}, saved: [] };
-    for (const card of book.cards) {
-      const no = card.number;
-      if (stored.current === no) state.current = no;
-      if (isExercise(card) && typeof stored.results?.[no] === "boolean") state.results[no] = stored.results[no];
-      if (Array.isArray(stored.saved) && stored.saved.includes(no)) state.saved.push(no);
-    }
-    return state;
-  } catch { return empty; }
 }
