@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RtnAttempt, RtnBank, RtnStudentAssignment } from "@/types/rostechnadzor";
 import { Button } from "@/components/ui/button";
 import type { EnergyEdition } from "@/lib/rtnEnergyIndex";
-import { energyApplicationDate, energySheets, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
+import { energyApplicationDate, energyReviewClarifications, type EnergyClarification, energySheets, linkEnergyReview, matchesEnergyPair, resultEnergyEdition, staffEnergyEdition, type SheetRow } from "@/lib/rtnEnergyScope";
 
 const field = "block mt-1 w-full min-w-0 rounded-md border border-input bg-background px-2 py-2 text-sm";
 const panel = "min-w-0 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm";
@@ -94,19 +94,22 @@ export function EnergyReviewList(props:Props) {
   return <LinkedReview {...props} edition={edition} key={[props.owner.organization_id,props.owner.id,props.attempt.attempt_id,edition.release].join(":")}/>;
 }
 
-function LinkedReview({edition,attempt,feedback,render}:Props & {edition: EnergyEdition}) {
+function LinkedReview({edition,attempt,feedback,render,owner}:Props & {edition: EnergyEdition}) {
   const [filter,setFilter] = useState(empty);
-  const [cards,setCards] = useState(false);
+  const [cards,setCards] = useState<false | "all" | "clarified">(false);
   const set = (next:Filter) => { setCards(false); setFilter(next); };
-  const [verified,save] = useState<{questions:RtnAttempt["questions"]; feedback:Feedback; rows:Map<string,SheetRow>}>();
+  const [verified,save] = useState<{questions:RtnAttempt["questions"]; feedback:Feedback; rows:Map<string,SheetRow>; notes:Map<string,EnergyClarification>}>();
   const questions = attempt.questions;
   useEffect(()=>{
     let active=true;
-    linkEnergyReview(edition,questions,feedback).then(rows=>{
-      if (active) save(rows ? {questions,feedback,rows} : undefined);
+    linkEnergyReview(edition,questions,feedback).then(async rows=>{
+      if (!active || !rows) { if (active) save(undefined); return; }
+      const notes = await energyReviewClarifications(owner.organization_id,edition,questions,feedback)
+        .catch(()=>new Map<string,EnergyClarification>());
+      if (active) save({questions,feedback,rows,notes});
     }).catch(()=>{ if(active) save(undefined); });
     return ()=>{active=false;};
-  },[edition,questions,feedback]);
+  },[edition,questions,feedback,owner.organization_id]);
   if (!verified || verified.questions!==questions || verified.feedback!==feedback) return <>{feedback.map(item=>render(item))}</>;
   const pair = filter.voltage && filter.group ? filter.voltage+filter.group : "";
   const text = new Map(questions.map(q=>[q.id,[q.training_context,q.reviewed_display_text ?? q.text].filter(Boolean).join(" ")]));
@@ -124,32 +127,39 @@ function LinkedReview({edition,attempt,feedback,render}:Props & {edition: Energy
         (count == null || (Number.isInteger(count) && count > 0 && count <= q.options.length)) &&
         typeof item.explanation === "string" && !!item.explanation.trim() && item.evidence.some(ref=>!!ref.citation.trim());
     });
-  const showing = ready && cards;
+  const clarified = visible.filter(item=>verified.notes.has(item.id));
+  const replay = cards === "clarified" ? clarified : visible;
+  const showing = ready && !!cards && replay.length > 0;
   return <>
     <div className={panel}>
       <h5 className="font-semibold">{edition.coverage.sheet && edition.topics.length === 1 ? "Состав учебной подборки" : "Подобрать вопросы для повторения"}</h5>
       {(!edition.coverage.sheet || edition.topics.length>1) && <p className={hint}>Фильтры меняют только разбор. Ответы, оценка и следующая попытка остаются без изменений.</p>}
       <ProfileFields edition={edition} value={filter} set={set} review />
-      <p className="font-medium" role="status">Показано {visible.length} из {feedback.length}</p>
+      <p className="font-medium" role="status">Показано {showing ? replay.length : visible.length} из {feedback.length}</p>
       {!visible.length && <p>В этой подборке совпадений нет. Измените тему или сбросьте фильтры.</p>}
       {ready && <Button type="button" variant="outline" className="h-auto min-h-10 whitespace-normal"
-        onClick={()=>setCards(!cards)} aria-pressed={showing}>
+        onClick={()=>setCards(showing ? false : "all")} aria-pressed={showing}>
         {showing ? "Вернуться к списку" : "Повторить по карточкам"}
       </Button>}
+      {ready && !showing && clarified.length>0 && <div>
+        <Button type="button" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal"
+          onClick={()=>setCards("clarified")}>Повторить с уточнениями ({clarified.length})</Button>
+      </div>}
     </div>
     {showing
-      ? <ReviewDeck items={visible} byId={byId} text={text} render={render} />
+      ? <ReviewDeck items={replay} notes={verified.notes} byId={byId} text={text} render={render} />
       : visible.map(item=>render(item,text.get(item.id)))}
   </>;
 }
 
 // This exercise uses only the returned review. Never infer a key from the
 // previous selection, the total score or the order of the options.
-function ReviewDeck({items,byId,text,render}:{
+function ReviewDeck({items,byId,text,render,notes}:{
   items:Feedback;
   byId:Map<string,RtnAttempt["questions"][number]>;
   text:Map<string,string>;
   render:Props["render"];
+  notes:Map<string,EnergyClarification>;
 }) {
   const [position,setPosition] = useState(0);
   const [picked,setPicked] = useState<string[]>([]);
@@ -160,6 +170,7 @@ function ReviewDeck({items,byId,text,render}:{
   const deck = round ? items.filter(i=>round.includes(i.id)) : items;
   const item = deck[position];
   const q = item && byId.get(item.id);
+  const example = item && notes.get(item.id);
   const count = q?.expected_correct_count;
   const single = count === 1;
   const enough = count ? picked.length === count : picked.length > 0;
@@ -181,7 +192,12 @@ function ReviewDeck({items,byId,text,render}:{
     <p className={hint}>Самопроверка по сохранённой редакции. Сверьте ответ с разбором самостоятельно. Оценка и попытки не меняются. При выходе или смене фильтра выбор сбросится.</p>
     {q ? <>
       <fieldset disabled={revealed} className="min-w-0 space-y-2">
-        <legend className="max-w-full whitespace-pre-wrap font-medium">{text.get(item.id)}</legend>
+        <legend className="max-w-full whitespace-pre-wrap font-medium">
+          {example && <span className="mb-3 block rounded-lg bg-muted p-3 text-sm font-normal">
+            <strong className="mb-1 block">Условие только для повторения</strong>{example.context}
+          </span>}
+          {text.get(item.id)}
+        </legend>
         <p className={hint}>{single ? "Выберите один вариант." : count ? `Выберите вариантов: ${count}.` : "Можно выбрать несколько вариантов."}</p>
         {q.options_origin === "authorial_training" && <p className={hint}>Варианты ответов подготовлены СИНТАГМОЙ для обучения.</p>}
         {q.options.map(o=><label key={o.id} className="flex min-w-0 items-start gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
@@ -194,7 +210,16 @@ function ReviewDeck({items,byId,text,render}:{
       {!revealed
         ? <Button type="button" className={action} disabled={!enough} onClick={()=>setRevealed(true)}>Показать разбор</Button>
         : <>
-          <div role="region" aria-label="Разбор карточки" aria-live="polite">{render(item)}</div>
+          <div role="region" aria-label="Разбор карточки" aria-live="polite" className="space-y-3">
+            {example && <div className={panel}>
+              <h6 className="font-medium">Разбор примера · Правила № 903н</h6>
+              <p>{example.note}</p>
+              {example.links.map(link=><a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer"
+                className="block break-words text-primary underline underline-offset-4">{link.title}</a>)}
+              <p className={hint}>Уточнение СИНТАГМЫ от 14.12.2026. Ниже сохранённый разбор попытки.</p>
+            </div>}
+            {render(item)}
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={action} onClick={()=>next(false)}>Понятно</Button>
             <Button type="button" variant="outline" className={action} onClick={()=>next(true)}>Отложить и продолжить</Button>
