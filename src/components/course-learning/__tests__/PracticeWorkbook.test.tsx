@@ -4,6 +4,7 @@ import {afterEach, expect, it, vi} from "vitest";
 import PracticeWorkbook, {Drill} from "../PracticeWorkbook";
 import * as practiceSync from "@/lib/usePracticeSync";
 import {availableWorkbooks, practiceEditionNumber, findWorkbook, restoreDrill, sourceApproval, validCitation, WORKBOOK_TYPE, type Workbook} from "@/lib/practiceWorkbook";
+import {applyClarifications, clarificationIndex} from "@/lib/practiceClarifications";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -245,6 +246,54 @@ it("keeps archived results and bookmarks visible without changing them while bro
   expect(screen.getByText("Ранее была ошибка")).toBeVisible();
   view.unmount();
   expect(localStorage.getItem("archive")).toBe(old);
+});
+
+it("binds feedback only to a unique, visible, local copy of the pinned workbook",()=>{
+  const area = releaseIndex.find(r=>r.sha256===clarificationIndex.books[0])!;
+  const title="Требования промышленной безопасности к подъемным сооружениям";
+  const base={id:String(area.document),name:String(area.label),course_id:String(area.course),documentType:WORKBOOK_TYPE,visible_to_students:true};
+  const extra={...base,id:String(clarificationIndex.document),name:String(clarificationIndex.label)};
+  const direct=(...docs:typeof base[])=>availableWorkbooks(area.course,[base,...docs],title)[0];
+  expect(direct(extra).clarificationDocument).toBe(extra.id);
+  expect(direct().document).toBe(base.id);
+  expect(availableWorkbooks(area.course,[extra],title)).toHaveLength(0);
+  for(const change of [{id:"other"},{name:"other"},{documentType:"other"},{file_url:"external"},
+    {visible_to_students:false},{course_id:"other"}])
+    expect(direct({...extra,...change}).clarificationDocument).toBeUndefined();
+  const child=(...docs:typeof base[])=>availableWorkbooks("copy",[{...base,id:"local",course_id:"copy"},...docs],title,area.course)[0];
+  const local={...extra,id:"local-feedback",course_id:"copy"};
+  expect(child(extra).clarificationDocument).toBeUndefined();
+  expect(child({...extra,course_id:"copy"}).clarificationDocument).toBeUndefined();
+  expect(child(local).clarificationDocument).toBe(local.id);
+  expect(child(local,local).clarificationDocument).toBeUndefined();
+});
+
+it("updates only the explanation for a graded source number on the exact edition",()=>{
+  const [hash, other]=clarificationIndex.books;
+  const current={...book,cards:[{...single,sourceNumber:22},book.cards[2]]};
+  const entry={hash,number:22,why:"Пояснение с уточнением"};
+  const data={schema:1,entries:[entry,{...entry,hash:other,why:"Иное обоснование"}]};
+  const updated=applyClarifications(current,hash,data);
+  expect(updated).toEqual({...current,clarifiedCount:1,cards:[{...single,sourceNumber:22,why:entry.why},book.cards[2]]});
+  expect(current.cards[0]).toEqual({...single,sourceNumber:22});
+  expect(applyClarifications(current,"other",data)).toBe(current);
+  for(const invalid of [entry,{...entry,number:1},{...entry,number:3},{...entry,why:""},{...entry,hash:"other"}])
+    expect(applyClarifications(current,hash,{schema:1,entries:[entry,invalid]})).toBe(current);
+});
+
+it("labels the existing option order before grading and spaces references only in feedback",()=>{
+  const cards=[{...single,why:"ВариантB. В вариантеC пример, вC исключение. D1 и 20 °C.",choices:["Первый","Второй","Третий"]},book.cards[1]];
+  render(<Drill book={{...book,cards,code:"Б.9.6"}}/>);
+  expect(screen.queryByText(/Вариант B/)).toBeNull();
+  fireEvent.click(screen.getByRole("radio",{name:"A. Первый"}));
+  expect(screen.getByRole("radio",{name:"B. Второй"})).not.toBeChecked();
+  click("Проверить ответ");
+  expect(screen.getByText(/Есть ошибка/)).toBeVisible();
+  expect(screen.getByText("Вариант B. В варианте C пример, в C исключение. D1 и 20 °C.")).toBeVisible();
+  click("Далее");
+  for(const name of ["A. А","C. В"]) fireEvent.click(screen.getByRole("checkbox",{name}));
+  click("Проверить ответ");
+  expect(screen.getByText("Верно")).toBeVisible();
 });
 
 it("binds reading only to its own visible assignment, including in a catalogue copy",()=>{

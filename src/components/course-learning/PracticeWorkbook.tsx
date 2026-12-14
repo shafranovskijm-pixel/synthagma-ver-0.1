@@ -130,15 +130,16 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
         if (result.error || !result.data?.description) throw Error("unavailable");
         return result.data.description;
       };
-      const [body, reading] = await Promise.all([
+      const [body, reading, clarifications] = await Promise.all([
         load(release.document), release.readingDocument ? load(release.readingDocument) : undefined,
+        release.clarificationDocument && !release.archived ? load(release.clarificationDocument).catch(() => undefined) : undefined,
       ]);
       if (!active) return;
-      const verified = await readWorkbook(body, release, reading);
+      const verified = await readWorkbook(body, release, reading, clarifications);
       if (active) setBook(verified);
     })().catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [release.course, release.document, release.readingDocument, release.sha256, reload, scope]);
+  }, [release.course, release.document, release.readingDocument, release.clarificationDocument, release.archived, release.sha256, reload, scope]);
 
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl p-0">
@@ -310,6 +311,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
+  const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const example = !expired && !isExercise(card) && card.note && book.kind !== "authored" &&
     book.code === "Б.9.3" && book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
@@ -415,6 +417,9 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           <span>PDF получен {formatDate(book.observedAt)} (МСК)</span>
         </div>
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+        {!archive && !expired && (book.clarifiedCount
+          ? <p>Уточнения к разборам · 14.12.2026 · {book.clarifiedCount} вопросов</p>
+          : edition?.release.clarificationDocument && <p>Уточнения не загрузились. Доступны исходные пояснения.</p>)}
       </div>}
       {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
       {list ? <div className="space-y-3">
@@ -471,7 +476,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
                     setAnswering(card.number);
                     setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i]);
                   }}/>
-                <span className="flex-1">{choice}</span>
+                <span className="min-w-0 flex-1 break-words">{lettered && <strong>{String.fromCharCode(65+i)}. </strong>}{choice}</span>
                 {right ? <Check size={18} className="shrink-0" aria-label="Правильный вариант"/> : wrong ? <X size={18} className="shrink-0" aria-label="Неверный вариант"/> : null}
               </label>;
             })}
@@ -479,7 +484,9 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           {!checked && selected.length > card.solution.length && <p role="alert" className="mt-2 text-sm text-destructive">Снимите лишние отметки.</p>}
           {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
             <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
-            <p className="whitespace-pre-wrap">{card.why}</p>
+            <p className="whitespace-pre-wrap">{lettered
+              ? card.why.replace(/(^|[^А-Яа-яЁёA-Za-z])([Вв]ариант[ае]?|приложени[юя]|в)([A-D])(?=$|[^A-Za-zА-Яа-яЁё0-9])/g,"$1$2 $3")
+              : card.why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(renderSource)}
           </div>}
