@@ -215,13 +215,47 @@ function takeWriterSlot(path: string, locked: boolean) {
 }
 
 type OwnBucket = Awaited<ReturnType<typeof openOwnMarks>>["bucket"];
+
+// Practice slots have canonical lower-case names. Use the exact folder prefix
+// rather than a case-insensitive search. Never mix pages from the two APIs.
+async function singleReplicaPage(bucket: OwnBucket, folder: string, limit: number,
+  check: () => Promise<void>, active: () => boolean) {
+  if (typeof bucket.listV2 !== "function") return;
+  const prefix = folder + "/";
+  const {data, error} = await readCourseMaterial(async () => {
+    await check();
+    return bucket.listV2({prefix, limit, with_delimiter:true, sortBy:{column:"name",order:"asc"}});
+  }, active);
+  await check();
+  if (error) {
+    const cause = error as {status?:number; code?:string; statusCode?:string};
+    if (cause.status === 404 || ((cause.status === 400 || !cause.status)
+      && (cause.code === "FeatureNotEnabled" || cause.statusCode === "FeatureNotEnabled"))) return;
+    throw error;
+  }
+  if (!data || !Array.isArray(data.objects) || data.objects.length > limit ||
+      !Array.isArray(data.folders) || data.folders.length || typeof data.hasNext !== "boolean")
+    throw Error("invalid_replica_list");
+  const seen = new Set<string>();
+  const entries = data.objects.map(row => {
+    if (typeof row?.name !== "string" || !row.name.startsWith(prefix)) throw Error("invalid_replica");
+    const name = row.name.slice(prefix.length);
+    if (!/^[a-f0-9]{32}\.json$/.test(name) || seen.has(name)) throw Error("invalid_replica");
+    seen.add(name);
+    return {name, updated_at:row.updated_at};
+  });
+  if (!data.hasNext) return entries;
+}
+
 async function readReplicas(bucket: OwnBucket, folder: string, check: () => Promise<void>,
   active: () => boolean, book: MarkIndex, base: Marks, fresh: boolean) {
   const names = new Set<string>();
   const versions = new Map<string, number>();
   const limit = 100;
+  const complete = book.kind === "energy" ? undefined : await singleReplicaPage(bucket, folder, limit, check, active);
   for (let offset = 0; ; offset += limit) {
-    const page = await readCourseMaterial(async () => {
+    if (!active()) throw Error("inactive");
+    const page = complete ? {data:complete, error:null} : await readCourseMaterial(async () => {
       await check();
       return bucket.list(folder, {limit, offset, sortBy: { column: "name", order: "asc" }});
     }, active);
@@ -236,7 +270,7 @@ async function readReplicas(bucket: OwnBucket, folder: string, check: () => Prom
       const version = typeof entry.updated_at === "string" ? Date.parse(entry.updated_at) : NaN;
       if (Number.isSafeInteger(version) && version > 0) versions.set(entry.name, version);
     }
-    if (page.data.length < limit) break;
+    if (complete || page.data.length < limit) break;
     if (!active()) throw Error("inactive");
   }
   let remote = base;

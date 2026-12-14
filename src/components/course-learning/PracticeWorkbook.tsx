@@ -8,7 +8,7 @@ import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
 import {
-  isExercise, matchesSolution, readWorkbook, sourceApproval, WORKBOOK_TYPE,
+  isExercise, matchesSolution, readWorkbook, withWorkbookClarifications, sourceApproval, WORKBOOK_TYPE,
   locatePracticeReference, practiceEditionNumber, type PracticeReference, type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
@@ -53,7 +53,9 @@ export default function PracticeWorkbook({releases, scope, sync, close}: Props) 
   const area = releases.length === 1 ? releases[0] : releases.find(r => r.document === chosen);
   if (!area) return <AreaPicker releases={releases} choose={id => { setTarget(undefined); setHistoryId(undefined); setChosen(id); }} close={close}/>;
   const release = area.previous?.find(r => r.document === historyId) ?? area;
-  return <BookDialog key={release.document + release.sha256} release={release} close={close} scope={scope} sync={sync}
+  const session = JSON.stringify([scope, sync?.userId, sync?.organizationId, sync?.courseId, sync?.enrollmentId, sync?.epoch,
+    release.course, release.document, release.sha256, release.readingDocument, release.clarificationDocument, release.archived]);
+  return <BookDialog key={session} release={release} close={close} scope={scope} sync={sync}
     area={area} target={target} switchTo={(id, question) => { setTarget(question); setHistoryId(id); }}
     choose={releases.length > 1 ? () => setChosen(undefined) : undefined} />;
 }
@@ -116,14 +118,17 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
   release: WorkbookRelease; choose?: () => void;
 }) {
   const [book, setBook] = useState<Workbook>();
+  const [clarifications, setClarifications] = useState<Workbook | "pending">();
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let active = true;
     setBook(undefined);
+    setClarifications(undefined);
     setError(false);
     void (async () => {
       const {supabase} = await import("@/integrations/supabase/client");
+      if (!active) return;
       const load = async (id:string) => {
         const result = await readCourseMaterial(() => supabase.from("course_documents").select("description")
           .eq("course_id", release.course).eq("id", id).eq("type", WORKBOOK_TYPE)
@@ -132,14 +137,26 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
         if (result.error || !result.data?.description) throw Error("unavailable");
         return result.data.description;
       };
-      const [body, reading, clarifications] = await Promise.all([
-        load(release.document), release.readingDocument ? load(release.readingDocument) : undefined,
-        release.clarificationDocument && !release.archived ? load(release.clarificationDocument).catch(() => undefined) : undefined,
-      ]);
+      // Only the workbook and any required reading define the visible slots.
+      // Let the optional feedback request retry without delaying those slots.
+      const required = Promise.all([load(release.document), release.readingDocument ? load(release.readingDocument) : undefined]);
+      const extra = release.clarificationDocument && !release.archived
+        ? load(release.clarificationDocument).catch(() => undefined) : undefined;
+      const [body, reading] = await required;
       if (!active) return;
-      const verified = await readWorkbook(body, release, reading, clarifications);
-      if (active) setBook(verified);
-    })().catch(() => { if (active) setError(true); });
+      const verified = await readWorkbook(body, release, reading);
+      if (!active) return;
+      setBook(verified);
+      if (!extra) return;
+      setClarifications("pending");
+      const text = await extra;
+      if (!active) return;
+      const annotated = await withWorkbookClarifications(verified, release, text).catch(() => undefined);
+      if (active) setClarifications(annotated?.clarifiedCount ? annotated : undefined);
+    })().catch(() => {
+      if (active) setError(true);
+      active = false;
+    });
     return () => { active = false; };
   }, [release.course, release.document, release.readingDocument, release.clarificationDocument, release.archived, release.sha256, reload, scope]);
 
@@ -157,7 +174,7 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
       {error ? <div role="alert" className="space-y-3 p-5">
         <p>Не удалось проверить учебный материал. Прогресс курса сохранён.</p>
         <Button onClick={() => setReload(n => n+1)}>Повторить загрузку</Button>
-      </div> : book ? <Drill book={book} edition={{area, release, switchTo}} archive={release.archived} target={target}
+      </div> : book ? <Drill book={book} clarifications={clarifications} edition={{area, release, switchTo}} archive={release.archived} target={target}
           onRevisit={release !== area && !area.archived ? question => switchTo(undefined, question) : undefined}
           sync={sync && {...sync,sha256:release.sha256}} storageKey={scope && ["practice.v1", release.document, release.sha256, scope].join(":")} /> :
         <p role="status" className="p-5">Загружаем вопросы…</p>}
@@ -257,12 +274,15 @@ function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
   </section>;
 }
 
-export function Drill({book, storageKey, sync, archive = false, target, onRevisit, edition}: {
+export function Drill({book, clarifications, storageKey, sync, archive = false, target, onRevisit, edition}: {
   edition?: Edition;
+  clarifications?: Workbook | "pending";
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
   target?: PracticeReference; onRevisit?: (question: PracticeReference) => void;
 }) {
   const {state, setState, recordPosition, recordResult, volatile, status, flush, readBack, clockError, awaitingRead} = usePracticeSync(book, storageKey, sync, archive);
+  // Keep the original book stable for usePracticeSync, even while answering.
+  const wording = clarifications && clarifications !== "pending" ? clarifications : book;
   // Keep an answer in progress on its own question across remote focus updates.
   const [answering, setAnswering] = useState<number>();
   const [destination] = useState(() => locatePracticeReference(book, target));
@@ -299,6 +319,8 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   useEffect(() => { if (checked) feedback.current?.focus(); }, [checked]);
 
   const card = book.cards[current-1];
+  const annotated = wording.cards[current-1];
+  const why = isExercise(annotated) ? annotated.why : "";
   const count = book.cards.filter(isExercise).length;
   const scores = Object.values(state.results);
   const correct = scores.filter(Boolean).length;
@@ -438,8 +460,10 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           <span>PDF получен {formatDate(book.observedAt)} (МСК)</span>
         </div>
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
-        {!archive && !expired && (book.clarifiedCount
-          ? <p>Уточнения к разборам · 14.12.2026 · {book.clarifiedCount} вопросов</p>
+        {!archive && !expired && (clarifications === "pending"
+          ? <p role="status">Загружаем уточнения к разборам. Уже можно отвечать.</p>
+          : wording.clarifiedCount
+          ? <p>Уточнения к разборам · 14.12.2026 · {wording.clarifiedCount} вопросов</p>
           : edition?.release.clarificationDocument && <p>Уточнения не загрузились. Доступны исходные пояснения.</p>)}
       </div>}
       {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
@@ -512,9 +536,9 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           {!checked && selected.length > card.solution.length && <p role="alert" className="mt-2 text-sm text-destructive">Снимите лишние отметки.</p>}
           {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
             <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
-            <p className="whitespace-pre-wrap">{lettered
-              ? displayText(card.why).replace(/(^|[^А-Яа-яЁёA-Za-z])([Вв]ариант[ае]?|приложени[юя]|в)([A-D])(?=$|[^A-Za-zА-Яа-яЁё0-9])/g,"$1$2 $3")
-              : card.why}</p>
+            <p className="whitespace-pre-wrap" aria-live="polite">{lettered
+              ? displayText(why).replace(/(^|[^А-Яа-яЁёA-Za-z])([Вв]ариант[ае]?|приложени[юя]|в)([A-D])(?=$|[^A-Za-zА-Яа-яЁё0-9])/g,"$1$2 $3")
+              : why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(renderSource)}
           </div>}
