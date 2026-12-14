@@ -1141,6 +1141,46 @@ it("repairs only the display of fused numbers for the pinned cargo edition",()=>
   expect(screen.getByText("Верно")).toBeVisible();
 });
 
+it("jumps from a reading card to the next checked question in original order, including repeats", () => {
+  const current = {...book, cards: [
+    {...single,sourceNumber:9}, {...book.cards[2],number:2,sourceNumber:7},
+    {...single,number:3,sourceNumber:2,prompt:"Уже решённый вопрос"},
+  ]};
+  render(<Drill book={current} storageKey="ordered-jump"/>);
+  click(/Все вопросы/);
+  click(/^№ 7 /);
+  click("К вопросу с проверкой");
+  expect(screen.getByText("Вопрос № 9 · С проверкой")).toBeVisible();
+  expect(screen.getByRole("heading",{name:single.prompt})).toHaveFocus();
+  fireEvent.click(screen.getByLabelText("Второй")); click("Проверить ответ");
+  click("Далее");
+  expect(screen.getByText("Вопрос № 2 · С проверкой")).toBeVisible();
+  click(/Все вопросы/);
+  expect(screen.getByRole("button",{name:"С проверкой · 2"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("button",{name:/^№ 7 /})).toBeNull();
+  click(/^№ 9 /);
+  expect(screen.getByText("1 из 2")).toBeVisible();
+  expect(screen.getByRole("button",{name:"Проверить ответ"})).toBeDisabled();
+});
+
+it("keeps archived or expired reading cards out of the answer shortcut", () => {
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-12-14T08:00:00Z"));
+  const current = {...book,expires:"2026-12-31T21:00:00Z"};
+  const archived = render(<Drill book={current} archive/>);
+  click(/Все вопросы/);
+  expect(screen.queryByRole("button",{name:/^С проверкой/})).toBeNull();
+  click(/^№ 3 /);
+  expect(screen.queryByRole("button",{name:"К вопросу с проверкой"})).toBeNull();
+  archived.unmount();
+  render(<Drill book={current}/>);
+  click(/Все вопросы/); click(/^№ 3 /);
+  vi.setSystemTime(new Date(current.expires));
+  click("К вопросу с проверкой");
+  expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
+  expect(screen.queryByRole("button",{name:"К вопросу с проверкой"})).toBeNull();
+});
+
 function readingEdition() {
   vi.useFakeTimers({toFake: ["Date"]});
   vi.setSystemTime(new Date("2026-12-14T08:00:00Z"));

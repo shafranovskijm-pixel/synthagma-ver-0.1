@@ -34,8 +34,8 @@ it("shows only assignments with their own local documents and does not read ques
   api.request.mockResolvedValue({data:[assigned,row]});
   const h=renderHook(()=>useStudentPracticeLinks("actor","org",[candidate,clone]));
   await waitFor(()=>expect(h.result.current?.size).toBe(2));
-  expect(h.result.current?.get("copy")).toEqual(["Б.9.3"]);
-  expect(h.result.current?.get(course.id)).toEqual(["Б.9.3"]);
+  expect(h.result.current?.get("copy")).toEqual([{code:"Б.9.3",kind:"official"}]);
+  expect(h.result.current?.get(course.id)).toEqual([{code:"Б.9.3",kind:"official"}]);
   expect(api.from).toHaveBeenCalledWith("enrollments");
   expect(api.select.mock.calls[0][0]).not.toContain("description");
   h.rerender();

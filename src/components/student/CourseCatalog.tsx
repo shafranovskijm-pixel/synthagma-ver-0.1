@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { CourseCardNew } from "./CourseCardNew";
+import type { PracticeLink } from "./useStudentPracticeLinks";
 
 interface CatalogCourse {
   id: string;
@@ -28,7 +29,7 @@ interface CatalogCourse {
 interface CourseCatalogProps {
   courses: CatalogCourse[];
   categories: { id: string; name: string; color: string | null }[];
-  practiceLinks?: ReadonlyMap<string,readonly string[]>;
+  practiceLinks?: ReadonlyMap<string,readonly PracticeLink[]>;
   onPractice?: (courseId: string) => void;
   onCourseClick: (courseId: string, isEnrolled: boolean) => void;
   enrolledCourses?: {
@@ -142,7 +143,7 @@ export function CourseCatalog({
                 completedLessons={course.completedLessons}
                 status={course.status === "completed" ? "completed" : "in_progress"}
                 needsVideoId={!isAdminView && course.skip_video_identification === false && !isVideoIdentified}
-                practiceCodes={!isAdminView && course.status !== "locked" ? practiceLinks?.get(course.id) : undefined}
+                practices={!isAdminView && course.status !== "locked" ? practiceLinks?.get(course.id) : undefined}
                 onPractice={onPractice && (() => onPractice(course.id))}
                 onClick={() => onCourseClick(course.id, true)}
               />

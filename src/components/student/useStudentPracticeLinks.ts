@@ -5,13 +5,14 @@ import type { StudentCourse } from "@/hooks/useStudentDashboard";
 
 type Candidate = Pick<StudentCourse, "id" | "title" | "learningEnrollmentId" | "learningProgressEpoch" |
   "source_course_id" | "status">;
-type Links = ReadonlyMap<string, readonly string[]>;
+export type PracticeLink = Pick<import("@/lib/practiceWorkbook").WorkbookRelease, "code" | "kind">;
+type Links = ReadonlyMap<string, readonly PracticeLink[]>;
 
 // A card is a hint, never an access grant. Read headers in batches. Question
 // data is only downloaded by the course reader following a fresh access check.
 async function lookup(userId:string, org:string, rows:Candidate[], signal:AbortSignal) {
   const {availableWorkbooks,WORKBOOK_TYPE} = await import("@/lib/practiceWorkbook");
-  const links = new Map<string, string[]>();
+  const links = new Map<string, PracticeLink[]>();
   for (let offset=0; offset<rows.length; offset+=32) {
     if (signal.aborted) return;
     const batch = rows.slice(offset,offset+32);
@@ -32,9 +33,9 @@ async function lookup(userId:string, org:string, rows:Candidate[], signal:AbortS
           (e.status!=="completed" && (e.status!=="active" || (e.expires_at && !(Date.parse(e.expires_at)>Date.now()))))) continue;
       const headers = c.practice.filter(d=>d.type===WORKBOOK_TYPE && d.file_url===null &&
         d.library_document_id===null && d.library_category===null).map(d=>({...d,documentType:d.type}));
-      const codes = availableWorkbooks(c.id,headers,c.title,c.source_course_id).filter(r=>!r.archived &&
-        !!r.expires && Date.parse(r.expires)>Date.now()).map(r=>r.code);
-      if (codes.length) links.set(c.id,codes);
+      const practices = availableWorkbooks(c.id,headers,c.title,c.source_course_id).filter(r=>!r.archived &&
+        !!r.expires && Date.parse(r.expires)>Date.now()).map(({code,kind})=>({code,kind}));
+      if (practices.length) links.set(c.id,practices);
     }
   }
   return links;
