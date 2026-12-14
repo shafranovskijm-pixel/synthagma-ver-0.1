@@ -1,4 +1,4 @@
-import { energyExerciseContexts, energyExerciseEdition, energyIntroduction, energySheets } from "@/lib/rtnEnergyScope";
+import { energyExerciseGuide, energyExerciseEdition, energyIntroduction, energySheets } from "@/lib/rtnEnergyScope";
 import { EnergyReviewList } from "@/components/shared/RtnEnergyProfile";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -221,19 +221,19 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
   const energyPractice = accessConfirmed && !finalResult && !historicalReadOnly && !scopeKey &&
     provider === defaultRtnTrainingProvider && !current.managed_context && energySheets.has(assignment.code);
   const exercise = energyPractice && energyExerciseEdition(assignment, current) ? current : null;
-  const [verified, setVerified] = useState<{ attempt: RtnAttempt; contexts: Map<string, string> } | null>(null);
+  const [verified, setVerified] = useState<{ attempt: RtnAttempt; guide: Awaited<ReturnType<typeof energyExerciseGuide>> } | null>(null);
   const { id, organization_id, bank_id, code } = assignment;
   useEffect(() => {
     if (!exercise) return;
     let disposed = false;
-    const display = (contexts: Map<string, string>) => {
-      if (!disposed) setVerified({ attempt: exercise, contexts });
+    const display = (guide: Awaited<ReturnType<typeof energyExerciseGuide>>) => {
+      if (!disposed) setVerified({ attempt: exercise, guide });
     };
-    energyExerciseContexts({ id, organization_id, bank_id, code }, exercise)
-      .then(display, () => display(new Map()));
+    energyExerciseGuide({ id, organization_id, bank_id, code }, exercise)
+      .then(display, () => display(undefined));
     return () => { disposed = true; };
   }, [exercise, id, organization_id, bank_id, code]);
-  const contexts = exercise && verified?.attempt === exercise ? verified.contexts : undefined;
+  const guide = exercise && verified?.attempt === exercise ? verified.guide : undefined;
   const submit = useMutation({
     mutationFn: async (payload: { attemptId: string; answers: RtnAnswers }) => {
       try { return await provider.submitAttempt(payload.attemptId, payload.answers); }
@@ -299,7 +299,7 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
   }, [draft.dirty, draft.state, !!finalResult, awaitingSubmission, submit.isPending, verify.isPending, onCloseReadiness, historicalReadOnly]);
   useEffect(() => () => onCloseReadiness(true), [onCloseReadiness]);
   if (!accessConfirmed) return <AccessRetry checking={accessChecking} onRetry={onRecheckAccess} />;
-  if (exercise && !contexts) return <p role="status">Сверяем условия учебных вопросов…</p>;
+  if (exercise && verified?.attempt !== exercise) return <p role="status">Сверяем условия учебных вопросов…</p>;
   const isAnswered = (question: RtnAttempt["questions"][number]) => question.expected_correct_count
     ? currentAnswers[question.id]?.length === question.expected_correct_count
     : currentAnswers[question.id]?.length > 0;
@@ -311,7 +311,7 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     className="h-auto max-w-full whitespace-normal" onClick={() => {
       firstGap.current?.focus({ preventScroll: true });
       firstGap.current?.scrollIntoView?.({ block: "center" });
-    }}>К вопросу № {current.questions[gap].number || gap + 1} без полного ответа</Button>;
+    }}>К вопросу № {current.questions[gap].number || gap + 1} без полного ответа{guide?.labels.has(current.questions[gap].id) && ` · ${guide.labels.get(current.questions[gap].id)}`}</Button>;
 
   return <div className="min-w-0 space-y-5">
     <h4 className="break-words font-semibold">{current.title || assignment.title}</h4>
@@ -322,8 +322,9 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
     {finalResult ? <section aria-label="Результат учебной попытки" className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"><h4 className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />{finalResult.passed ? "Зачтено" : "Не зачтено"}</h4><p className="text-xl font-semibold">{finalResult.score}% · {finalResult.correct} из {finalResult.total}</p><p className="text-sm text-muted-foreground">Результат сохранён на сервере и доступен преподавателю. Предыдущие попытки сохранены.</p><Button variant="outline" size="sm" disabled={!reviewedAttempt?.answers} onClick={() => setShowQuestions(value => !value)}>{showQuestions ? "Скрыть свои ответы" : "Посмотреть свои ответы"}</Button></section> : <p role="status" className="text-sm text-muted-foreground">Ответов: {answered} из {current.questions.length}. Для отправки ответьте на все вопросы.</p>}
     {jump}
     {(!finalResult || showQuestions) && <div className="space-y-4">{current.questions.map((question, index) => {
-      const context = question.training_context ?? contexts?.get(question.id);
-      return <fieldset key={question.id} ref={index === gap ? firstGap : undefined} tabIndex={index === gap ? -1 : undefined} disabled={locked} className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4"><legend className="max-w-full break-words px-1 text-sm font-medium">{context && <span className="mb-2 block max-w-full break-words text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">Учебное уточнение: {context}</span>}{question.number || index + 1}. {question.reviewed_display_text ?? question.text}</legend><p className="text-xs text-muted-foreground">{question.expected_correct_count === 1 ? "Выберите один вариант." : question.expected_correct_count ? `Выберите вариантов: ${question.expected_correct_count}.` : "Можно выбрать несколько вариантов."}{question.options_origin === "authorial_training" ? " Варианты ответов разработаны СИНТАГМОЙ для подготовки." : ""}</p>{question.options.map(option => <label key={option.id} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-3 text-sm has-[:checked]:bg-primary/5"><Checkbox checked={((finalResult ? reviewedAnswers : currentAnswers)[question.id] || []).includes(option.id)} disabled={locked} onCheckedChange={checked => {
+      const context = question.training_context ?? guide?.contexts.get(question.id);
+      const position = guide?.labels.get(question.id);
+      return <fieldset key={question.id} ref={index === gap ? firstGap : undefined} tabIndex={index === gap ? -1 : undefined} disabled={locked} className="min-w-0 space-y-3 rounded-xl border border-border p-3 sm:p-4"><legend className="max-w-full break-words px-1 text-sm font-medium">{position && <span className="mb-1 block text-xs text-muted-foreground">{position}</span>}{context && <span className="mb-2 block max-w-full break-words text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">Учебное уточнение: {context}</span>}{question.number || index + 1}. {question.reviewed_display_text ?? question.text}</legend><p className="text-xs text-muted-foreground">{question.expected_correct_count === 1 ? "Выберите один вариант." : question.expected_correct_count ? `Выберите вариантов: ${question.expected_correct_count}.` : "Можно выбрать несколько вариантов."}{question.options_origin === "authorial_training" ? " Варианты ответов разработаны СИНТАГМОЙ для подготовки." : ""}</p>{question.options.map(option => <label key={option.id} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-3 text-sm has-[:checked]:bg-primary/5"><Checkbox checked={((finalResult ? reviewedAnswers : currentAnswers)[question.id] || []).includes(option.id)} disabled={locked} onCheckedChange={checked => {
       if (locked) return;
       setAttempt(current);
       setAnswers(previous => {
@@ -342,7 +343,7 @@ function RtnAttemptSession({ opened, onUpdated, initialAttempt, onCloseReadiness
       owner={assignment}
       attempt={reviewedAttempt}
       feedback={reviewedAttempt.feedback}
-      render={(item, statement) => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}</p>{statement && <p className="whitespace-pre-wrap break-words font-medium">{statement}</p>}{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>} /></section>}
+      render={(item, statement, position) => <article key={item.id} className="space-y-2 rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Вопрос {current.questions.find(question => question.id === item.id)?.number || ""}{position && ` · ${position}`}</p>{statement && <p className="whitespace-pre-wrap break-words font-medium">{statement}</p>}{item.explanation && <p className="whitespace-pre-wrap break-words text-sm">{item.explanation}</p>}{item.evidence.map((reference, index) => <p key={`${reference.url}:${index}`} className="break-words text-xs">{httpsLink(reference.url) ? <a href={httpsLink(reference.url)!} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{reference.citation}</a> : reference.citation}</p>)}</article>} /></section>}
     {finalResult && feedback.isError && <p className="text-xs text-muted-foreground">Результат сохранён; подробный разбор пока не загрузился. <button className="text-primary underline" onClick={() => void feedback.refetch()}>Загрузить разбор</button></p>}
     {!finalResult && !historicalReadOnly && <Button className="h-auto min-h-10 gap-2 whitespace-normal" disabled={busy || draft.state === "conflict" || answered !== current.questions.length} onClick={() => {
       const payload = frozenAnswers || Object.fromEntries(current.questions.map(question => [question.id, [...(currentAnswers[question.id] || [])]]));
