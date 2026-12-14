@@ -156,6 +156,64 @@ describe("review cards for an already submitted set",()=>{
     view.rerender(<EnergyReviewList {...props} attempt={{...props.attempt,attempt_id:"other"}} />);
     expect(await screen.findByRole("button",{name:"Повторить по карточкам"})).toBeVisible();
   });
+  it("shows clarification only on replay, hides references until reveal and preserves historical review",async()=>{
+    const {props,attempt}=fixture();
+    const q=attempt.questions[1];
+    delete q.training_context;
+    const notes=new Map([[q.id,{context:"Условие A",note:"Комментарий A",links:[{title:"Пункт A",url:"https://example.org/a"}]}]]);
+    vi.spyOn(scope,"energyReviewClarifications").mockResolvedValue(notes);
+    const before=JSON.stringify(attempt);
+    render(<EnergyReviewList {...props}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"Повторить с уточнениями (1)"}));
+    expect(screen.getByText("Карточка 1 из 1")).toBeVisible();
+    expect(screen.getByRole("group",{name:/Условие A.*Вопрос a/})).toBeVisible();
+    expect(screen.queryByText("Комментарий A")).toBeNull();
+    expect(screen.queryByRole("link",{name:"Пункт A"})).toBeNull();
+    expect(screen.getByText("Показать разбор")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("a1"));
+    click("Показать разбор");
+    expect(screen.getByRole("link",{name:"Пункт A"})).toHaveAttribute("href","https://example.org/a");
+    expect(screen.getByText("Комментарий A")).toBeVisible();
+    expect(screen.getByText("Разбор a")).toBeVisible();
+    click("Вернуться к списку");
+    expect(screen.queryByText("Комментарий A")).toBeNull();
+    expect(screen.queryByText("Условие только для повторения")).toBeNull();
+    expect(screen.getByText("Разбор b")).toBeVisible();
+    await start();
+    expect(screen.getByText("Условие только для повторения")).toBeVisible();
+    fireEvent.click(screen.getByLabelText("a2"));
+    click("Показать разбор"); click("Понятно");
+    expect(screen.queryByText("Условие только для повторения")).toBeNull();
+    expect(screen.queryByText("Комментарий A")).toBeNull();
+    expect(JSON.stringify(attempt)).toEqual(before);
+  });
+  it("respects active filters and returns to the plain list on a failed optional lookup",async()=>{
+    const {props,attempt}=fixture();
+    const q=attempt.questions[1];
+    const lookup=vi.spyOn(scope,"energyReviewClarifications").mockResolvedValueOnce(
+      new Map([[q.id,{context:"Условие A",note:"Комментарий A",links:[]}]]));
+    const view=render(<EnergyReviewList {...props}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"Повторить с уточнениями (1)"}));
+    fireEvent.change(screen.getByLabelText(/Тема разбора/),{target:{value:"1"}});
+    expect(screen.queryByText("Условие только для повторения")).toBeNull();
+    expect(screen.queryByText(/Повторить с уточнениями/)).toBeNull();
+    expect(screen.getByText("Разбор b")).toBeVisible();
+    lookup.mockRejectedValueOnce(new Error("unavailable"));
+    view.rerender(<EnergyReviewList {...props} attempt={{...attempt,attempt_id:"different"}}/>);
+    await start();
+    expect(screen.getByText("Карточка 1 из 2")).toBeVisible();
+    expect(screen.queryByText("Условие только для повторения")).toBeNull();
+  });
+  it("never enables a note from a matching item number or ID alone",async()=>{
+    vi.stubGlobal("crypto",webcrypto);
+    const edition=energyEditions.find(e=>e.code==="ENERGY-V-AUTHORIAL-CORE")!;
+    const id="0c1a8ff93d2e2dcde3a3c7d10390f41d25c9cbb669c3a2f0a39c65153f2bb905";
+    const notes=await scope.energyReviewClarifications("cdd87239-1b04-47c9-8cd6-7ad57af4c54b",edition,[
+      {id,number:65,text:"Изменённый вопрос",options_origin:"official",expected_correct_count:1,
+       options:["1","2","3"].map(id=>({id,text:id}))},
+    ],[{id,explanation:"Другая редакция",evidence:[]}]);
+    expect(notes.size).toBe(0);
+  });
   it("keeps the ordinary list if notes are incomplete, detached or belong to other questions",async()=>{
     const {props,feedback}=fixture();
     const view=render(<EnergyReviewList {...props} feedback={[...feedback]} />);
