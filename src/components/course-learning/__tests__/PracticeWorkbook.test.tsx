@@ -9,6 +9,7 @@ import {applyClarifications, clarificationIndex} from "@/lib/practiceClarificati
 import {oilExamples,oilRelease,oilSource} from "@/lib/oilPracticeExamples";
 import {weldingBooks,weldingExamples} from "@/lib/weldingPracticeExamples";
 import {liftingBooks, liftingExamples} from "@/lib/liftingPracticeExamples";
+import {passengerBook} from "@/lib/passengerPracticeExamples";
 import {sourceGuide} from "@/lib/practiceSourceGuide";
 import {sourcePages} from "@/lib/practiceSourcePages";
 import {readingNoteFor} from "@/lib/practiceReadingNotes";
@@ -920,6 +921,76 @@ it("mixes the lifting examples in source order and changes guidance only on the 
   expect(screen.getByText("Вопрос № 91 · Примеры")).toBeVisible();
   expect(screen.getByText(/Разбираем общие рекомендации/)).toBeVisible();
   expect(screen.getByText("0 из 1")).toBeVisible();
+});
+
+function passengerPractice() {
+  vi.useFakeTimers({toFake: ["Date"]});
+  vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
+  const {code, source, cases} = passengerBook;
+  const release = releaseIndex.find(r => r.sha256 === passengerBook.release)!;
+  const reading = cases.map(({number, page}, i) => ({
+    number: i + 1, sourceNumber: number, page, prompt: "Пункт перечня " + number,
+    note: readingNoteFor(release.sha256, number),
+  }));
+  const current: Workbook = {...book, code, expires: release.expires!, sourceHash: source,
+    cards: [...reading, {...single, number: reading.length + 1, sourceNumber: 1}]};
+  return {book: current, edition: {area: release, release, switchTo: vi.fn()}};
+}
+
+it("keeps all passenger ropeway cases separate from the official questions and scoring", () => {
+  const props = passengerPractice();
+  const cases = passengerBook.cases;
+  expect(cases.map(c => c.number)).toEqual([6,10,19,53,75,82,99,101,107,108,112,117,144,150,164,170,213,294,296]);
+  for (const item of cases) {
+    expect(item.answers.filter(a => a.correct)).toHaveLength(1);
+    expect(new Set(item.answers.map(a => a.text)).size).toBe(3);
+    expect(item.links.length).toBeGreaterThan(0);
+  }
+  const example = cases.find(c => c.number === 82)!;
+  render(<Drill {...props}/>);
+  click(/Все вопросы/);
+  click("Примеры · 19");
+  expect(screen.getAllByRole("button", {name: /Задача без оценки/})).toHaveLength(19);
+  click(/^№ 82 /);
+  expect(screen.getByText("Пункт перечня 82")).toBeVisible();
+  expect(screen.getByText("Пример СИНТАГМЫ · без оценки")).toBeVisible();
+  expect(screen.queryByText(example.explanation)).toBeNull();
+  click(example.answers.find(a => !a.correct)!.text);
+  const feedback = within(screen.getByText(example.explanation).parentElement!);
+  expect(feedback.getByRole("link", {name: example.links[0].title})).toHaveAttribute("href", example.links[0].url);
+  click("Попробовать ещё раз");
+  expect(screen.queryByText(example.explanation)).toBeNull();
+  click(example.answers.find(a => a.correct)!.text);
+  expect(screen.getByText(example.explanation)).toBeVisible();
+  click("Далее");
+  expect(screen.getByText("Вопрос № 99 · Примеры")).toBeVisible();
+  expect(screen.queryByText(example.explanation)).toBeNull();
+  expect(screen.getByText("0 из 1")).toBeVisible();
+});
+
+it("hides passenger examples on unverified, archived, mismatched, graded and expired cards", () => {
+  const {book: current, edition} = passengerPractice();
+  const [first] = current.cards;
+  const show = "Разобрать на примере";
+  const active = render(<Drill book={current} edition={edition}/>);
+  expect(screen.getByRole("button", {name: show})).toBeVisible();
+  active.unmount();
+  for (const delta of [
+    {archive: true}, {edition: undefined}, {book: {...current, sourceHash: "other"}},
+    {book: {...current, code: "Б.9.8"}}, {book: {...current, kind: "authored" as const}},
+    {book: {...current, cards: [{...first, page: 2}, {...single, number: 2}]}},
+    {book: {...current, cards: [{...first, note: undefined}, {...single, number: 2}]}},
+    {book: {...current, cards: [{...single, sourceNumber: 6, note: first.note}]}},
+    {edition: {...edition, release: {...edition.release, archived: true}}},
+    {edition: {...edition, area: {...edition.area, sha256: "replacement"}}},
+    {book: {...current, expires: "2026-12-01T00:00:00Z"}},
+  ]) {
+    const view = render(<Drill book={current} edition={edition} {...delta}/>);
+    expect(screen.queryByRole("button", {name: show})).toBeNull();
+    click(/Все вопросы/);
+    expect(screen.queryByRole("button", {name: /^Примеры/})).toBeNull();
+    view.unmount();
+  }
 });
 
 function weldingPractice(code: "Б.9.5" | "Б.9.8") {
