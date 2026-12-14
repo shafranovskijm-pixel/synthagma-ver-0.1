@@ -1,3 +1,4 @@
+import { useStudentPracticeLinks } from "@/components/student/useStudentPracticeLinks";
 import { classifiedCourseTitle } from "@/lib/courseClassification";
 import { AccountLoadError } from '@/components/auth/AccountLoadError';
 import { RetainedResultsButton } from "@/components/student/RetainedResultsButton";
@@ -58,7 +59,7 @@ function loadTBankSdk(): Promise<void> {
 }
 
 function CatalogContent({
-  catalogCourses, categories, handleCourseClick,
+  catalogCourses, categories, handleCourseClick, practiceLinks, onPractice,
   enrolledCourses, isVideoIdentified, totalProgress, totalTimeSpent, totalCompletedLessons, formatTime,
   user, contentTab, isAdminView,
 }: any) {
@@ -175,6 +176,8 @@ function CatalogContent({
           courses={catalogCourses}
           categories={categories}
           onCourseClick={(id: string, enrolled: boolean) => handleCourseClick(id, enrolled)}
+          practiceLinks={practiceLinks}
+          onPractice={onPractice}
           enrolledCourses={enrolledCourses}
           isVideoIdentified={isVideoIdentified}
           totalProgress={totalProgress}
@@ -281,6 +284,13 @@ function LearnerDashboard() {
 
   const setActiveTab = (tab: StudentTab) => setActiveTabRaw(tab as any);
   const currentTab: StudentTab = (activeTab === "store" || activeTab === "library" ? "catalog" : activeTab) as StudentTab;
+
+  const practiceLinks = useStudentPracticeLinks(
+    currentTab === "catalog" && userRole === "student" && !loading && !loadError && !offlineCopy &&
+    !isAdminView && !isPreviewMode && !isAdminViewFromStorage && !isDemoStudent && effectiveStudentId === user?.id
+      ? user?.id : undefined,
+    profile?.organization_id, courses,
+  );
 
   // Apply org's default visual theme if student hasn't picked their own.
   // Personal choice in localStorage always wins.
@@ -528,6 +538,10 @@ function LearnerDashboard() {
                   catalogCourses={isNativeLearner || dashboardSettings.catalogMode === "assigned" ? [] : catalogCourses}
                   categories={categories}
                   handleCourseClick={handleCourseClick}
+                  practiceLinks={practiceLinks}
+                  onPractice={(id:string) => {
+                    if (practiceLinks?.get(id)?.length) navigate(`/course/${id}/learn?view=practice`);
+                  }}
                   enrolledCourses={courses}
                   isVideoIdentified={isVideoIdentified}
                   totalProgress={totalProgress}

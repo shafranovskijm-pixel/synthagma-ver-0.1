@@ -56,9 +56,10 @@ const PracticeWorkbook = lazy(() => import("@/components/course-learning/Practic
 const CourseLearning = () => {
   const { courseId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const practiceOnly = searchParams.get("view") === "practice";
   
   const {
-    managedRtnBridge, user, navigate, isMobile, contentRef,
+    managedRtnBridge, practiceLearner, user, navigate, isMobile, contentRef,
     course, lessons, currentLessonIndex, lessonProgress, loading, retryOpen,
     sidebarOpen, setSidebarOpen, isTransitioning,
     testQuestions, testSubmitted, testScore, testPassingScore, testExplanations, allBankQuestions, testMaxAttempts, testAttemptsUsed,
@@ -75,7 +76,7 @@ const CourseLearning = () => {
     goToNextLesson, goToPrevLesson, goToLesson, markLessonComplete, resetCourseProgress,
     submitTest, retryTest, retryCourseCompletion,
     getLessonIcon, lessonButtonRefs, lessonAttachments,
-    isOfflineMode, offlineCachedAt, isAdminView, learningRun, onLearningProgressReset, courseDocuments = [], materialsError = false, retryMaterials, courseFileDeliveryMode, fileEffectiveUserId, fileViewGeneration, fileOrganizationId } = useCourseLearning();
+    isOfflineMode, offlineCachedAt, isAdminView, learningRun, onLearningProgressReset, courseDocuments = [], materialsError = false, retryMaterials, courseFileDeliveryMode, fileEffectiveUserId, fileViewGeneration, fileOrganizationId } = useCourseLearning(practiceOnly);
   const [retryingFiles, setRetryingFiles] = useReactState(false);
 
   // Async child callbacks retain the view that created them. A reset, access
@@ -154,11 +155,11 @@ const CourseLearning = () => {
   const { scope: homeworkTaskScope, proof: homeworkTaskProof } = usePlatformHomeworkTaskProof({
     scope: { routeCourseId: courseId, course, lesson: currentLesson, actorId: user?.id },
     content: currentLesson?.content, lessonType: currentLesson?.type,
-    enabled: !loading && !isOfflineMode && !libraryOpen && isLessonAccessible(currentLessonIndex),
+    enabled: !practiceOnly && !loading && !isOfflineMode && !libraryOpen && isLessonAccessible(currentLessonIndex),
     contextKey: JSON.stringify(['learn', isAdminView, isOfflineMode, libraryOpen]),
   });
   usePostpaidLessonActivity(currentLesson?.id, user?.id,
-    !loading && !!course && !!currentLesson && !isAdminView && !isOfflineMode && !libraryOpen
+    !practiceOnly && !loading && !!course && !!currentLesson && !isAdminView && !isOfflineMode && !libraryOpen
     && isLessonAccessible(currentLessonIndex));
 
   useEffect(() => {
@@ -210,10 +211,10 @@ const CourseLearning = () => {
   useEffect(() => { setHasNativeVideoTracking(false); }, [currentLesson?.id, learningRun?.enrollmentId, learningRun?.epoch]);
 
   useEffect(() => {
-    if (!isOfflineMode && learningRun?.resetAt === null && legacyEmbeddedMediaAllowed && currentLesson?.type === 'slider' && !isLessonCompleted(currentLesson.id)) {
+    if (!practiceOnly && !isOfflineMode && learningRun?.resetAt === null && legacyEmbeddedMediaAllowed && currentLesson?.type === 'slider' && !isLessonCompleted(currentLesson.id)) {
       completeCurrentChild(false);
     }
-  }, [currentLesson?.id, legacyEmbeddedMediaAllowed, isOfflineMode, learningRun?.enrollmentId, learningRun?.epoch, learningChild]);
+  }, [practiceOnly, currentLesson?.id, legacyEmbeddedMediaAllowed, isOfflineMode, learningRun?.enrollmentId, learningRun?.epoch, learningChild]);
   
   const swipeRef = useSwipeGesture<HTMLDivElement>({
     onSwipeLeft: isMobile && !isTestActive && !libraryOpen ? handleSwipeLeft : undefined,
@@ -242,6 +243,31 @@ const CourseLearning = () => {
         </div>
       </div>
     );
+  }
+
+  // A catalogue link is only a view request. Resolve the same local documents
+  // as the in-course button after the normal, fresh course access check.
+  if (practiceOnly) {
+    const back = () => navigate("/student?tab=catalog", { replace:true });
+    if (practiceLearner && canPractice && practiceScope && !isAdminView && fileEffectiveUserId===user?.id) {
+      return <Suspense fallback={<div role="status">Открываем тренажёр…</div>}>
+        <PracticeWorkbook key={workbookScope.key} releases={workbooks} sync={practiceScope} scope={historyKey} close={back} />
+      </Suspense>;
+    }
+    return <main className="grid min-h-screen place-items-center bg-background px-4">
+      <div className="max-w-md space-y-4 text-center">
+        <h1 className="text-xl font-semibold">Обучающий тренажёр</h1>
+        <p role="status">{isOfflineMode ? "Подключитесь к интернету и снова откройте тренажёр."
+          : materialsError ? "Не удалось загрузить список материалов курса."
+          : "Тренажёр для этого курса сейчас недоступен."}</p>
+        {materialsError && !isOfflineMode && <Button type="button" variant="outline"
+          disabled={retryingFiles} onClick={async () => {
+            setRetryingFiles(true);
+            try { await retryMaterials(); } finally { setRetryingFiles(false); }
+          }}>Повторить загрузку</Button>}
+        <div><Button type="button" onClick={back}>К моим курсам</Button></div>
+      </div>
+    </main>;
   }
 
   const sidebarProps = {
