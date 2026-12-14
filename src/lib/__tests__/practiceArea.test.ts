@@ -31,6 +31,30 @@ describe('independent practice assignments',()=>{
     expect(new Set(releaseIndex.map(r=>r.course)).size).toBe(18);
     for (const r of releaseIndex) expect(r.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
+  it('preserves the chain of private self-study editions and keeps old assignments read-only',()=>{
+    const all: readonly import('../practiceWorkbook').WorkbookRelease[] = releaseIndex;
+    const books = all.filter(r=>r.kind==='authored');
+    const previous = new Set(books.map(r=>r.supersedes));
+    const active = books.filter(r=>!previous.has(r.sha256));
+    expect(new Set(active.map(r=>r.course)).size).toBe(15);
+    for (const latest of active) {
+      const family = books.filter(r=>r.course===latest.course && r.code===latest.code);
+      const rows = family.map(r=>({id:r.document,course_id:r.course,name:r.label,
+        documentType:WORKBOOK_TYPE,visible_to_students:true,file_url:null}));
+      const selected = availableWorkbooks(latest.course,rows);
+      expect(selected).toHaveLength(1);
+      expect(selected[0].sha256).toBe(latest.sha256);
+      expect(selected[0].archived).not.toBe(true);
+      const versions = [selected[0],...(selected[0].previous??[])];
+      expect(versions).toHaveLength(family.length);
+      for (let i=1; i<versions.length; i++) {
+        expect(versions[i].archived).toBe(true);
+        expect(versions[i-1].supersedes).toBe(versions[i].sha256);
+        const older = availableWorkbooks(latest.course,rows.filter(r=>r.id===versions[i].document));
+        expect(older[0]).toMatchObject({archived:true,sha256:versions[i].sha256});
+      }
+    }
+  });
   it('honours independently registered programmes even if a conflicting source is supplied',()=>{
     const registered = '6959da6e-a8c7-5243-bf85-0f66e62fd413';
     const local = {...docs[0], id:'local', file_url:null};
