@@ -559,3 +559,90 @@ it("does not promise explanations or show a partial count after expiry",()=>{
   render(<Drill book={{...past,kind:"authored"}}/>);
   expect(screen.queryByText(/Основание открывается/)).not.toBeInTheDocument();
 });
+
+function readingEdition() {
+  vi.useFakeTimers({toFake: ["Date"]});
+  vi.setSystemTime(new Date("2026-12-14T08:00:00Z"));
+  const release = releaseIndex.find(r => r.sha256 === "4ec4d81ee6935083ec9a78717036b7334b9ab867a021a42ee12967e2321016bd")!;
+  const cards = [108,172,194].map((sourceNumber,i) => ({
+    number:i+1, sourceNumber, prompt:"Перечень "+sourceNumber, page:[11,17,19][i],
+    note:readingNoteFor(release.sha256,sourceNumber),
+  }));
+  const current:Workbook = {...book, expires:release.expires!, sourceHash:"7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13",
+    cards:[...cards,{...single,number:4,sourceNumber:225}]};
+  return {book:current,edition:{area:release,release,switchTo:vi.fn()}};
+}
+
+it("keeps the plate example separate from the ungraded original and all saved results",()=>{
+  const props=readingEdition();
+  render(<Drill {...props} storageKey="reading-choice"/>);
+  const before=localStorage.getItem("reading-choice");
+  expect(screen.getByText(/Только для чтения. Проверенного/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Разобрать на примере"})).toHaveAttribute("aria-expanded","false");
+  click("Разобрать на примере");
+  expect(screen.getByRole("group",{name:/Какого реквизита/})).toHaveAccessibleDescription(/и только они/);
+  expect(screen.queryByText("ФНП № 461, п. 121")).toBeNull();
+  click("Заводского номера");
+  expect(screen.getByText(/По условию отсутствует/).parentElement).toHaveFocus();
+  expect(screen.getByText(/Верный вариант — Учётного номера/)).toBeVisible();
+  expect(screen.getByRole("link",{name:"ФНП № 461, п. 121"})).toHaveAttribute("href","https://www.consultant.ru/document/cons_doc_LAW_373321/f7815d9c6eac8483e35e0b74950da570d45ad998/");
+  click("Попробовать ещё раз");
+  click("Учётного номера");
+  expect(screen.getByText(/По условию отсутствует/).parentElement).toHaveTextContent("Верно");
+  click("Скрыть пример");
+  click("Разобрать на примере");
+  expect(screen.getByRole("button",{name:"Учётного номера"})).toBeEnabled();
+  expect(screen.getByText("0 из 1")).toBeVisible();
+  expect(localStorage.getItem("reading-choice")).toBe(before);
+});
+
+it("shows the hoist conditions before answering and resets the example when changing cards",()=>{
+  const props=readingEdition();
+  render(<Drill {...props} target={{code:"Б.9.3",hash:props.book.sourceHash!,sourceNumber:172,page:17,prompt:"Перечень 172"}}/>);
+  click("Разобрать на примере");
+  expect(screen.getByRole("group",{name:/Как соотносятся/})).toHaveAccessibleDescription(/Грузовые строительные подъёмники исключены.+В руководстве нет указаний/);
+  click(/Предел в 150 мм/);
+  expect(screen.getByText(/Пункт 177 относится/)).toHaveTextContent("ускорений из руководства");
+  expect(screen.getByRole("link",{name:/пп. 164, 177 и 184/})).toHaveAttribute("href","https://www.consultant.ru/document/cons_doc_LAW_373321/ef926a625353500c8302246bb1067608fb2faf12/");
+  expect(screen.getByRole("link",{name:/подп. «ф» п. 3/})).toHaveAttribute("href","https://www.consultant.ru/document/cons_doc_LAW_373321/57bec1a3747960be0b786bae8ff666f3c7c6f6e8/");
+  click("Попробовать ещё раз");
+  click(/В п. 177 указан/);
+  expect(screen.getByText(/Пункт 177 относится/).parentElement).toHaveTextContent("Верно");
+  click("Предыдущий вопрос");
+  expect(screen.queryByText(/Пункт 177 относится/)).toBeNull();
+  click("Разобрать на примере");
+  expect(screen.getByRole("button",{name:"Учётного номера"})).toBeEnabled();
+  expect(screen.getByText("0 из 1")).toBeVisible();
+});
+
+it("never transfers reading examples to another source, page, card, archive or release",()=>{
+  const props=readingEdition();
+  const {book:current,edition}=props;
+  const first=current.cards[0];
+  const variants = [
+    {...props,archive:true}, {...props,edition:undefined},
+    {...props,edition:{...edition,release:{...edition.release,archived:true}}},
+    {...props,edition:{...edition,release:{...edition.release,sha256:"a".repeat(64)}}},
+    {...props,book:{...current,code:"Б.9.5"}},
+    {...props,book:{...current,sourceHash:"b".repeat(64)}},
+    {...props,book:{...current,expires:"2099-01-01T00:00:00Z"}},
+    ...[{...first,page:12},{...first,sourceNumber:194},{...first,note:undefined},{...single,sourceNumber:108,page:11}]
+      .map(card=>({...props,book:{...current,cards:[card]}})),
+  ];
+  for (const variant of variants) {
+    const view=render(<Drill {...variant}/>);
+    expect(screen.queryByText("Разобрать на примере")).toBeNull();
+    view.unmount();
+  }
+});
+
+it("closes a reading example if the deadline arrives before a choice",()=>{
+  const props=readingEdition();
+  render(<Drill {...props}/>);
+  click("Разобрать на примере");
+  vi.setSystemTime(new Date(props.book.expires));
+  click("Учётного номера");
+  expect(screen.queryByText(/По условию отсутствует/)).toBeNull();
+  expect(screen.queryByText("Скрыть пример")).toBeNull();
+  expect(screen.getByText(/Редакция на пересмотре/)).toBeVisible();
+});

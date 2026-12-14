@@ -163,6 +163,97 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
 const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
+// Separate, unscored reading examples. They are not answer keys or attempts.
+const exampleRelease = "4ec4d81ee6935083ec9a78717036b7334b9ab867a021a42ee12967e2321016bd";
+const exampleDeadline = Date.parse("2026-12-31T21:00:00Z");
+interface ReadingCase {
+  id: string; number: number; page: number; context: string; question: string;
+  answers: {text: string; correct?: boolean}[]; explanation: string;
+  links: {title: string; url: string}[];
+}
+const readingExamples: ReadingCase[] = [
+  {
+    id: "b93-plate", number: 108, page: 11,
+    context: "На подъёмное сооружение распространяются ФНП № 461. На его табличке указаны все сведения из пункта 121 и только они.",
+    question: "Какого реквизита нет на этой табличке?",
+    answers: [
+      {text: "Заводского номера"},
+      {text: "Учётного номера", correct: true},
+      {text: "Паспортной грузоподъёмности"},
+      {text: "Дат следующих полного и частичного технических освидетельствований"},
+    ],
+    explanation: "По условию отсутствует учётный номер. В пункте 121 остались заводской номер, грузоподъёмность по паспорту и даты следующего полного и следующего частичного освидетельствования. Сам пункт не запрещает указывать дополнительные сведения.",
+    links: [{title: "ФНП № 461, п. 121", url: "https://www.consultant.ru/document/cons_doc_LAW_373321/f7815d9c6eac8483e35e0b74950da570d45ad998/"}],
+  },
+  {
+    id: "b93-hoist", number: 172, page: 17,
+    context: "Рассмотрим полное техническое освидетельствование строительного подъёмника, на который распространяются ФНП № 461. Грузовые строительные подъёмники исключены по подп. «ф» п. 3. В руководстве нет указаний по проведению освидетельствования, поэтому по п. 164 применяем ФНП.",
+    question: "Как соотносятся пункт 177 и последний абзац пункта 184?",
+    answers: [
+      {text: "Предел в 150 мм одинаков для всех испытаний"},
+      {text: "Для всех испытаний, включая статические, достаточно определить высоту только по паспортному пути торможения"},
+      {text: "В п. 177 указан предел для статических испытаний, а в п. 184 высота связана с путём торможения", correct: true},
+    ],
+    explanation: "Пункт 177 относится к статическим испытаниям. Груз находится на неподвижном грузонесущем устройстве не выше 150 мм над нижней посадочной площадкой (землёй). В конце п. 184 для испытаний указано положение вблизи нижней площадки и предел в 1,5 паспортного пути торможения. Этот путь определён с учётом ускорений из руководства. Единую высоту для всех испытаний из этих пунктов вывести нельзя.",
+    links: [
+      {title: "ФНП № 461, подп. «ф» п. 3", url: "https://www.consultant.ru/document/cons_doc_LAW_373321/57bec1a3747960be0b786bae8ff666f3c7c6f6e8/"},
+      {title: "ФНП № 461, пп. 164, 177 и 184", url: "https://www.consultant.ru/document/cons_doc_LAW_373321/ef926a625353500c8302246bb1067608fb2faf12/"},
+    ],
+  },
+];
+
+function ReadingExample({example, onOpen, onExpire}: {
+  example: ReadingCase; onOpen: () => void; onExpire: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [choice, choose] = useState<number>();
+  const id = useId();
+  const feedback = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open && choice !== undefined) feedback.current?.focus();
+  }, [open, choice]);
+  const selected = choice === undefined ? undefined : example.answers[choice];
+  return <section className="mt-3 min-w-0 border-t pt-3 text-sm">
+    <Button type="button" variant="outline" aria-expanded={open} aria-controls={id}
+      className="h-auto max-w-full whitespace-normal" onClick={() => {
+        if (Date.now() >= exampleDeadline) return onExpire();
+        if (!open) onOpen();
+        choose(undefined);
+        setOpen(!open);
+      }}>{open ? "Скрыть пример" : "Разобрать на примере"}</Button>
+    <div id={id} hidden={!open}>{open && <>
+      <p className="mt-3 font-medium">Пример СИНТАГМЫ · без оценки</p>
+      <p id={id+"-context"} className="my-2">{example.context}</p>
+      <fieldset aria-describedby={id+"-context"} className="min-w-0 space-y-2">
+        <legend className="font-semibold">{example.question}</legend>
+        {example.answers.map((answer, i) => <button key={answer.text} type="button"
+          ref={i === 0 ? first : undefined} aria-pressed={choice === i}
+          className={cn("block min-h-11 w-full break-words rounded-lg border bg-background px-3 py-2 text-left enabled:hover:bg-accent",
+            choice === i && "border-primary bg-primary/5")}
+          disabled={choice !== undefined} onClick={() => {
+            if (Date.now() >= exampleDeadline) return onExpire();
+            choose(i);
+          }}>{answer.text}</button>)}
+      </fieldset>
+      {selected && <div role="status" tabIndex={-1} ref={feedback} className="mt-3 space-y-2">
+        <p className="font-semibold">{selected.correct ? "Верно" : "Посмотрим, что говорят правила"}</p>
+        {!selected.correct && <p>Верный вариант — {example.answers.find(answer => answer.correct)?.text}.</p>}
+        <p>{example.explanation}</p>
+        {example.links.map(link => <div key={link.url}><a href={link.url} target="_blank"
+          rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline underline-offset-4 dark:text-foreground">
+          {link.title}<ExternalLink size={14}/></a></div>)}
+        <Button type="button" variant="outline" onClick={() => {
+          if (Date.now() >= exampleDeadline) return onExpire();
+          choose(undefined);
+          requestAnimationFrame(() => first.current?.focus());
+        }}>Попробовать ещё раз</Button>
+      </div>}
+    </>}
+    </div>
+  </section>;
+}
+
 export function Drill({book, storageKey, sync, archive = false, target, onRevisit, edition}: {
   edition?: Edition;
   book: Workbook; storageKey?: string; sync?: PracticeSyncScope; archive?: boolean;
@@ -218,6 +309,12 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
+  const example = !expired && !isExercise(card) && card.note && book.kind !== "authored" &&
+    book.code === "Б.9.3" && book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
+    deadline === exampleDeadline && edition?.release.sha256 === exampleRelease &&
+    !edition.release.archived && edition.area.sha256 === exampleRelease && !edition.area.archived
+    ? readingExamples.find(item => item.number === sourceNo(card) && item.page === card.page)
+    : undefined;
   const matches = book.cards.filter(item => {
     if (currentMode === "Добавлена проверка") return !expired && isExercise(item) && book.addedChecks?.includes(sourceNo(item));
     if (currentMode === "Закладки") return state.saved.includes(item.number);
@@ -360,11 +457,15 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(ref => <div key={ref.citation+ref.url}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14} className="shrink-0"/></a></div>)}
           </div>}
-        </> : !expired && <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-          <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
-          {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref =>
-            <div key={ref.url+ref.citation}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14}/></a></div>)}</>}
-        </div>}
+        </> : !expired && <>
+          <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
+            <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
+            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref =>
+              <div key={ref.url+ref.citation}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14}/></a></div>)}</>}
+          </div>
+          {example && <ReadingExample key={example.id} example={example}
+            onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
+        </>}
       </>}
       <div className="mt-5 space-y-1 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
         {book.kind === "authored" ? <p>Практикум СИНТАГМЫ · Авторские учебные ситуации. Подготовлено {formatDate(book.observedAt)}. {!expired && "Основание открывается после ответа."}</p> : <>
