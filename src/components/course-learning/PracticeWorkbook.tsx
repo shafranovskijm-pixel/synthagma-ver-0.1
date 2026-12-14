@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ExternalLink, List, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
 import {
   isExercise, matchesSolution, readWorkbook, sourceApproval, WORKBOOK_TYPE,
@@ -460,8 +461,20 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
             <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
-            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref =>
-              <div key={ref.url+ref.citation}><a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.citation}<ExternalLink size={14}/></a></div>)}</>}
+            {card.note && <><p>{card.note.why}</p>{card.note.sources.map(ref => {
+              const scan = sourcePages(ref);
+              return <div key={ref.url+ref.citation} className="flex flex-wrap items-center gap-x-3">
+                <a className={linkStyle} href={ref.url} target="_blank" rel="noopener noreferrer">
+                  {ref.citation}<ExternalLink size={14} className="shrink-0"/>
+                </a>
+                {scan && <span className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  {scan.label}
+                  {scan.pages.map(page => <a key={page} className={cn(linkStyle, "min-h-7 whitespace-nowrap")}
+                    href={scan.pdf + "#page=" + page} target="_blank" rel="noopener noreferrer"
+                    aria-label={scan.title + ", PDF, страница " + page}>с. {page}</a>)}
+                </span>}
+              </div>;
+            })}</>}
           </div>
           {example && <ReadingExample key={example.id} example={example}
             onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
