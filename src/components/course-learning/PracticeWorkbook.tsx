@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Bookmark, BookOpen, Check, ExternalLink, List, X
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { oilExamples, oilRelease, oilSource, type ReadingCase } from "@/lib/oilPracticeExamples";
+import { weldingBooks, weldingExamples } from "@/lib/weldingPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
@@ -164,7 +165,7 @@ function BookDialog({release, area, switchTo, target, scope, sync, close, choose
   </Dialog>;
 }
 
-const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Для чтения"] as const;
+const modes = ["Все", "Добавлена проверка", "Без ответа", "Ошибки", "Закладки", "Примеры", "Для чтения"] as const;
 type Mode = typeof modes[number];
 
 // Separate, unscored reading examples. They are not answer keys or attempts.
@@ -201,10 +202,10 @@ const readingExamples: ReadingCase[] = [
   },
 ];
 
-function ReadingExample({example, onOpen, onExpire}: {
-  example: ReadingCase; onOpen: () => void; onExpire: () => void;
+function ReadingExample({example, onOpen, onExpire, expanded, welding}: {
+  example: ReadingCase; onOpen: () => void; onExpire: () => void; expanded: boolean; welding: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expanded);
   const [choice, choose] = useState<number>();
   const id = useId();
   const feedback = useRef<HTMLDivElement>(null);
@@ -223,6 +224,9 @@ function ReadingExample({example, onOpen, onExpire}: {
       }}>{open ? "Скрыть пример" : "Разобрать на примере"}</Button>
     <div id={id} hidden={!open}>{open && <>
       <p className="mt-3 font-medium">Пример СИНТАГМЫ · без оценки</p>
+      {welding && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        Разбираем общие рекомендации по сварке на ОПО из руководства № 212. По этой задаче нельзя определять специальные требования к конкретному объекту.
+      </p>}
       <p id={id+"-context"} className="my-2">{example.context}</p>
       <fieldset aria-describedby={id+"-context"} className="min-w-0 space-y-2">
         <legend className="font-semibold">{example.question}</legend>
@@ -302,7 +306,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
   const expired = archive || expiredAtSubmit || !(now < deadline);
   const available = expired ? 0 : count;
   const activeMode = listMode ?? mode;
-  const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка") ? "Для чтения" : activeMode;
+  const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка" || activeMode === "Примеры") ? "Для чтения" : activeMode;
   const modeLabel = (m: Mode) => m === "Добавлена проверка" && book.kind === "authored" ? "Новые ситуации" : m;
   const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
@@ -315,14 +319,22 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     edition && !edition.release.archived && !edition.area.archived && edition.release.sha256 === edition.area.sha256;
   const oil = examplesEnabled && book.code === "Б.2.1" && book.sourceHash === oilSource &&
     edition.release.sha256 === oilRelease;
-  const cases = oil ? oilExamples : examplesEnabled && book.code === "Б.9.3" &&
+  const welding = examplesEnabled ? weldingExamples(book.code, edition.release.sha256, book.sourceHash) : undefined;
+  const cases = welding ?? (oil ? oilExamples : examplesEnabled && book.code === "Б.9.3" &&
     book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
-    edition.release.sha256 === exampleRelease ? readingExamples : undefined;
+    edition.release.sha256 === exampleRelease ? readingExamples : undefined);
   const exampleFor = (item: Workbook["cards"][number]) => !isExercise(item) && item.note
     ? cases?.find(e => e.number === sourceNo(item) && e.page === item.page) : undefined;
   const example = exampleFor(card);
-  const oilCount = oil ? book.cards.filter(exampleFor).length : 0;
+  const exampleCount = cases ? book.cards.filter(exampleFor).length : 0;
+  // Repair fused words in the rendered Б.9.8 choices and explanations only.
+  // Never rewrite stored texts, numbers, the source prompt or answer indices.
+  const cargo = weldingBooks["Б.9.8"];
+  const displayText = (value: string) => !archive && book.code === "Б.9.8" &&
+    edition?.release.sha256 === cargo.release && book.sourceHash === cargo.source
+    ? value.replace(/([а-яё]|(?:^|\s)В)(?=\d)/g, "$1 ") : value;
   const matches = book.cards.filter(item => {
+    if (currentMode === "Примеры") return !!exampleFor(item);
     if (currentMode === "Добавлена проверка") return !expired && isExercise(item) && book.addedChecks?.includes(sourceNo(item));
     if (currentMode === "Закладки") return state.saved.includes(item.number);
     if (currentMode === "Ошибки") return state.results[item.number] === false;
@@ -331,7 +343,13 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
     return true;
   }).sort((a,b) => sourceNo(a)-sourceNo(b));
   const text = query.trim().toLowerCase();
-  const filtered = matches.filter(q => !text || (/^\d+$/.test(text) ? (q.sourceNumber ?? q.number) === +text : q.prompt.toLowerCase().includes(text)));
+  const filtered = matches.filter(q => {
+    if (!text) return true;
+    if (/^\d+$/.test(text)) return sourceNo(q) === +text;
+    const exercise = exampleFor(q);
+    return q.prompt.toLowerCase().includes(text) ||
+      (exercise && (exercise.context + " " + exercise.question).toLowerCase().includes(text));
+  });
   const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
   // An incomplete Б.2.1 workbook projects an unavailable saved slot to 1.
@@ -427,13 +445,16 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
       {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
       {list ? <div className="space-y-3">
         <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
-        <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Добавлена проверка" ?
+        <div className="flex flex-wrap gap-1">{modes.filter(m => m === "Примеры" ? exampleCount > 0 : m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
           <Button size="sm" variant={m === currentMode ? "default" : "outline"} key={m} aria-pressed={m === currentMode} onClick={() => {setListMode(m); setQuery("");}}>
-            {modeLabel(m)}{m === "Для чтения" && oilCount > 0 ? " · "+(book.cards.length-count) : m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
+            {modeLabel(m)}{m === "Примеры" ? " · "+exampleCount : m === "Для чтения" && exampleCount > 0 ? " · "+(book.cards.length-count) : m === "Добавлена проверка" ? " · "+book.addedChecks?.length : m === "Ошибки" ? " · "+(scores.length-correct) : m === "Закладки" ? " · "+state.saved.length : ""}
           </Button>)}</div>
-        {currentMode === "Для чтения" && oilCount > 0 && <p className="text-xs text-muted-foreground">
-          Практические примеры без оценки · {oilCount}. Откройте вопрос и нажмите «Разобрать на примере».
+        {currentMode === "Примеры" && <p className="text-xs text-muted-foreground">
+          Выберите задачу для тренировки без оценки. Номер ведёт к исходному вопросу. После ответа появятся разбор и ссылки на пункты.
+        </p>}
+        {currentMode === "Для чтения" && exampleCount > 0 && <p className="text-xs text-muted-foreground">
+          Практические примеры без оценки · {exampleCount}. Откройте вопрос с пометкой «Есть пример» и нажмите «Разобрать на примере».
         </p>}
         {currentMode === "Добавлена проверка" && <p className="text-xs text-muted-foreground">{book.kind === "authored"
           ? "В этой редакции добавлены учебные ситуации с разбором. Выберите любую, чтобы начать."
@@ -442,11 +463,12 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
         <div className="divide-y">{filtered.map(q =>
           <button type="button" key={q.number} className="flex w-full items-start gap-2 rounded-sm p-2 text-left text-sm hover:bg-muted" onClick={() => move(q.number)}>
             <span className="shrink-0 font-semibold text-primary dark:text-foreground">№ {q.sourceNumber ?? q.number}</span>
-            <span className="min-w-0 flex-1">{q.prompt}
+            <span className="min-w-0 flex-1">{currentMode === "Примеры" ? exampleFor(q)?.question : q.prompt}
               <span className="block text-xs text-muted-foreground">{expired
                 ? (state.results[q.number] === false ? "Только чтение · Ранее была ошибка" :
                   state.results[q.number] ? "Только чтение · Ранее верно" : "Только чтение")
-                : !isExercise(q) ? (oil && exampleFor(q) ? "Для чтения · Есть пример" : "Только чтение") : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
+                : currentMode === "Примеры" ? "Задача без оценки"
+                : !isExercise(q) ? (exampleFor(q) ? "Для чтения · Есть пример" : "Только чтение") : state.results[q.number] === false ? "Ошибка" : state.results[q.number] ? "Верно" : "Без ответа"}</span>
             </span>{state.saved.includes(q.number) && <Bookmark size={15} aria-label="В закладках"/>}
           </button>)}</div>
       </div> : <>
@@ -482,7 +504,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
                     setAnswering(card.number);
                     setSelected(p => card.solution.length === 1 ? [i] : picked ? p.filter(n => n !== i) : [...p, i]);
                   }}/>
-                <span className="min-w-0 flex-1 break-words">{lettered && <strong>{String.fromCharCode(65+i)}. </strong>}{choice}</span>
+                <span className="min-w-0 flex-1 break-words">{lettered && <strong>{String.fromCharCode(65+i)}. </strong>}{displayText(choice)}</span>
                 {right ? <Check size={18} className="shrink-0" aria-label="Правильный вариант"/> : wrong ? <X size={18} className="shrink-0" aria-label="Неверный вариант"/> : null}
               </label>;
             })}
@@ -491,14 +513,14 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
           {checked && <div tabIndex={-1} ref={feedback} role="status" className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm outline-none">
             <h4 className="font-semibold">{matchesSolution(card, selected) ? "Верно" : "Есть ошибка. Правильные варианты отмечены галочкой."}</h4>
             <p className="whitespace-pre-wrap">{lettered
-              ? card.why.replace(/(^|[^А-Яа-яЁёA-Za-z])([Вв]ариант[ае]?|приложени[юя]|в)([A-D])(?=$|[^A-Za-zА-Яа-яЁё0-9])/g,"$1$2 $3")
+              ? displayText(card.why).replace(/(^|[^А-Яа-яЁёA-Za-z])([Вв]ариант[ае]?|приложени[юя]|в)([A-D])(?=$|[^A-Za-zА-Яа-яЁё0-9])/g,"$1$2 $3")
               : card.why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(renderSource)}
           </div>}
         </> : !expired && <>
           <div className="mt-3 space-y-2 rounded-lg bg-muted p-3 text-sm">
-            {oil && example && card.note ? <>
+            {(oil || welding) && example && card.note ? <>
               <p>К вопросу есть отдельная учебная задача. Её можно решать сколько угодно раз без изменения баллов.</p>
               <details key={example.id}>
                 <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">Разбор исходного вопроса и ссылки</summary>
@@ -511,6 +533,7 @@ export function Drill({book, storageKey, sync, archive = false, target, onRevisi
             </>}
           </div>
           {example && <ReadingExample key={example.id} example={example}
+            expanded={currentMode === "Примеры"} welding={!!welding}
             onOpen={() => setPreview(card.number)} onExpire={() => setExpiredAtSubmit(true)}/>}
         </>}
       </>}
