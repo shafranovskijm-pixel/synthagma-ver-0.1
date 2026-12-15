@@ -281,6 +281,28 @@ function ReadingExample({example, deadline, onOpen, onExpire, expanded, welding}
   </section>;
 }
 
+// Editorial context is tied to a verified book. Never change the question,
+// answer list or stored positions of any edition, including local copies.
+function practiceNotes(book: Workbook, edition?: Edition) {
+  if (!edition) return;
+  const {area,release} = edition;
+  if (area.archived || release.archived || area.course !== release.course || area.document !== release.document ||
+      area.sha256 !== release.sha256 || area.code !== book.code || release.code !== book.code ||
+      area.kind !== release.kind || area.expires !== book.expires || release.expires !== book.expires) return;
+  if (book.kind === "authored" && release.kind === "authored" &&
+      book.code === "МЧС № 596, прил. 3" && book.revision === "Авторские задачи · 15.12.2026 · 3" &&
+      release.sha256 === "4dc36868161bb394972bea4b6509af4d8862b2939a07e77d0870223b5387caf3") return "specialist";
+  if (book.kind === "authored" || release.kind !== "official") return;
+  if (book.code === "Б.9.3" && book.sourceHash === "7b99548c3efbcf7eac17172ca31820b11ae05bd4b57b75945284950fe0114c13" &&
+      release.sha256 === "4ec4d81ee6935083ec9a78717036b7334b9ab867a021a42ee12967e2321016bd") return "inspections";
+  if (book.code === "Б.9.5" && book.sourceHash === "444abad937eb3c551cff7f8107503aac5d532d255327cdaf40aa7df21ed030dd" &&
+      release.sha256 === "0940256fe91ff367f84d38e3da886cbb8e387ad91565444b30fbc7cad0f1e9e8") return "installation";
+}
+
+function searchable(value: string) {
+  return value.trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+}
+
 export function Drill({book, clarifications, storageKey, sync, archive = false, target, onRevisit, edition}: {
   edition?: Edition;
   clarifications?: Workbook | "pending";
@@ -350,6 +372,22 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const graded = isExercise(card) && !expired;
   const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
+  const notes = !expired && practiceNotes(book, edition);
+  const displayedContext = (q: Workbook["cards"][number]) => {
+    if (!isExercise(q)) return "";
+    const n = sourceNo(q);
+    if (notes === "inspections" && !q.context && ((n === 46 && q.page === 5) || (n === 80 && q.page === 9))) {
+      return "В руководстве по эксплуатации нет указаний по техническому освидетельствованию. Примените пункт 164 ФНП № 461 с учётом области действия и исключений в пунктах 2 и 3.";
+    }
+    if (notes === "specialist" && n === 17 && q.page === 0) {
+      return q.context?.replace(/^В зимний план обслуживания здания предусмотрена/, "В зимнем плане обслуживания здания предусмотрена") ?? "";
+    }
+    return q.context ?? "";
+  };
+  const condition = displayedContext(card);
+  const reference58 = notes === "installation" && isExercise(card) && sourceNo(card) === 33 && card.page === 4
+    ? { citation: "ФНП № 461, п. 58 · монтаж и наладка радиоуправления", url: "https://www.consultant.ru/document/cons_doc_LAW_373321/562248ff2add50b4c5608b12375d193fda2cf862/" }
+    : undefined;
   // Display order follows the original PDF. Saved progress uses the workbook's local numbers.
   const orderedExercises = !expired && !isExercise(card) ? exercises.sort((a,b) => sourceNo(a)-sourceNo(b)) : [];
   const nextExercise = orderedExercises.find(item => sourceNo(item) > sourceNo(card)) ?? orderedExercises[0];
@@ -395,13 +433,13 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
     if (currentMode === "Для чтения") return expired || !isExercise(item);
     return true;
   }).sort((a,b) => sourceNo(a)-sourceNo(b));
-  const text = query.trim().toLowerCase();
+  const text = searchable(query);
   const filtered = matches.filter(q => {
     if (!text) return true;
     if (/^\d+$/.test(text)) return sourceNo(q) === +text;
     const exercise = exampleFor(q);
-    return q.prompt.toLowerCase().includes(text) ||
-      (exercise && (exercise.context + " " + exercise.question).toLowerCase().includes(text));
+    return searchable(q.prompt).includes(text) || searchable(displayedContext(q)).includes(text) ||
+      (exercise && searchable(exercise.context + " " + exercise.question).includes(text));
   });
   const next = matches.find(q => sourceNo(q) > sourceNo(card)) ?? matches.find(q => sourceNo(q) < sourceNo(card));
   const previous = matches.filter(q => sourceNo(q) < sourceNo(card)).pop();
@@ -499,7 +537,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
       </div>}
       {unmatched && <p role="status" className="mb-3 text-sm">В текущей редакции вопрос изменился или отсутствует. Открыта ваша сохранённая позиция.</p>}
       {list ? <div className="space-y-3">
-        <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер или слова из вопроса" value={query} onChange={e => setQuery(e.target.value)}/>
+        <input className="h-10 w-full rounded-md border bg-background px-3 text-base" type="search" aria-label="Поиск по номеру или тексту" placeholder="Номер, вопрос или условие" value={query} onChange={e => setQuery(e.target.value)}/>
         <div className="flex flex-wrap gap-1">{modes.filter(m => m === "С проверкой" ? available > 0 && available < book.cards.length :
           m === "Примеры" ? exampleCount > 0 : m === "Добавлена проверка" ?
           !expired && !!book.addedChecks?.length : !expired || m !== "Без ответа").map(m =>
@@ -541,7 +579,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
             }));
           }}><Bookmark className={marked ? "fill-primary text-primary dark:text-foreground" : ""}/>{marked ? "В закладках" : "В закладки"}</Button>}
         </div>
-        {isExercise(card) && card.context && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{card.context}</p>}
+        {condition && <p className="mb-3 rounded-lg bg-muted p-3 text-sm"><b>Условие задачи. </b>{condition}</p>}
         <h3 id={group} ref={heading} tabIndex={-1} className="font-semibold leading-snug sm:text-lg">{card.prompt}</h3>
         {(archive || (!checked && state.results[card.number] !== undefined)) && <p className="mt-3 text-sm">{state.results[card.number] === undefined ? "Нет сохранённого ответа" :
           state.results[card.number] ? "Ранее верно" : "Ранее была ошибка"}</p>}
@@ -576,6 +614,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
               : why}</p>
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(renderSource)}
+            {reference58 && renderSource(reference58)}
           </div>}
         </> : !expired && <>
           {nextExercise && <Button type="button" size="sm" className="mt-3 h-auto max-w-full whitespace-normal py-2"
