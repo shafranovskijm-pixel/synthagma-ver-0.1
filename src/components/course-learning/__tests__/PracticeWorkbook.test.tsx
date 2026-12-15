@@ -39,6 +39,26 @@ vi.mock("@/integrations/supabase/client", () => ({
 const documents = {document:"base", clarificationDocument:"extra", course:"course", code:book.code, sha256:"v"};
 const doc = (description: string) => ({data:{description},error:null});
 
+it("searches visible case details with Cyrillic spelling variants but never indexes an answer or its feedback", () => {
+  const scenario = {...single, context:"На складе включён резервный  насос.", sourceNumber:43};
+  render(<Drill book={{...book, cards:[scenario, ...book.cards.slice(1)]}}/>);
+  click(/Все вопросы/);
+  const search = (value: string) => fireEvent.change(screen.getByRole("searchbox"),{target:{value}});
+  const result = () => screen.queryByRole("button",{name:/№ 43 /});
+  for (const term of ["ВКЛЮЧЕН  резервный", "резервный насос", "Найдите документ", "43"]) {
+    search(term);
+    expect(result()).toBeVisible();
+  }
+  for (const term of ["Пояснение после выбора", "Второй", "Пункт 140", "1"]) {
+    search(term);
+    expect(result()).toBeNull();
+  }
+  search("насос");
+  click(/№ 43 /);
+  expect(screen.getByText(/На складе включён резервный/)).toBeVisible();
+  expect(screen.queryByText(single.why)).toBeNull();
+});
+
 it("opens the verified exercises before slow feedback and keeps the same sync store and answer",async()=>{
   const sync = vi.spyOn(practiceSync,"usePracticeSync");
   const verified = vi.spyOn(workbookReader,"readWorkbook").mockResolvedValue(book);
