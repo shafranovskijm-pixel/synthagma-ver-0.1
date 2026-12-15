@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { editCourseLanding } from "@/api/courseLandingContent";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Check, Crown, Lock, Eye, AlertTriangle } from "lucide-react";
@@ -46,6 +47,7 @@ const CATEGORY_META: Record<TemplateCategory, string> = {
 };
 
 interface CourseSnapshot {
+  id: string;
   title: string;
   cover_image_url: string | null;
   price: number;
@@ -85,7 +87,7 @@ export function LandingTemplatesGallery({ courseId, accentColor }: Props) {
     (async () => {
       const { data: c } = await supabase
         .from("courses")
-        .select("title, cover_image_url, price, duration, organization_id, landing_content")
+        .select("id, title, cover_image_url, price, duration, organization_id, landing_content")
         .eq("id", courseId)
         .maybeSingle();
       if (cancelled || !c) return;
@@ -131,7 +133,7 @@ export function LandingTemplatesGallery({ courseId, accentColor }: Props) {
   const courseTitleIsPlaceholder = !course?.title || /^(название курса|новый курс|без названия)\s*$/i.test(course.title.trim());
 
   const handleApply = async () => {
-    if (!pending) return;
+    if (!pending || course?.id !== courseId) return;
     if (!canUseTemplate(pending.tier)) {
       toast.error("Этот шаблон недоступен на вашем тарифе", {
         description: TIER_UPGRADE_COPY[pending.tier],
@@ -140,35 +142,20 @@ export function LandingTemplatesGallery({ courseId, accentColor }: Props) {
     }
     setApplying(true);
     try {
-      const { data: courseData, error: fetchErr } = await supabase
-        .from("courses")
-        .select("landing_content")
-        .eq("id", courseId)
-        .single();
-      if (fetchErr) throw fetchErr;
-
-      const existing = (courseData?.landing_content as any) || {};
-      // Мерджим шаблон поверх существующего, но критичные настройки сохраняем.
-      const merged: Record<string, any> = {
-        ...existing,
-        ...pending.data,
-        theme: pending.theme ?? null,
-        applied_template_id: pending.id,
-      };
-      // Сохраняем SEO, аналитику, форму и редирект — их шаблон не должен трогать.
-      if (existing.seo !== undefined) merged.seo = existing.seo;
-      if (existing.analytics !== undefined) merged.analytics = existing.analytics;
-      if (existing.enrollment_form !== undefined) merged.enrollment_form = existing.enrollment_form;
-      if (existing.external_url !== undefined) merged.external_url = existing.external_url;
-
-      const { error: updateErr } = await supabase
-        .from("courses")
-        .update({ landing_content: merged as any })
-        .eq("id", courseId);
-      if (updateErr) throw updateErr;
+      const row = await editCourseLanding({ id: courseId, organizationId: course.organization_id }, {
+        edit: existing => {
+          const merged: Record<string, any> = {
+            ...existing, ...pending.data, theme: pending.theme ?? null, applied_template_id: pending.id,
+          };
+          for (const key of ["seo", "analytics", "enrollment_form", "external_url"]) {
+            if (existing[key] !== undefined) merged[key] = existing[key];
+          }
+          return merged;
+        },
+      });
 
       setAppliedTemplateId(pending.id);
-      setCourse((c) => (c ? { ...c, landing_content: merged } : c));
+      setCourse((c) => (c?.id === courseId ? { ...c, landing_content: row.landing_content } : c));
       toast.success(`Шаблон «${pending.name}» применён`, {
         description: "Откройте вкладку «Конструктор страницы», чтобы доработать содержимое. Старая версия сохранена в истории.",
       });
@@ -198,7 +185,8 @@ export function LandingTemplatesGallery({ courseId, accentColor }: Props) {
             Все тексты можно изменить позже в «Конструкторе страницы». SEO, аналитика и форма записи сохраняются.
           </p>
         </div>
-        <LandingHistoryButton courseId={courseId} onReverted={() => setReloadKey((k) => k + 1)} />
+        {course?.id === courseId && <LandingHistoryButton key={courseId} courseId={courseId}
+          organizationId={course.organization_id} onReverted={() => setReloadKey(k => k + 1)} />}
       </div>
 
       {/* Чипы фильтров категорий */}

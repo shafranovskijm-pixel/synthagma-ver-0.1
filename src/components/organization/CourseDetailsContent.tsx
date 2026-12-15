@@ -29,6 +29,7 @@ import { CourseRemindersTab } from "@/components/organization/CourseRemindersTab
 import { CourseGroupsTab } from "@/components/organization/CourseGroupsTab";
 import { CoursePageSettingsContent } from "@/components/course-editor/CoursePageSettingsContent";
 import { CourseSettingsTabbed } from "@/components/organization/CourseSettingsTabbed";
+import { CourseAtlasSettings } from "./CourseAtlasSettings";
 import { EnrollmentRequestsTab } from "@/components/organization/EnrollmentRequestsTab";
 import { CourseAchievementsTab } from "@/components/organization/CourseAchievementsTab";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
@@ -50,6 +51,7 @@ const CourseBuilder = lazy(importCourseBuilder);
 const CoursePreviewView = lazy(importCoursePreviewView);
 
 interface Course {
+  organization_id?: string;
   source_course_id?: string | null;
   id: string; title: string; description: string | null; is_published: boolean; created_at: string;
   lessonsCount?: number; studentsCount?: number; duration?: string; category_id?: string | null;
@@ -141,6 +143,7 @@ export function CourseDetailsContent({
   onBack,
 }: CourseDetailsContentProps) {
   const { isEnabled } = useOrgFeatures(organizationId);
+  const [atlasSaving, setAtlasSaving] = useState(false);
   const isFrdoEnabled = isEnabled('frdo');
   const electronicLibraryEnabled = isCourseElectronicLibraryEnabled(course.landing_content);
   const tabGroups = getTabGroups(electronicLibraryEnabled);
@@ -481,7 +484,11 @@ export function CourseDetailsContent({
           </div>
         )}
         {activeTab === "settings" && (
-          <CourseSettingsTabbed course={course} isFrdoEnabled={isFrdoEnabled} isSavingSettings={h.isSavingSettings}
+          <CourseSettingsTabbed course={course} isFrdoEnabled={isFrdoEnabled} isSavingSettings={h.isSavingSettings || atlasSaving}
+            appearance={<RequirePerm perm="courses.write">
+              <CourseAtlasSettings course={course} organizationId={organizationId}
+                busy={h.isSavingSettings || atlasSaving} onBusy={setAtlasSaving} onSaved={onCourseUpdated} />
+            </RequirePerm>}
             courseStudents={h.courseStudents as any}
             skipVideoId={h.skipVideoId} onToggleSkipVideoId={h.handleToggleSkipVideoId}
             requireFinalTestPhoto={h.requireFinalTestPhoto} onToggleRequireFinalTestPhoto={h.handleToggleRequireFinalTestPhoto}

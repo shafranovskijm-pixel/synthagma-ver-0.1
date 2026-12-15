@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { editCourseLanding } from "@/api/courseLandingContent";
 import { Button } from "@/components/ui/button";
 import { History, Undo2 } from "lucide-react";
 import {
@@ -28,6 +29,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ru } from "date-fns/locale";
 
 interface HistoryRow {
+  course_id: string;
   id: string;
   created_at: string;
   source: string | null;
@@ -36,6 +38,7 @@ interface HistoryRow {
 
 interface Props {
   courseId: string;
+  organizationId: string;
   /** Колбэк после успешного отката, чтобы родитель мог обновить превью/состояние. */
   onReverted?: () => void;
 }
@@ -47,7 +50,7 @@ interface Props {
  *
  * Хранится максимум 10 последних версий на курс — старые удаляются триггером.
  */
-export function LandingHistoryButton({ courseId, onReverted }: Props) {
+export function LandingHistoryButton({ courseId, organizationId, onReverted }: Props) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<HistoryRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -61,7 +64,7 @@ export function LandingHistoryButton({ courseId, onReverted }: Props) {
     (async () => {
       const { data, error } = await supabase
         .from("course_landing_history")
-        .select("id, created_at, source, snapshot")
+        .select("id, course_id, created_at, source, snapshot")
         .eq("course_id", courseId)
         .order("created_at", { ascending: false })
         .limit(10);
@@ -81,11 +84,8 @@ export function LandingHistoryButton({ courseId, onReverted }: Props) {
   const handleRevert = async (row: HistoryRow) => {
     setReverting(row.id);
     try {
-      const { error } = await supabase
-        .from("courses")
-        .update({ landing_content: row.snapshot })
-        .eq("id", courseId);
-      if (error) throw error;
+      if (row.course_id !== courseId) throw new Error("Версия принадлежит другому курсу.");
+      await editCourseLanding({ id: courseId, organizationId }, { edit: () => row.snapshot });
       toast.success("Версия восстановлена", {
         description: "Откройте конструктор страницы, чтобы доработать содержимое.",
       });

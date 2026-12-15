@@ -33,6 +33,7 @@ export interface Course {
   skip_video_identification?: boolean | null;
   require_final_test_photo?: boolean;
   landing_content?: unknown;
+  cover_image_url?: string | null;
 }
 
 export interface LessonProgress {

@@ -1,4 +1,6 @@
 import { useState, useEffect, Fragment } from "react";
+import { AtlasCover, AtlasDiagram } from "@/components/course-learning/atlas/Atlas";
+import { hasAtlas } from "@/components/course-learning/atlas/atlasCourse";
 import DOMPurify from "dompurify";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -265,6 +267,9 @@ export function CoursePreviewView({ courseId, embedded = false, onNavigateBack, 
 
         <ScrollArea className={cn("flex-1", embedded && "max-h-[calc(70vh-64px)]")} ref={contentRef}>
           <div className={cn("max-w-4xl mx-auto p-8 transition-all duration-300", isTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0")}>
+            {!showDocumentsView && !fromStore && hasAtlas(course) && currentLessonIndex===0 && (
+              <AtlasCover course={course} lessons={lessons} allowCover={legacyEmbeddedMediaAllowed} preview/>
+            )}
             {showDocumentsView && (
               <div className="space-y-6">
                 <div className="flex items-center gap-4">
@@ -317,7 +322,8 @@ export function CoursePreviewView({ courseId, embedded = false, onNavigateBack, 
             )}
 
             {lessonContentReady && currentLesson?.type === 'homework' && (
-              <section className="space-y-6" aria-label="Предпросмотр письменного задания">
+                <section className="space-y-6" aria-label="Предпросмотр письменного задания">
+                  {!fromStore && hasAtlas(course) && <AtlasDiagram key={currentLesson.id} source={currentLesson.content}/>}
                 <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6">
                   <h3 className="font-display font-bold text-lg">Письменное задание</h3>
                   <p className="mt-2 text-sm text-muted-foreground">

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { conflictMessage, editCourseLanding } from "@/api/courseLandingContent";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { AudienceItem } from "@/components/course-landing/LandingAudienceSection";
@@ -78,15 +79,22 @@ export function useLandingEditor(courseId: string) {
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [aiDialogSection, setAiDialogSection] = useState<string | null>(null);
 
-  useEffect(() => { if (courseId) loadData(); }, [courseId]);
+  useEffect(() => {
+    let active = true;
+    if (courseId) void loadData(() => active);
+    return () => { active = false; };
+  }, [courseId]);
 
-  const loadData = async () => {
+  const loadData = async (active: () => boolean) => {
     setLoading(true);
+    setCourse(null);
+    setLanding(defaultLanding);
     const [courseRes, lessonsRes] = await Promise.all([
-      supabase.from("courses").select("id, title, description, duration, price, cover_image_url, landing_content, organization_id, accent_color, slug").eq("id", courseId).single(),
+      supabase.from("courses").select("id, title, description, duration, price, cover_image_url, landing_content, organization_id, accent_color, slug, updated_at").eq("id", courseId).single(),
       supabase.from("lessons").select("id, title, type, order_index").eq("course_id", courseId).order("order_index"),
     ]);
-    if (courseRes.data) {
+    if (!active()) return;
+    if (!courseRes.error && courseRes.data?.id === courseId) {
       setCourse(courseRes.data);
       const existing = courseRes.data.landing_content as any;
       if (existing?.hero) {
@@ -106,20 +114,25 @@ export function useLandingEditor(courseId: string) {
         });
       }
       const orgRes = await supabase.from("organizations").select("name").eq("id", courseRes.data.organization_id).single();
+      if (!active()) return;
       setOrgName(orgRes.data?.name || "");
     }
     setLessons(lessonsRes.data || []); setLoading(false);
   };
 
   const handleSave = async () => {
-    if (!courseId) return;
+    if (!courseId || saving || loading) return;
+    if (course?.id !== courseId || !course.updated_at) return toast.error(conflictMessage);
     setSaving(true);
-    const existing = (course?.landing_content as any) || {};
-    const merged = { ...existing, ...landing };
-    const { error } = await supabase.from("courses").update({ landing_content: merged as any }).eq("id", courseId);
-    if (error) toast.error("Ошибка сохранения");
-    else { toast.success("Изменения сохранены"); setCourse((c: any) => c ? { ...c, landing_content: merged } : c); }
-    setSaving(false);
+    try {
+      const row = await editCourseLanding({ id: courseId, organizationId: course.organization_id }, {
+        expectedAt: course.updated_at,
+        edit: current => ({ ...current, ...course.landing_content, ...landing }),
+      });
+      setCourse((c: any) => c?.id === courseId ? { ...c, ...row } : c);
+      toast.success("Изменения сохранены");
+    } catch { toast.error(conflictMessage); }
+    finally { setSaving(false); }
   };
 
   const handleBackgroundUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

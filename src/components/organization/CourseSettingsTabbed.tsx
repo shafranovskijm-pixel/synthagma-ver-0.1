@@ -42,6 +42,7 @@ import { ModuleAccessSchedule } from "./ModuleAccessSchedule";
 type SettingsSubTab = "general" | "access" | "documents" | "frdo";
 
 interface CourseSettingsTabbedProps {
+  appearance?: React.ReactNode;
   course: { id: string };
   isFrdoEnabled: boolean;
   isSavingSettings: boolean;
@@ -138,6 +139,7 @@ export function CourseSettingsTabbed(props: CourseSettingsTabbedProps) {
       {/* General */}
       {subTab === "general" && (
         <div className="space-y-4">
+          {props.appearance}
           <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
             <Settings className="w-4 h-4 shrink-0" />
             Основные параметры обучения — идентификация, последовательность, защита контента.
