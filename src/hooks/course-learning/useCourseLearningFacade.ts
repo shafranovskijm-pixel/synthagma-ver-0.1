@@ -629,7 +629,7 @@ export function useCourseLearning(practiceOnly = false) {
       const results = await Promise.allSettled([
         openRead(() => supabase
           .from('courses')
-          .select('id, source_course_id, organization_id, title, description, duration, sequential_lessons, allow_video_seek, skip_video_identification, allow_materials_download, landing_content')
+          .select('id, source_course_id, organization_id, title, description, duration, sequential_lessons, allow_video_seek, skip_video_identification, allow_materials_download, landing_content, cover_image_url')
           .eq('id', courseId)
           .single()),
         openRead(() => supabase

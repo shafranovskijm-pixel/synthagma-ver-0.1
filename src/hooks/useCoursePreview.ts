@@ -31,6 +31,9 @@ export interface Course {
   title: string;
   description: string | null;
   is_published: boolean;
+  landing_content?: unknown;
+  cover_image_url?: string | null;
+  duration?: string | null;
   allow_materials_download?: boolean;
 }
 

@@ -217,3 +217,49 @@ it("opens the registered practice directly without mounting or completing a less
   expect(mocks.complete).not.toHaveBeenCalled();
   expect(mocks.submit).not.toHaveBeenCalled();
 });
+
+describe("learning atlas in the course player", () => {
+  const active = {
+    course: { id:"course-a", title:"Курс", organization_id:"actual-course-org",
+      landing_content:{ learning_atlas:{version:1,enabled:true} } },
+    learningRun:{ courseId:"course-a",userId:"actor",enrollmentId:"current",epoch:"0" },
+    setIsChatOpen:vi.fn(), practiceLearner:true,
+  };
+  beforeEach(() => {practiceOverrides.value=active;});
+  it.each([false,true])("offers navigation and notes without submitting progress, mobile %s", async mobile => {
+    mocks.mobile=mobile;
+    mocks.lessonCount=2;
+    render(<CourseLearning/>);
+    expect(screen.getByLabelText("Обложка курса")).toBeVisible();
+    expect(screen.getByRole("button",{name:"Тренажёр"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Курс"}));
+    expect(screen.getByText("Урок 2").closest("button")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Вернуться к занятию"));
+    fireEvent.click(screen.getByRole("button",{name:"Моя тетрадь"}));
+    expect(await screen.findByLabelText("Личная запись")).toBeVisible();
+    expect(mocks.submit).not.toHaveBeenCalled();
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+  it("removes the panel across actor, assignment, access and assessment boundaries",()=>{
+    const tree=render(<CourseLearning/>);
+    const nav=()=>screen.queryByRole("navigation",{name:"Учебный атлас"});
+    expect(nav()).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Курс"}));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    for(const change of [{fileEffectiveUserId:"another"},{learningRun:null},{practiceLearner:false},
+        {isAdminView:true},{isOfflineMode:true},{fileOrganizationId:"other"},{testPhotoChallenge:{}},
+        {course:{...active.course,landing_content:{}}}]) {
+      practiceOverrides.value={...active,...change};
+      tree.rerender(<CourseLearning/>);
+      expect(nav()).toBeNull();
+      expect(screen.queryByText("Программа курса")).toBeNull();
+    }
+    practiceOverrides.value=active;
+    mocks.kind="test"; tree.rerender(<CourseLearning/>);
+    expect(nav()).toBeNull();
+    mocks.kind="text"; mocks.accessible=[]; tree.rerender(<CourseLearning/>);
+    expect(nav()).toBeNull();
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+});

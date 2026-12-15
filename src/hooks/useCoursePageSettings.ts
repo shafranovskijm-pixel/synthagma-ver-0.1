@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { conflictMessage, editCourseLanding } from "@/api/courseLandingContent";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/handleSupabaseError";
@@ -73,6 +74,7 @@ export function useCoursePageSettings(courseId: string, courseTitle: string, cou
   const [price, setPrice] = useState(0);
   const [allowMaterialsDownload, setAllowMaterialsDownload] = useState(true);
   const [landingContent, setLandingContent] = useState<LandingContent>({});
+  const [revision, setRevision] = useState<{ id: string; organization_id: string; updated_at: string }>();
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -83,17 +85,22 @@ export function useCoursePageSettings(courseId: string, courseTitle: string, cou
   const [newType, setNewType] = useState<"percent" | "fixed">("percent");
 
   useEffect(() => {
-    if (courseId) loadData();
+    let active = true;
+    if (courseId) void loadData(() => active);
+    return () => { active = false; };
   }, [courseId]);
 
-  const loadData = async () => {
+  const loadData = async (active: () => boolean) => {
     setLoading(true);
+    setRevision(undefined);
     const [courseRes, promoRes] = await Promise.all([
-      supabase.from("courses").select("slug, accent_color, landing_content, price, allow_materials_download").eq("id", courseId).single(),
+      supabase.from("courses").select("id, organization_id, updated_at, slug, accent_color, landing_content, price, allow_materials_download").eq("id", courseId).single(),
       supabase.from("course_promo_codes").select("*").eq("course_id", courseId).order("created_at", { ascending: false }),
     ]);
 
-    if (courseRes.data) {
+    if (!active()) return;
+    if (!courseRes.error && courseRes.data?.id === courseId) {
+      setRevision(courseRes.data);
       setSlug(courseRes.data.slug || transliterate(courseTitle));
       setAccentColor(courseRes.data.accent_color || "#6366f1");
       setPrice(courseRes.data.price || 0);
@@ -105,28 +112,24 @@ export function useCoursePageSettings(courseId: string, courseTitle: string, cou
   };
 
   const handleSave = async () => {
+    if (saving || loading) return;
+    if (revision?.id !== courseId || !revision.updated_at) return toast.error(conflictMessage);
     setSaving(true);
-    const { error } = await supabase
-      .from("courses")
-      .update({
-        slug: slug || null,
-        accent_color: accentColor,
-        price: price,
-        allow_materials_download: allowMaterialsDownload,
-        landing_content: landingContent as any,
-      })
-      .eq("id", courseId);
-
-    if (error) {
-      if (error.message.includes("duplicate") || error.message.includes("unique")) {
+    try {
+      const row = await editCourseLanding({ id: courseId, organizationId: revision.organization_id }, {
+        expectedAt: revision.updated_at,
+        fields: { slug: slug || null, accent_color: accentColor, price, allow_materials_download: allowMaterialsDownload },
+        edit: current => ({ ...current, ...landingContent } as any),
+      });
+      setRevision(previous => previous === revision ? row : previous);
+      toast.success("Настройки страницы сохранены");
+    } catch (error) {
+      if (/duplicate|unique/i.test(getErrorMessage(error))) {
         toast.error("Этот URL уже занят, выберите другой");
       } else {
-        toast.error("Ошибка сохранения");
+        toast.error(conflictMessage);
       }
-    } else {
-      toast.success("Настройки страницы сохранены");
-    }
-    setSaving(false);
+    } finally { setSaving(false); }
   };
 
   const addPromoCode = async () => {

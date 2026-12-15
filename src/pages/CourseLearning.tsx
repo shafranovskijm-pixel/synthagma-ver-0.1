@@ -1,4 +1,6 @@
 import { ManagedRtnCourseTest } from "@/components/course-learning/ManagedRtnCourseTest";
+import { AtlasNavigation, AtlasWelcome, AtlasDiagram } from "@/components/course-learning/atlas/Atlas";
+import { atlasScope } from "@/components/course-learning/atlas/atlasCourse";
 import { CoursePlaybackSessionProvider, useCoursePlaybackSession } from "@/components/video/CoursePlaybackSession";
 import { TestAttemptStatus } from '@/components/course-learning/TestAttemptStatus';
 import { Capacitor } from '@capacitor/core';
@@ -270,6 +272,17 @@ const CourseLearning = () => {
     </main>;
   }
 
+  const atlasKey = practiceLearner && !isAdminView && !isOfflineMode && !libraryOpen &&
+    !isTestActive && !testSubmitting && !testPhotoChallenge && !managedRtnBridge?.blockOrdinaryTest &&
+    currentLesson && isLessonAccessible(currentLessonIndex)
+    ? atlasScope(course, courseId, user?.id, learningRun, fileEffectiveUserId, currentFileOrganizationId)
+    : null;
+  const pauseForAtlas = () => {
+    contentRef?.current?.querySelectorAll("video, audio").forEach(media => (media as HTMLMediaElement).pause());
+    if (isSpeaking) speakText();
+    setIsChatOpen(false);
+  };
+
   const sidebarProps = {
     courseTitle: classifiedCourseTitle(course.title, course.id, course.source_course_id),
     lessons, currentLessonIndex, completedCount, progressPercent,
@@ -282,7 +295,7 @@ const CourseLearning = () => {
   const testPassed = !!testManualCredit || (!testLegacy && testScore ? Math.round((testScore.score / testScore.max) * 100) >= testPassingScore : false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className={cn("flex h-screen overflow-hidden bg-background", atlasKey && "la-reader")}>
       {!isMobile && <aside className="w-80 bg-card border-r border-border flex flex-col h-screen sticky top-0 shrink-0"><CourseSidebarContent {...sidebarProps} /></aside>}
       {isMobile && <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}><SheetContent side="left" className="w-[85%] max-w-sm p-0 flex flex-col"><CourseSidebarContent {...sidebarProps} onNavigate={() => setSidebarOpen(false)} /></SheetContent></Sheet>}
       
@@ -340,7 +353,12 @@ const CourseLearning = () => {
           </div>
         </header>
 
-        {canPractice && workbook && <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-primary/5 px-3 py-2 sm:px-6">
+        {atlasKey && !workbookOpen && <AtlasNavigation key={atlasKey} scope={atlasKey}
+          course={course} lessons={lessons} active={currentLessonIndex}
+          canOpen={isLessonAccessible} completed={isLessonCompleted} onOpen={selectLesson}
+          onPause={pauseForAtlas} protect={!!(course.landing_content as {copy_protection?:boolean})?.copy_protection}
+          onWorkbook={canPractice ? () => setWorkbookView(workbookScope) : undefined}/>}
+        {!atlasKey && canPractice && workbook && <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-primary/5 px-3 py-2 sm:px-6">
           <span className="text-sm font-semibold text-primary">{workbooks.length > 1 ? "Выбор области" : workbook.code}<span className="hidden pl-2 sm:inline">· {workbooks.length > 1 ? workbooks.map(r => r.code).join(" / ") : workbook.name}</span></span>
           <Button type="button" size="sm" className="h-auto whitespace-normal" onClick={() => {
             contentRef?.current?.querySelectorAll("video, audio").forEach(media => (media as HTMLMediaElement).pause());
@@ -357,7 +375,8 @@ const CourseLearning = () => {
           <div 
             ref={swipeRef} 
             className={cn(
-              "max-w-4xl mx-auto transition-all duration-300 min-h-full", 
+              "max-w-4xl mx-auto transition-all duration-300 min-h-full",
+              atlasKey && "la-paper",
               isMobile ? "p-4" : "p-8", 
               isTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0",
               (course as any)?.landing_content?.copy_protection && "select-none"
@@ -371,6 +390,9 @@ const CourseLearning = () => {
               <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Урок пока недоступен. Пройдите предыдущие уроки или дождитесь открытия доступа учебной организацией.</p>
             ) : (
               <>
+            {atlasKey && currentLessonIndex === 0 && (
+              <AtlasWelcome key={atlasKey} course={course} lessons={lessons} allowCover={legacyEmbeddedMediaAllowed}/>
+            )}
             {/* Text and practice lessons share the authored block renderer and resource fence. */}
             {(currentLesson?.type === 'text' || currentLesson?.type === 'practice') && (
               <div className="space-y-4 md:space-y-6 animate-fade-in">
@@ -452,6 +474,7 @@ const CourseLearning = () => {
             )}
 
             {/* Homework lesson */}
+            {atlasKey && currentLesson?.type === "homework" && <AtlasDiagram key={currentLesson.id} source={currentLesson.content}/>}
             {currentLesson?.type === 'homework' && (
               <div className="space-y-4 md:space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3 pb-3 md:pb-4 border-b border-border">

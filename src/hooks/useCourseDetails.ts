@@ -1,5 +1,6 @@
 import { isLearningProgressEpoch, normalizeLearningProgressEpoch } from "@/lib/learningProgress";
 import { deleteUnusedCourses } from "@/api/courseDeletion";
+import { conflictMessage, editCourseLanding } from "@/api/courseLandingContent";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -417,53 +418,52 @@ export function useCourseDetails(
   const handleToggleSequentialLessons = async (v: boolean) => { setSequentialLessons(v); await updateCourseSetting("sequential_lessons", v, v ? "Последовательность уроков включена" : "Последовательность уроков отключена"); };
   const handleToggleAllowVideoSeek = async (v: boolean) => { setAllowVideoSeek(v); await updateCourseSetting("allow_video_seek", v, v ? "Перемотка видео разрешена" : "Перемотка видео запрещена"); };
 
-  const handleUpdateLandingContentField = async (key: string, value: any) => {
-    if (!course) return;
+  const editLanding = async (edit: Parameters<typeof editCourseLanding>[1]["edit"]) => {
+    if (!course || !organizationId) return false;
     setIsSavingSettings(true);
     try {
-      const { data: current } = await supabase.from("courses").select("landing_content").eq("id", course.id).single();
-      const updated = { ...((current?.landing_content as any) || {}), [key]: value };
-      const { error } = await supabase.from("courses").update({ landing_content: updated } as any).eq("id", course.id);
-      if (error) throw error;
+      await editCourseLanding({ id: course.id, organizationId }, { edit });
       onCourseUpdated?.();
-    } catch (error) { console.error("Error updating landing content:", error); toast.error("Ошибка сохранения"); }
+      return true;
+    } catch { toast.error(conflictMessage); return false; }
     finally { setIsSavingSettings(false); }
   };
 
-  const handleToggleCopyProtection = async (v: boolean) => { setCopyProtection(v); await handleUpdateLandingContentField("copy_protection", v); toast.success(v ? "Защита от копирования включена" : "Защита от копирования отключена"); };
-  const handleToggleVideoWatermark = async (v: boolean) => { setVideoWatermark(v); await handleUpdateLandingContentField("video_watermark", v); toast.success(v ? "Водяные знаки включены" : "Водяные знаки отключены"); };
-  const handleUpdateExternalCardUrl = async (v: string) => { setExternalCardUrl(v); await handleUpdateLandingContentField("external_card_url", v || null); };
-
-  const updateDocumentCollectionField = async (key: string, value: boolean) => {
-    if (!course) return;
-    setIsSavingSettings(true);
-    try {
-      const { data: current } = await supabase.from("courses").select("landing_content").eq("id", course.id).single();
-      const lc = (current?.landing_content as any) || {};
-      const currentDc = lc.document_collection || {};
-      const dc = key === "enabled" && value === false
-        ? { ...currentDc, enabled: false, passport: false, snils: false, education_document: false, birth_certificate: false }
-        : { ...currentDc, [key]: value };
-      const updated = { ...lc, document_collection: dc };
-      const { error } = await supabase.from("courses").update({ landing_content: updated } as any).eq("id", course.id);
-      if (error) throw error;
-      onCourseUpdated?.();
-    } catch (error) { console.error("Error updating document_collection:", error); toast.error("Ошибка сохранения"); }
-    finally { setIsSavingSettings(false); }
+  const handleToggleCopyProtection = async (v: boolean) => {
+    if (!await editLanding(lc => ({ ...lc, copy_protection: v }))) return;
+    setCopyProtection(v);
+    toast.success(v ? "Защита от копирования включена" : "Защита от копирования отключена");
   };
+  const handleToggleVideoWatermark = async (v: boolean) => {
+    if (!await editLanding(lc => ({ ...lc, video_watermark: v }))) return;
+    setVideoWatermark(v);
+    toast.success(v ? "Водяные знаки включены" : "Водяные знаки отключены");
+  };
+  const handleUpdateExternalCardUrl = async (v: string) => {
+    if (await editLanding(lc => ({ ...lc, external_card_url: v || null }))) setExternalCardUrl(v);
+  };
+
+  const updateDocumentCollectionField = (key: string, value: boolean) => editLanding(lc => {
+    const current = lc.document_collection ?? {};
+    if (typeof current !== "object" || Array.isArray(current)) throw new Error(conflictMessage);
+    const dc = key === "enabled" && value === false
+      ? { ...current, enabled: false, passport: false, snils: false, education_document: false, birth_certificate: false }
+      : { ...current, [key]: value };
+    return { ...lc, document_collection: dc };
+  });
   const handleToggleCollectDocuments = async (v: boolean) => {
+    if (!await updateDocumentCollectionField("enabled", v)) return;
     setCollectDocuments(v);
     if (!v) {
       setRequirePassport(false); setRequireSnils(false);
       setRequireEducationDocument(false); setRequireBirthCertificate(false);
     }
-    await updateDocumentCollectionField("enabled", v);
     toast.success(v ? "Сбор документов включён" : "Сбор документов отключён");
   };
-  const handleToggleRequirePassport = async (v: boolean) => { setRequirePassport(v); await updateDocumentCollectionField("passport", v); };
-  const handleToggleRequireSnils = async (v: boolean) => { setRequireSnils(v); await updateDocumentCollectionField("snils", v); };
-  const handleToggleRequireEducationDocument = async (v: boolean) => { setRequireEducationDocument(v); await updateDocumentCollectionField("education_document", v); };
-  const handleToggleRequireBirthCertificate = async (v: boolean) => { setRequireBirthCertificate(v); await updateDocumentCollectionField("birth_certificate", v); };
+  const handleToggleRequirePassport = async (v: boolean) => { if (await updateDocumentCollectionField("passport", v)) setRequirePassport(v); };
+  const handleToggleRequireSnils = async (v: boolean) => { if (await updateDocumentCollectionField("snils", v)) setRequireSnils(v); };
+  const handleToggleRequireEducationDocument = async (v: boolean) => { if (await updateDocumentCollectionField("education_document", v)) setRequireEducationDocument(v); };
+  const handleToggleRequireBirthCertificate = async (v: boolean) => { if (await updateDocumentCollectionField("birth_certificate", v)) setRequireBirthCertificate(v); };
 
   const handleUpdateDefaultAccessDays = async (v: string) => {
     const days = v ? parseInt(v) : null;
