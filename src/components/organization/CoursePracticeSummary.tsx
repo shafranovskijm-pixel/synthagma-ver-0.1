@@ -5,8 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchCourseFileOrganization } from "@/api/courseLibrary";
 import { classifiedCourseOrigin } from "@/lib/courseClassification";
 import { releaseIndex } from "@/lib/practiceReleaseIndex";
+import { authoredReview, practiceDeadline } from "@/lib/practiceAuthoredReview";
 import {
-  availableWorkbooks, practiceEditionNumber, readWorkbook, sourceApproval, WORKBOOK_TYPE,
+  availableWorkbooks, practiceEditionNumber, readWorkbook, verifiedAnswerReview, sourceApproval, WORKBOOK_TYPE,
   type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
@@ -62,8 +63,18 @@ async function verifyFile(release: WorkbookRelease) {
   // Do not retain exercises, keys or temporary file URLs in the component.
   return {
     source: book.source, approval: sourceApproval(book), received: book.observedAt,
-    reviewDue: book.reviewDue, authored: book.kind === "authored",
+    reviewDue: verifiedAnswerReview(book, release)?.reviewDue ?? book.reviewDue, authored: book.kind === "authored",
   };
+}
+
+function ReviewDates({ release }: { release: WorkbookRelease }) {
+  const review = authoredReview(release);
+  const until = practiceDeadline(release);
+  if (!until) return null;
+  return <p className="text-xs">
+    {review && <>Основания ответов проверены {date(review.checkedOn)}. </>}
+    Проверка ответов до {deadline(until)}. Затем только чтение.
+  </p>;
 }
 
 function FileCheck({ release }: { release: WorkbookRelease }) {
@@ -156,7 +167,7 @@ export function CoursePracticeSummary({ scope }: { scope: PracticeScope }) {
         ? <p>Новая редакция в этом курсе недоступна. Сохранённые отметки можно посмотреть в архиве.</p>
         : <>
           <p className="text-xs">{r.kind === "authored" ? "Авторский практикум" : "Учебные задания по перечню Ростехнадзора"} · С разбором {r.graded} из {r.total}</p>
-          {r.expires && <p className="text-xs">Проверка ответов до {deadline(r.expires)}. Затем только чтение.</p>}
+          <ReviewDates release={r} />
           <FileCheck release={r} />
         </>}
       {!!r.previous?.length && <details className="text-xs text-muted-foreground">

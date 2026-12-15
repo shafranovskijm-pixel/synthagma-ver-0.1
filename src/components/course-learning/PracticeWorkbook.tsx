@@ -8,10 +8,11 @@ import { liftingExamples } from "@/lib/liftingPracticeExamples";
 import { passengerBook } from "@/lib/passengerPracticeExamples";
 import { areaBooks } from "@/lib/areaPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
+import { practiceDeadline } from "@/lib/practiceAuthoredReview";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
 import {
-  isExercise, matchesSolution, readWorkbook, withWorkbookClarifications, sourceApproval, WORKBOOK_TYPE,
+  isExercise, matchesSolution, readWorkbook, verifiedAnswerReview, withWorkbookClarifications, sourceApproval, WORKBOOK_TYPE,
   locatePracticeReference, practiceEditionNumber, type PracticeReference, type Workbook, type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
@@ -64,7 +65,7 @@ export default function PracticeWorkbook({releases, scope, sync, close}: Props) 
 }
 
 function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close"> & {choose: (id: string) => void}) {
-  const nextExpiry = Math.min(...releases.map(r => Date.parse(r.expires ?? "")).filter(t => t > Date.now()));
+  const nextExpiry = Math.min(...releases.map(r => Date.parse(practiceDeadline(r) ?? "")).filter(t => t > Date.now()));
   const now = useRevisionClock(nextExpiry);
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="max-h-[92dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl">
@@ -77,7 +78,7 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
           onClick={() => choose(r.document)}>
         <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary dark:text-foreground">{r.code}</span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
-          <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(r.expires))
+          <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(practiceDeadline(r) ?? ""))
             ? "На пересмотре · Для чтения " + r.total
             : "С проверкой ответа · " + r.graded + " из " + r.total}</span>
           {r.kind === "official" && <span className="block text-xs text-muted-foreground">По перечню Ростехнадзора</span>}
@@ -303,7 +304,13 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const [listMode, setListMode] = useState<Mode>();
   const list = listMode !== undefined;
   const [query, setQuery] = useState("");
-  const deadline = Date.parse(book.expires);
+  const verified = !archive && edition && !edition.area.archived && !edition.release.archived &&
+    edition.area.sha256 === edition.release.sha256 && edition.area.document === edition.release.document &&
+    edition.area.course === edition.release.course && edition.release.kind === "authored"
+    ? verifiedAnswerReview(book, edition.release) : undefined;
+  const expires = verified?.validUntil ?? book.expires;
+  const reviewDue = verified?.reviewDue ?? book.reviewDue;
+  const deadline = Date.parse(expires);
   const now = useRevisionClock(deadline);
   const [expiredAtSubmit, setExpiredAtSubmit] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
@@ -338,7 +345,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const currentMode = expired && (activeMode === "Без ответа" || activeMode === "Добавлена проверка" ||
     activeMode === "Примеры" || activeMode === "С проверкой") ? "Для чтения" : activeMode;
   const modeLabel = (m: Mode) => m === "Добавлена проверка" && book.kind === "authored" ? "Новые ситуации" : m;
-  const review = now >= Date.parse(book.reviewDue+"T00:00:00+03:00");
+  const review = now >= Date.parse(reviewDue+"T00:00:00+03:00");
   const approval = sourceApproval(book);
   const graded = isExercise(card) && !expired;
   const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
@@ -471,7 +478,7 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
     </div>
     <div ref={pane} className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] sm:px-6">
       {archive ? <p className="mb-3 rounded-lg bg-muted p-3 text-sm">Архив · Здесь остались прежние отметки и закладки. Просмотр их не меняет.</p>
-        : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDeadline(book.expires)}. Доступно только чтение вопросов.</p>}
+        : expired && <p role="alert" className="mb-3 rounded-lg bg-muted p-3 text-sm">Редакция на пересмотре с {formatDeadline(expires)}. Доступно только чтение вопросов.</p>}
       {book.kind !== "authored" && book.source && <div className="mb-3 space-y-1 text-xs leading-relaxed text-muted-foreground">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary/5 px-2 py-1 font-medium text-primary dark:text-foreground underline-offset-4 hover:underline"
@@ -603,8 +610,9 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
           <p>В перечне {book.total ?? book.cards.length} · С проверкой {available} · Для чтения {book.cards.length-available}
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
-        {!expired && <p>Проверка ответов до {formatDeadline(book.expires)}.</p>}
-        {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+        {verified && <p>Основания ответов проверены {formatDate(verified.checkedOn)}.</p>}
+        {!expired && <p>Проверка ответов до {formatDeadline(expires)}.</p>}
+        {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(reviewDue)} пока не подтверждена.</p>}
         <p aria-live="polite">{!storageKey ? "Предпросмотр без сохранения." : archive ?
           (status === "syncing" ? "Загружаем прежние отметки…" : status === "synced" ? "Прежние отметки загружены." : "Доступны только отметки этого устройства.") :
           awaitingRead ? "Сервер пока не подтвердил последние отметки. Перед переходом на другое устройство нажмите «Обновить отметки с других устройств» чуть позже." :
