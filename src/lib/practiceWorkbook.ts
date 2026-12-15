@@ -1,6 +1,7 @@
 import { acceptsClarifications, applyClarifications, clarificationIndex } from "./practiceClarifications";
 import { isExercise } from "./drillState";
 import { releaseIndex } from "./practiceReleaseIndex";
+import { authoredReview } from "./practiceAuthoredReview";
 import { classifiedCourseOrigin } from "./courseClassification";
 import { readingNoteFor } from "./practiceReadingNotes";
 
@@ -184,6 +185,16 @@ async function sha256(body: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
 }
 
+// Only a validated in-memory workbook can receive a later editorial decision.
+// A field in an uploaded JSON file can never provide this authority.
+const reviewedHashes = new WeakMap<Workbook, string>();
+export function verifiedAnswerReview(book: Workbook, release: WorkbookRelease) {
+  if (reviewedHashes.get(book) !== release.sha256 || book.kind !== "authored" ||
+      book.expires !== release.expires || book.code !== release.code ||
+      book.cards.length !== release.total || book.reviewDue !== "2026-12-19") return;
+  return authoredReview(release);
+}
+
 export async function readWorkbook(body: string, release: WorkbookRelease, readingBody?: string, clarificationBody?: string): Promise<Workbook> {
   const hash = await sha256(body);
   if (hash !== release.sha256) throw Error("workbook_revision_mismatch");
@@ -255,6 +266,10 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
       hash === "10d100191182c188aa81e7e1eaf5f36db74761ae8c678f8f22c4b26e660a5c39" &&
       release.supersedes === "d5c841dbdbd0a2abde85655cb6f8d2c055f5c133c75528f3fe14219a106993be") {
     book.addedChecks = [7,8,9,10,11,12,13,14,15,16,17,18];
+  }
+  const review = authored && authoredReview(release);
+  if (review && book.reviewDue === "2026-12-19" && book.cards.length === release.total) {
+    reviewedHashes.set(book, hash);
   }
   delete book.clarifiedCount;
   return withWorkbookClarifications(book, release, clarificationBody);
