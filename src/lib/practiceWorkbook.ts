@@ -2,6 +2,7 @@ import { acceptsClarifications, applyClarifications, clarificationIndex } from "
 import { isExercise } from "./drillState";
 import { releaseIndex } from "./practiceReleaseIndex";
 import { authoredReview } from "./practiceAuthoredReview";
+import { listedReview } from "./practiceListReview";
 import { classifiedCourseOrigin } from "./courseClassification";
 import { readingNoteFor } from "./practiceReadingNotes";
 
@@ -189,9 +190,10 @@ async function sha256(body: string) {
 // A field in an uploaded JSON file can never provide this authority.
 const reviewedHashes = new WeakMap<Workbook, string>();
 export function verifiedAnswerReview(book: Workbook, release: WorkbookRelease) {
-  if (reviewedHashes.get(book) !== release.sha256 || book.kind !== "authored" ||
-      book.expires !== release.expires || book.code !== release.code ||
-      book.cards.length !== release.total || book.reviewDue !== "2026-12-19") return;
+  if (reviewedHashes.get(book) !== release.sha256 || book.expires !== release.expires ||
+      book.code !== release.code || book.cards.length !== release.total) return;
+  if (book.kind !== "authored") return listedReview(release, book);
+  if (book.reviewDue !== "2026-12-19") return;
   return authoredReview(release);
 }
 
@@ -267,8 +269,9 @@ export async function readWorkbook(body: string, release: WorkbookRelease, readi
       release.supersedes === "d5c841dbdbd0a2abde85655cb6f8d2c055f5c133c75528f3fe14219a106993be") {
     book.addedChecks = [7,8,9,10,11,12,13,14,15,16,17,18];
   }
-  const review = authored && authoredReview(release);
-  if (review && book.reviewDue === "2026-12-19" && book.cards.length === release.total) {
+  const review = authored ? book.reviewDue === "2026-12-19" && authoredReview(release)
+    : listedReview(release, book);
+  if (review && book.cards.length === release.total) {
     reviewedHashes.set(book, hash);
   }
   delete book.clarifiedCount;
@@ -281,7 +284,9 @@ export async function withWorkbookClarifications(book: Workbook, release: Workbo
   const hash = release.sha256;
   if (release.clarificationDocument && !release.archived && acceptsClarifications(hash) &&
       clarificationBody && await sha256(clarificationBody) === clarificationIndex.sha256) {
-    return applyClarifications(book, hash, JSON.parse(clarificationBody));
+    const annotated = applyClarifications(book, hash, JSON.parse(clarificationBody));
+    if (verifiedAnswerReview(book, release)) reviewedHashes.set(annotated, hash);
+    return annotated;
   }
   return book;
 }

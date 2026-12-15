@@ -8,7 +8,7 @@ import { liftingExamples } from "@/lib/liftingPracticeExamples";
 import { passengerBook } from "@/lib/passengerPracticeExamples";
 import { areaBooks } from "@/lib/areaPracticeExamples";
 import { sourceGuide } from "@/lib/practiceSourceGuide";
-import { practiceDeadline } from "@/lib/practiceAuthoredReview";
+import { answerDeadline } from "@/lib/practiceListReview";
 import { sourcePages } from "@/lib/practiceSourcePages";
 import { cn } from "@/lib/utils";
 import {
@@ -65,7 +65,7 @@ export default function PracticeWorkbook({releases, scope, sync, close}: Props) 
 }
 
 function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close"> & {choose: (id: string) => void}) {
-  const nextExpiry = Math.min(...releases.map(r => Date.parse(practiceDeadline(r) ?? "")).filter(t => t > Date.now()));
+  const nextExpiry = Math.min(...releases.map(r => Date.parse(answerDeadline(r) ?? "")).filter(t => t > Date.now()));
   const now = useRevisionClock(nextExpiry);
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="max-h-[92dvh] w-[96vw] max-w-xl overflow-y-auto rounded-xl">
@@ -78,7 +78,7 @@ function AreaPicker({releases, choose, close}: Pick<Props, "releases" | "close">
           onClick={() => choose(r.document)}>
         <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 font-semibold text-primary dark:text-foreground">{r.code}</span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{r.name}</span>
-          <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(practiceDeadline(r) ?? ""))
+          <span className="text-xs text-muted-foreground">{r.archived ? "Архив · Только чтение" : r.expires && !(now < Date.parse(answerDeadline(r) ?? ""))
             ? "На пересмотре · Для чтения " + r.total
             : "С проверкой ответа · " + r.graded + " из " + r.total}</span>
           {r.kind === "official" && <span className="block text-xs text-muted-foreground">По перечню Ростехнадзора</span>}
@@ -328,7 +328,8 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const [query, setQuery] = useState("");
   const verified = !archive && edition && !edition.area.archived && !edition.release.archived &&
     edition.area.sha256 === edition.release.sha256 && edition.area.document === edition.release.document &&
-    edition.area.course === edition.release.course && edition.release.kind === "authored"
+    edition.area.course === edition.release.course && edition.area.code === edition.release.code &&
+    edition.area.kind === edition.release.kind && edition.area.expires === edition.release.expires
     ? verifiedAnswerReview(book, edition.release) : undefined;
   const expires = verified?.validUntil ?? book.expires;
   const reviewDue = verified?.reviewDue ?? book.reviewDue;
@@ -373,11 +374,18 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   const lettered = /^Б\.9\.[1568]$/.test(book.code) && !archive && isExercise(card) && card.choices.length <= 26;
   const sourceNo = (c: Workbook["cards"][number]) => c.sourceNumber ?? c.number;
   const notes = !expired && practiceNotes(book, edition);
+  const oilEdition = verified && !expired && book.code === "Б.2.1" &&
+    book.sourceHash === oilSource && edition?.release.sha256 === oilRelease;
+  const oilScope = (n: number, page: number) => oilEdition &&
+    ((n === 98 && page === 11) || ((n === 100 || n === 108) && page === 12));
   const displayedContext = (q: Workbook["cards"][number]) => {
     if (!isExercise(q)) return "";
     const n = sourceNo(q);
-    if (notes === "inspections" && !q.context && ((n === 46 && q.page === 5) || (n === 80 && q.page === 9))) {
+    if (notes === "inspections" && !q.context && ((n === 46 && q.page === 5) || (n === 74 && q.page === 8) || (n === 80 && q.page === 9))) {
       return "В руководстве по эксплуатации нет указаний по техническому освидетельствованию. Примените пункт 164 ФНП № 461 с учётом области действия и исключений в пунктах 2 и 3.";
+    }
+    if (oilScope(n, q.page) && q.context) {
+      return "Речь идёт об ОПО нефтегазоперерабатывающего производства по подп. «а» п. 2 ФНП № 533. Исключения из п. 3 здесь не применяются. " + q.context;
     }
     if (notes === "specialist" && n === 17 && q.page === 0) {
       return q.context?.replace(/^В зимний план обслуживания здания предусмотрена/, "В зимнем плане обслуживания здания предусмотрена") ?? "";
@@ -395,7 +403,9 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
   // Local copies retain the same digests but use their own document IDs.
   const currentEdition = !expired && book.kind !== "authored" &&
     edition && !edition.release.archived && !edition.area.archived && edition.release.sha256 === edition.area.sha256;
-  const examplesEnabled = currentEdition && deadline === exampleDeadline;
+  // Match the original example set to the file, independently of the reviewed
+  // answer window. currentEdition and click handlers still enforce expiry.
+  const examplesEnabled = currentEdition && Date.parse(book.expires) === exampleDeadline;
   const areaBook = currentEdition && edition.release.code === book.code && edition.area.code === book.code &&
     edition.release.expires === book.expires && edition.area.expires === book.expires
     ? areaBooks.find(a => a.code === book.code && a.source === book.sourceHash &&
@@ -529,6 +539,11 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
           <span>PDF получен {formatDate(book.observedAt)} (МСК)</span>
         </div>
         {review && !expired && <p>Плановая сверка от {formatDate(book.reviewDue)} пока не подтверждена.</p>}
+        {verified && !expired && (notes === "inspections" || notes === "installation") &&
+          <p>ФНП № 461, редакция от 16.04.2026. Если вопрос не о границах действия правил, учитывайте исключения из пункта 3.</p>}
+        {verified && !expired && book.code === "Б.9.6" &&
+          <p>Задания по ФНП № 441 в редакции от 16.04.2026.</p>}
+        {oilEdition && <p>Для ФНП № 528, 529, 533 и 534 учтены изменения от 03.03.2026.</p>}
         {!archive && !expired && (clarifications === "pending"
           ? <p role="status">Загружаем уточнения к разборам. Уже можно отвечать.</p>
           : wording.clarifiedCount
@@ -615,6 +630,14 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
             <h5 className="pt-1 font-semibold">Основание</h5>
             {card.sources.map(renderSource)}
             {reference58 && renderSource(reference58)}
+            {oilScope(sourceNo(card), card.page) && renderSource({
+              citation: "ФНП № 533, пп. 2–3 · область применения",
+              url: "https://legalacts.ru/doc/prikaz-rostekhnadzora-ot-15122020-n-533-ob-utverzhdenii-federalnykh/",
+            })}
+            {notes === "inspections" && sourceNo(card) === 74 && card.page === 8 && renderSource({
+              citation: "ФНП № 461, п. 164 и подп. «б» п. 165 · периодичность освидетельствования",
+              url: "https://www.consultant.ru/document/cons_doc_LAW_373321/ef926a625353500c8302246bb1067608fb2faf12/",
+            })}
           </div>}
         </> : !expired && <>
           {nextExercise && <Button type="button" size="sm" className="mt-3 h-auto max-w-full whitespace-normal py-2"
@@ -631,6 +654,10 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
                 <summary className="cursor-pointer py-1 font-medium text-primary dark:text-foreground">Разбор исходного вопроса и ссылки</summary>
                 <p className="mb-2">{card.note.why}</p>
                 {card.note.sources.map(renderSource)}
+                {oilEdition && sourceNo(card) === 155 && card.page === 17 && renderSource({
+                  citation: "ФНП № 529, пп. 75 и 75(1) · сводная редакция",
+                  url: "https://www.consultant.ru/document/cons_doc_LAW_373157/98beb3cec648eb7e80992770b8f67cfcfd1c8163/",
+                })}
               </details>
             </> : <>
               <p>Только для чтения. Проверенного ответа пока нет. В статистику этот вопрос не входит.</p>
@@ -649,7 +676,8 @@ export function Drill({book, clarifications, storageKey, sync, archive = false, 
           <p>В перечне {book.total ?? book.cards.length} · С проверкой {available} · Для чтения {book.cards.length-available}
             {(book.total ?? 0) > book.cards.length && " · Вне подборки "+((book.total ?? 0)-book.cards.length)}</p>
         </>}
-        {verified && <p>Основания ответов проверены {formatDate(verified.checkedOn)}.</p>}
+        {verified && <p>{book.kind === "authored" ? "Основания ответов проверены" :
+          "Срок действия норм проверен"} {formatDate(verified.checkedOn)}.</p>}
         {!expired && <p>Проверка ответов до {formatDeadline(expires)}.</p>}
         {book.kind === "authored" && review && !expired && <p>Плановая сверка от {formatDate(reviewDue)} пока не подтверждена.</p>}
         <p aria-live="polite">{!storageKey ? "Предпросмотр без сохранения." : archive ?

@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchCourseFileOrganization } from "@/api/courseLibrary";
 import { classifiedCourseOrigin } from "@/lib/courseClassification";
 import { releaseIndex } from "@/lib/practiceReleaseIndex";
-import { authoredReview, practiceDeadline } from "@/lib/practiceAuthoredReview";
+import { authoredReview } from "@/lib/practiceAuthoredReview";
+import { answerDeadline, listedReview } from "@/lib/practiceListReview";
 import {
   availableWorkbooks, practiceEditionNumber, readWorkbook, verifiedAnswerReview, sourceApproval, WORKBOOK_TYPE,
   type WorkbookRelease,
@@ -69,10 +70,12 @@ async function verifyFile(release: WorkbookRelease) {
 
 function ReviewDates({ release }: { release: WorkbookRelease }) {
   const review = authoredReview(release);
-  const until = practiceDeadline(release);
+  const listed = listedReview(release);
+  const until = answerDeadline(release);
   if (!until) return null;
   return <p className="text-xs">
     {review && <>Основания ответов проверены {date(review.checkedOn)}. </>}
+    {listed && <>Срок действия норм проверен {date(listed.checkedOn)}. </>}
     Проверка ответов до {deadline(until)}. Затем только чтение.
   </p>;
 }

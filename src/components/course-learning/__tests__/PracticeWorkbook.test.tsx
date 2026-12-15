@@ -764,9 +764,21 @@ it("distinguishes newly authored cases from changes in checking an official list
   expect(screen.queryByRole("button",{name:/Новые ситуации/})).toBeNull();
   expect(screen.getByRole("button",{name:"Для чтения"})).toHaveAttribute("aria-pressed","true");
 });
-it("switches an open area picker exactly at the Moscow deadline and retains the later edition",()=>{
+it("keeps the reviewed lifting answers until March midnight in the area picker",()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(Date.parse("2027-02-28T21:00:00Z") - 1500));
+  const releases = releaseIndex.filter(r=>r.code==="Б.9.3" || r.code==="Б.9.8");
+  render(<PracticeWorkbook releases={releases} close={()=>{}}/>);
+  expect(screen.getByRole("button",{name:/Б\.9\.3 .*С проверкой ответа · 221 из 226/})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Б\.9\.8 .*С проверкой ответа · 87 из 116/})).toBeVisible();
+  act(()=>vi.advanceTimersByTime(1500));
+  expect(screen.getByRole("button",{name:/Б\.9\.3 .*На пересмотре · Для чтения 226/})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Б\.9\.8 .*На пересмотре · Для чтения 116/})).toBeVisible();
+});
+it("switches an unreviewed copy at January midnight and retains the later edition",()=>{
   beforeCutoff();
-  const releases = releaseIndex.filter(r=>r.code==="Б.9.3" || r.code==="Б.1.1");
+  const releases = releaseIndex.filter(r=>r.code==="Б.9.3" || r.code==="Б.1.1")
+    .map(r=>r.code==="Б.9.3" ? {...r, course:"copy",document:"local-document"} : r);
   render(<PracticeWorkbook releases={releases} close={()=>{}}/>);
   expect(screen.getByRole("button",{name:/Б\.9\.3 .*С проверкой ответа · 221 из 226/})).toBeVisible();
   act(()=>vi.advanceTimersByTime(1500));
