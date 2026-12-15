@@ -7,7 +7,7 @@ import { classifiedCourseOrigin } from "@/lib/courseClassification";
 import { releaseIndex } from "@/lib/practiceReleaseIndex";
 import { authoredReview, practiceDeadline } from "@/lib/practiceAuthoredReview";
 import {
-  availableWorkbooks, practiceEditionNumber, readWorkbook, sourceApproval, WORKBOOK_TYPE,
+  availableWorkbooks, practiceEditionNumber, readWorkbook, verifiedAnswerReview, sourceApproval, WORKBOOK_TYPE,
   type WorkbookRelease,
 } from "@/lib/practiceWorkbook";
 
@@ -63,7 +63,7 @@ async function verifyFile(release: WorkbookRelease) {
   // Do not retain exercises, keys or temporary file URLs in the component.
   return {
     source: book.source, approval: sourceApproval(book), received: book.observedAt,
-    reviewDue: book.reviewDue, authored: book.kind === "authored",
+    reviewDue: verifiedAnswerReview(book, release)?.reviewDue ?? book.reviewDue, authored: book.kind === "authored",
   };
 }
 
