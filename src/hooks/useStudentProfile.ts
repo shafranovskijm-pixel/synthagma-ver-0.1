@@ -19,7 +19,7 @@ export const NOTIFICATION_TYPES: { key: string; label: string; hint: string; com
   { key: "deadline_reminder", label: "Напоминание о переобучении", hint: "Приближается дата, до которой нужно пройти курс заново" },
   { key: "partner_changes", label: "Изменения и транзакции партнёра", hint: "Начисления и изменения в партнёрской программе" },
   { key: "homework", label: "Оценки и комментарии по домашним заданиям", hint: "Приходит после проверки преподавателем" },
-  { key: "course_updates", label: "Обновления курса и доступов", hint: "Изменения в курсах и правах доступа", comingSoon: true },
+  { key: "course_updates", label: "Обновления курсов", hint: "Сообщать о новых учебных материалах в колокольчике. Автообновление включается отдельно." },
 ];
 
 export const CHANNELS: { key: "platform" | "email"; label: string; hint: string }[] = [
@@ -82,11 +82,15 @@ export function useStudentProfile(effectiveUserId: string, isAdminView: boolean,
 
   useEffect(() => {
     if (!effectiveUserId) return;
+    let current = true;
+    setNotifLoaded(false);
+    setNotifSettings(buildDefaultNotifSettings());
     const load = async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("notification_preferences")
         .select("notification_type, channel, enabled")
         .eq("user_id", effectiveUserId);
+      if (!current || error) return;
       if (data && data.length > 0) {
         setNotifSettings(prev => {
           const next = { ...prev };
@@ -100,11 +104,12 @@ export function useStudentProfile(effectiveUserId: string, isAdminView: boolean,
       }
       setNotifLoaded(true);
     };
-    load();
+    void load().catch(() => {});
+    return () => { current = false; };
   }, [effectiveUserId]);
 
   const toggleNotif = useCallback(async (type: string, channel: string) => {
-    if (!effectiveUserId || isAdminView) return;
+    if (!effectiveUserId || isAdminView || effectiveUserId !== userId || !notifLoaded) return;
     const newValue = !(notifSettings[type]?.[channel] ?? false);
     setNotifSettings(prev => ({
       ...prev,
@@ -125,7 +130,7 @@ export function useStudentProfile(effectiveUserId: string, isAdminView: boolean,
       }));
       toast.error("Ошибка", { description: "Не удалось сохранить настройку" });
     }
-  }, [effectiveUserId, isAdminView, notifSettings]);
+  }, [effectiveUserId, isAdminView, notifSettings, userId, notifLoaded]);
 
   const { data: profile, isSuccess: profileLoaded } = useQuery({
     queryKey: ["student-profile-page", effectiveUserId],
