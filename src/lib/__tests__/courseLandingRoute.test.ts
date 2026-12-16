@@ -29,7 +29,8 @@ beforeEach(() => {
     const criteria = new Map<string, string | boolean>();
     const filtered = () => rows.filter(row => [...criteria].every(([key, value]) =>
       (key === "landing_content->platform_edition->>previous_course_id"
-        ? row.landing_content?.platform_edition?.previous_course_id : row[key]) === value));
+        ? ("landing_content" in row ? row.landing_content?.platform_edition?.previous_course_id : undefined)
+        : row[key]) === value));
     const query = {
       select: () => query,
       eq(key: string, value: string | boolean) { criteria.set(key, value); return query; },
