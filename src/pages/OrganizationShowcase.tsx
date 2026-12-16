@@ -20,6 +20,7 @@ interface Org {
 }
 
 interface Course {
+  platform_edition?: unknown;
   id: string;
   title: string;
   slug: string | null;
@@ -66,17 +67,19 @@ export default function OrganizationShowcase() {
       setOrg(orgData as Org);
 
       const columns = "id, title, slug, description, duration, price, cover_image_url, accent_color";
-      const query = orgData.id === MARKETPLACE_ORG_ID
-        ? supabase.from("courses").select("id, title, slug, description, duration, price, cover_image_url, accent_color, platform_edition:landing_content->platform_edition")
-        : supabase.from("courses").select(columns);
-      const { data: coursesData } = await query
+      // The PostgREST JSON projection is dynamic. Decode the optional marker separately.
+      const projection: string = orgData.id === MARKETPLACE_ORG_ID
+        ? columns + ", platform_edition:landing_content->platform_edition"
+        : columns;
+      const { data: coursesData } = await supabase.from("courses")
+        .select(projection)
         .eq("organization_id", orgData.id)
         .eq("is_published", true)
         .eq("hidden_from_catalog", false)
         .order("catalog_order", { ascending: true });
 
       if (cancelled) return;
-      const visible = await currentCatalogEditions(orgData.id, (coursesData as Course[]) || []);
+      const visible = await currentCatalogEditions(orgData.id, (coursesData as unknown as Course[]) || []);
       if (cancelled) return;
       setCourses(visible);
       setLoading(false);
