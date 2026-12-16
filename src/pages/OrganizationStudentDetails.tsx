@@ -311,7 +311,7 @@ function StudentPageInner({ studentId }: { studentId: string }) {
               {organizationId && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className="hover:scale-105 transition-transform"><OrgNotifications organizationId={organizationId} /></div>
+                    <div className="hover:scale-105 transition-transform"><OrgNotifications organizationId={organizationId} orgChats={d.orgChats} /></div>
                   </TooltipTrigger>
                   <TooltipContent>Уведомления</TooltipContent>
                 </Tooltip>

@@ -13,6 +13,7 @@ import type { SupportMessage, SupportStatus } from "@/components/support/utils";
 
 interface Props {
   onClose: () => void;
+  contextPicker?: React.ReactNode;
   onBack: () => void;
   messages: SupportMessage[];
   isLoading: boolean;
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export function ChatView({
-  onClose, onBack, messages, isLoading, status, input, setInput, handleSend, requestOperator,
+  onClose, onBack, contextPicker, messages, isLoading, status, input, setInput, handleSend, requestOperator,
   needsGuestInfo, setNeedsGuestInfo, guestName, setGuestName, guestContact, setGuestContact, endRef,
 }: Props) {
   const { bgId } = useChatTheme();
@@ -82,6 +83,7 @@ export function ChatView({
       </div>
 
 
+      {contextPicker}
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/20">
         {messages.length === 0 && (

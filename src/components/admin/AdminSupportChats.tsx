@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useStudentRecipient } from "@/components/support/studentCourseChoices";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,27 @@ interface Message {
   content: string;
   sender_name: string | null;
   created_at: string;
+}
+
+function StudentCourseContext({ conversation }: { conversation: Conversation }) {
+  const { recipient, error } = useStudentRecipient(conversation.user_id ?? undefined);
+  if (error || (recipient && recipient.id !== conversation.organization_id)) {
+    return <p className="text-xs text-muted-foreground">Текущие зачисления не подтверждены</p>;
+  }
+  if (!recipient?.courses.length) return null;
+  return (
+    <details className="text-xs mt-1">
+      <summary className="cursor-pointer text-primary break-words">
+        {recipient.courses.length === 1
+          ? "Единственное зачисление · " + recipient.courses[0].title
+          : "Курсы ученика (" + recipient.courses.length + ")"}
+      </summary>
+      <div className="mt-1 max-h-28 overflow-auto">
+        {recipient.courses.length > 1 && recipient.courses.map(c => <p key={c.id} className="mb-1">{c.title}</p>)}
+        <p className="text-muted-foreground">Текущие зачисления. Если ученик выбрал курс, он указан в сообщении.</p>
+      </div>
+    </details>
+  );
 }
 
 export function AdminSupportChats() {
@@ -212,6 +234,9 @@ export function AdminSupportChats() {
             <div className="p-4 border-b flex items-center justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-base truncate">{activeName}</p>
+                {activeConv?.source === "student" && activeConv.user_id && activeConv.organization_id && (
+                  <StudentCourseContext key={activeConv.id} conversation={activeConv} />
+                )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                   {activeConv?.organizations?.name && (
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-md">

@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import type { useOrgUnreadChats } from "@/hooks/useOrgUnreadChats";
+import { StudentTelegramInvite } from "./StudentTelegramInvite";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -43,6 +45,7 @@ interface Notification {
 
 interface OrgNotificationsProps {
   organizationId: string;
+  orgChats?: Pick<ReturnType<typeof useOrgUnreadChats>, "organizationId" | "currentUserId" | "conversations">;
 }
 
 type TabKey = "all" | "tasks" | "payments" | "rtn";
@@ -79,14 +82,16 @@ function getAvatarColor(id: string) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-export function OrgNotifications({ organizationId }: OrgNotificationsProps) {
+export function OrgNotifications({ organizationId, orgChats }: OrgNotificationsProps) {
   const auth = useAuth(), permissions = useStaffPermissions();
   const actorId = !auth.loading ? auth.user?.id ?? null : null;
   const personalEnabled = !!actorId && isCurrentOrganizationAccess(permissions, organizationId) && permissions.canSeeOrgTab("courses") && permissions.can("courses.read");
-  return <OrgNotificationsContent key={`${actorId}:${organizationId}:${personalEnabled}`} organizationId={organizationId} actorId={actorId} personalEnabled={personalEnabled} />;
+  const visibleChats = !!actorId && orgChats?.organizationId === organizationId && orgChats.currentUserId === actorId &&
+    isCurrentOrganizationAccess(permissions, organizationId) && permissions.canSeeOrgTab("chats") && permissions.can("chats.read");
+  return <OrgNotificationsContent orgChats={visibleChats ? orgChats : undefined} key={`${actorId}:${organizationId}:${personalEnabled}`} organizationId={organizationId} actorId={actorId} personalEnabled={personalEnabled} />;
 }
 
-function OrgNotificationsContent({ organizationId, actorId, personalEnabled }: OrgNotificationsProps & { actorId: string | null; personalEnabled: boolean }) {
+function OrgNotificationsContent({ organizationId, actorId, personalEnabled, orgChats }: OrgNotificationsProps & { actorId: string | null; personalEnabled: boolean }) {
   const navigate = useNavigate();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -208,7 +213,9 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled }: O
 
 
   const orgUnreadCount = notifications.filter(n => !n.is_read).length;
-  const unreadCount = orgUnreadCount + (personalAvailable ? personal.data?.unread_count ?? 0 : 0);
+  const studentChats = orgChats?.conversations.filter(c => c.unreadCount > 0) ?? [];
+  const studentUnreadCount = studentChats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadCount = orgUnreadCount + studentUnreadCount + (personalAvailable ? personal.data?.unread_count ?? 0 : 0);
   const ownUnconfirmed = personalAvailable && (!personal.data || !!personal.error);
   const incomplete = ownUnconfirmed || personalAvailable && personal.data?.materialization_pending === true;
 
@@ -231,7 +238,7 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled }: O
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Уведомления об обучении${incomplete ? ", число личных уведомлений Ростехнадзора ещё не подтверждено полностью" : ""}`} className="relative rounded-full h-10 w-10">
+        <Button variant="ghost" size="icon" aria-label={`Уведомления об обучении${studentUnreadCount ? ", есть сообщения учеников" : ""}${incomplete ? ", число личных уведомлений Ростехнадзора ещё не подтверждено полностью" : ""}`} className={`relative rounded-full h-10 w-10 ${studentUnreadCount ? "bg-primary/10 text-primary ring-1 ring-primary/25" : ""}`}>
           <Bell className="w-5 h-5" />
           {(unreadCount > 0 || incomplete) && (
             <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
@@ -289,8 +296,31 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled }: O
 
         <div className="border-t border-border" />
 
+        {/* Opening the bell or bulk-reading notifications never marks a conversation read. */}
+        {activeTab === "all" && studentChats.length > 0 && actorId && (
+          <section aria-label="Сообщения учеников" className="border-b p-3 space-y-2">
+            <StudentTelegramInvite organizationId={organizationId} actorId={actorId} onOpen={() => setIsOpen(false)} />
+            <h4 className="px-2 text-sm font-semibold">Сообщения учеников</h4>
+            <div className="max-h-52 overflow-y-auto">
+              {studentChats.map(c => (
+                <button type="button" key={c.studentUserId}
+                  className="w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate("/organization?tab=chats&chatId=" + encodeURIComponent(c.studentUserId));
+                  }}>
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.studentName}</span>
+                    <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{c.unreadCount}</span>
+                  </span>
+                  <span className="line-clamp-2 break-words text-muted-foreground">{c.latestUnread || "Открыть диалог"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {/* Content */}
-        {personalAvailable && activeTab === "all" && <p className="px-5 pt-3 text-xs font-semibold text-muted-foreground">Уведомления организации</p>}
+        {personalAvailable && activeTab === "all" && (filtered.length > 0 || !studentChats.length) && <p className="px-5 pt-3 text-xs font-semibold text-muted-foreground">Уведомления организации</p>}
         {activeTab !== "rtn" && (isLoading ? (
           <div className="flex items-center justify-center py-12">
             <SigmaSpinner />
@@ -301,7 +331,7 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled }: O
             <p className="text-sm mb-3">Не удалось загрузить уведомления</p>
             <Button variant="outline" size="sm" onClick={loadNotifications}>Повторить</Button>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : !filtered.length && activeTab === "all" && studentChats.length > 0 ? null : filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <Bell className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p className="text-sm">{personalAvailable ? "Нет уведомлений организации в этом списке" : "Нет уведомлений"}</p>

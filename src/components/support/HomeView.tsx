@@ -1,4 +1,4 @@
-import { Bot, Headset, ChevronDown, Pencil, Send, ExternalLink, X } from "lucide-react";
+import { GraduationCap, Bot, Headset, ChevronDown, Pencil, Send, ExternalLink, X } from "lucide-react";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 
 import { HeaderBackground } from "@/components/support/HeaderBackground";
@@ -9,12 +9,15 @@ import type { SupportMessage, SupportStatus } from "@/components/support/utils";
 interface Props {
   onClose: () => void;
   onWrite: () => void;
+  onQuestion?: () => void;
+  unreadAnswers?: number;
+  unreadSupport?: number;
   hasHistory: boolean;
   messages: SupportMessage[];
   status: SupportStatus;
 }
 
-export function HomeView({ onClose, onWrite, hasHistory, messages, status }: Props) {
+export function HomeView({ onClose, onWrite, onQuestion, unreadAnswers, unreadSupport, hasHistory, messages, status }: Props) {
   const { bgId } = useChatTheme();
   const lastMsg = hasHistory ? messages[messages.length - 1] : null;
 
@@ -49,13 +52,34 @@ export function HomeView({ onClose, onWrite, hasHistory, messages, status }: Pro
 
         <div className="relative z-10 h-full flex flex-col items-center justify-center text-white px-6 pointer-events-none">
           <SigmaLogo size="sm" variant="white" className="scale-90" />
-          <p className="text-xs text-white/80 mt-2 font-medium">Мы на связи — поможем за минуту</p>
+          <p className="text-xs text-white/80 mt-2 font-medium">{onQuestion ? "Кому вы хотите написать?" : "Мы на связи — поможем за минуту"}</p>
         </div>
       </div>
 
       {/* Action buttons */}
       <div className="flex-1 overflow-y-auto px-5 pt-5 pb-4">
-        <div className="grid grid-cols-2 gap-3">
+        {onQuestion ? (
+          <div className="space-y-3">
+            <button type="button" onClick={onQuestion}
+              className="flex w-full items-start gap-3 rounded-2xl bg-primary p-4 text-left text-primary-foreground hover:bg-primary/90">
+              <GraduationCap className="mt-0.5 size-5 shrink-0" />
+              <span className="min-w-0">
+                <span className="block font-semibold">Вопрос по курсу</span>
+                <span className="mt-1 block text-xs">О тестах, занятиях и материалах ответит ваш учебный центр.</span>
+                {!!unreadAnswers && <span className="mt-2 block text-xs font-bold">Новых ответов · {unreadAnswers}</span>}
+              </span>
+            </button>
+            <button type="button" onClick={onWrite}
+              className="flex w-full items-start gap-3 rounded-2xl border bg-card p-4 text-left hover:bg-muted">
+              <Headset className="mt-0.5 size-5 shrink-0 text-primary" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">Техподдержка СИНТАГМЫ</span>
+                <span className="mt-1 block text-xs text-muted-foreground">Если сайт, видео или вход в кабинет не работают.</span>
+                {!!unreadSupport && <span className="mt-2 block text-xs font-bold">Новых ответов · {unreadSupport}</span>}
+              </span>
+            </button>
+          </div>
+        ) : <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={onWrite}
@@ -84,11 +108,11 @@ export function HomeView({ onClose, onWrite, hasHistory, messages, status }: Pro
               <p className="text-[11px] text-muted-foreground">Быстрый ответ</p>
             </div>
           </a>
-        </div>
+        </div>}
 
         {hasHistory && lastMsg && (
           <div className="mt-6">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 px-1">История</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 px-1">{onQuestion ? "Переписка с техподдержкой" : "История"}</p>
             <button
               type="button"
               onClick={onWrite}
