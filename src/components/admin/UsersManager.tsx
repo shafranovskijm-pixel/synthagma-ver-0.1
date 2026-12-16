@@ -14,12 +14,23 @@ import { TableSkeleton } from "@/components/shared/TableSkeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { UserTableRow, type UserWithRole } from "./users/UserTableRow";
 import { useExplicitUserCredential } from "@/hooks/useExplicitUserCredential";
+import { directoryError, readUsers } from "./users/readUsers";
 
+const roleLabels: Record<string, string> = {
+  admin: "Админ", organization: "Организация", company: "Компания",
+  sales_manager: "Менеджер по продажам", student: "Слушатель",
+};
 
-export function UsersManager() {
+export function UsersManager({ director = false }: { director?: boolean }) {
+  return <UsersDirectory key={director ? "director" : "admin"} director={director} />;
+}
+
+function UsersDirectory({ director }: { director: boolean }) {
   const [users, setUsers] = useState<UserWithRole[]>([]);
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  const [errors, setErrors] = useState<{ profiles?: string; roles?: string; orgs?: string }>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState(10);
@@ -49,53 +60,26 @@ export function UsersManager() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    credentials.clear();
-    try {
-      // Fetch profiles with roles (exclude generated_password - it's encrypted)
-      const { data: profiles, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, user_id, full_name, email, avatar_url, organization_id, login, company_id, created_at")
-        .order("created_at", { ascending: false });
-
-      if (profilesError) throw profilesError;
-
-      // Fetch user roles
-      const { data: roles, error: rolesError } = await supabase.from("user_roles").select("*");
-
-      if (rolesError) throw rolesError;
-
-      // Fetch organizations
-      const { data: orgs, error: orgsError } = await supabase
-        .from("organizations")
-        .select("id, name");
-
-      if (orgsError) throw orgsError;
-
-      setOrganizations(orgs || []);
-
-      // Combine data
-      const usersWithRoles = (profiles || []).map((profile) => {
-        const userRole = roles?.find((r) => r.user_id === profile.user_id);
-        const org = orgs?.find((o) => o.id === profile.organization_id);
-        return {
-          ...profile,
-          generated_password: null,
-          role: userRole?.role || null,
-          organization_name: org?.name || null };
-      });
-
-      setUsers(usersWithRoles);
-    } catch (error) {
-      console.error("Error fetching users:", error);
-      toast.error("Ошибка", { description: "Не удалось загрузить пользователей" });
-    } finally {
-      setLoading(false);
-    }
-  };
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setDeleteUser(null);
+    setUsers([]);
+    setOrganizations([]);
+    void readUsers(signal, director).then(result => {
+      if (signal.aborted) return;
+      setUsers(result.users);
+      setOrganizations(result.organizations);
+      setErrors({ roles: result.roleError, orgs: result.orgError });
+    }).catch(reason => {
+      if (!signal.aborted) setErrors({ profiles: directoryError(reason) });
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false);
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [reload, director]);
 
   const handleRoleChange = async (userId: string, newRole: "admin" | "organization" | "student") => {
     credentials.clear(userId);
@@ -120,7 +104,7 @@ export function UsersManager() {
         : error?.message?.includes("Unauthorized") 
           ? "Недостаточно прав для изменения роли"
           : "Не удалось обновить роль";
-      toast.error("Ошибка", { description: "errorMessage" });
+      toast.error("Ошибка", { description: errorMessage });
     }
   };
 
@@ -173,19 +157,20 @@ export function UsersManager() {
     }
   };
 
+  const partial = Boolean(errors.roles || errors.orgs);
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
       !searchQuery ||
       user.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesRole = roleFilter === "all" || user.role === roleFilter;
+    const matchesRole = errors.roles || roleFilter === "all" || user.role === roleFilter;
 
     return matchesSearch && matchesRole;
   });
 
   const displayedUsers = filteredUsers.slice(0, visibleCount);
-  const credentials = useExplicitUserCredential(displayedUsers, JSON.stringify([searchQuery, roleFilter, visibleCount]));
+  const credentials = useExplicitUserCredential(partial ? [] : displayedUsers, JSON.stringify([searchQuery, roleFilter, visibleCount]));
   useEffect(() => {
     if (credentials.failedVersion !== null) toast.error("Не удалось показать пароль. Повторите запрос.");
   }, [credentials.failedVersion]);
@@ -213,12 +198,25 @@ export function UsersManager() {
     );
   }
 
+  const notice = (
+    <div role="alert" className="space-y-2 rounded-lg border p-4 text-sm">
+      {errors.profiles && <p>Не удалось загрузить пользователей. {errors.profiles}</p>}
+      {errors.roles && <p>Не удалось загрузить роли. {errors.roles}</p>}
+      {errors.orgs && <p>Не удалось загрузить организации. {errors.orgs}</p>}
+      {partial && <p>Профили открыты только для чтения до загрузки справочников.</p>}
+      <Button variant="outline" size="sm" onClick={() => setReload(n => n + 1)}>Повторить загрузку</Button>
+    </div>
+  );
+  const header = <div>
+    <h2 className="text-2xl font-display font-bold">Пользователи</h2>
+    <p className="text-muted-foreground">Управление пользователями платформы</p>
+  </div>;
+  if (errors.profiles) return <div className="space-y-6">{header}{notice}</div>;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-display font-bold">Пользователи</h2>
-        <p className="text-muted-foreground">Управление пользователями платформы</p>
-      </div>
+      {header}
+      {partial && notice}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -233,7 +231,7 @@ export function UsersManager() {
             <CardDescription className="flex items-center gap-1">
               <Shield className="w-3 h-3" /> Админы
             </CardDescription>
-            <CardTitle className="text-3xl">{stats.admins}</CardTitle>
+            <CardTitle className="text-3xl">{errors.roles ? "—" : stats.admins}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -241,7 +239,7 @@ export function UsersManager() {
             <CardDescription className="flex items-center gap-1">
               <Building2 className="w-3 h-3" /> Организации
             </CardDescription>
-            <CardTitle className="text-3xl">{stats.organizations}</CardTitle>
+            <CardTitle className="text-3xl">{errors.roles ? "—" : stats.organizations}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -249,7 +247,7 @@ export function UsersManager() {
             <CardDescription className="flex items-center gap-1">
               <GraduationCap className="w-3 h-3" /> Слушатели
             </CardDescription>
-            <CardTitle className="text-3xl">{stats.students}</CardTitle>
+            <CardTitle className="text-3xl">{errors.roles ? "—" : stats.students}</CardTitle>
           </CardHeader>
         </Card>
       </div>
@@ -265,7 +263,7 @@ export function UsersManager() {
             className="pl-10"
           />
         </div>
-        <Select value={roleFilter} onValueChange={setRoleFilter}>
+        <Select disabled={!!errors.roles} value={errors.roles ? "all" : roleFilter} onValueChange={setRoleFilter}>
           <SelectTrigger className="w-full sm:w-48">
             <SelectValue placeholder="Все роли" />
           </SelectTrigger>
@@ -305,7 +303,16 @@ export function UsersManager() {
                   </TableCell>
                 </TableRow>
               ) : (
-                displayedUsers.map((user) => (
+                displayedUsers.map((user) => partial ? (
+                  <TableRow key={user.id}>
+                    <TableCell>{user.full_name || "Без имени"}<div className="text-muted-foreground">{user.email}</div></TableCell>
+                    <TableCell>—</TableCell>
+                    <TableCell>{user.role ? roleLabels[user.role] ?? user.role : "—"}</TableCell>
+                    <TableCell>{user.organization_name ?? "—"}</TableCell>
+                    <TableCell>{new Date(user.created_at).toLocaleDateString("ru-RU")}</TableCell>
+                    <TableCell className="text-right">Только чтение</TableCell>
+                  </TableRow>
+                ) : (
                   <UserTableRow
                     key={user.id}
                     user={user}

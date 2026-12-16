@@ -70,6 +70,13 @@ describe("ActivityTab fail-closed loading", () => {
     queryState.responder = null;
   });
 
+  it("does not send an empty organization UUID to journals or test history", async () => {
+    const view = render(<ActivityTab userId="student-1" organizationId="" />);
+    expect(screen.getByRole("status")).toHaveTextContent("организация");
+    view.rerender(<ActivityTab userId="student-1" organizationId=" " defaultSubTab="tests" onlySubTab />);
+    expect(queryState.calls).toEqual([]);
+  });
+
   it("does not show an empty activity state after a query error and recovers on retry", async () => {
     let accessCalls = 0;
     queryState.responder = async ({ table }) => {

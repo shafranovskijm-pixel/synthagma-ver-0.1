@@ -23,8 +23,10 @@ import { HelpCenterDialog, useHelpCenterDialog } from "@/components/shared/HelpC
 import { getStoredThemeId, getThemeById } from "@/constants/admin-themes";
 import { HeroBannerSwiper } from "@/components/shared/HeroBannerSwiper";
 import { AccountSettingsMenuItem } from "@/components/account/AccountSettingsLink";
+import { directorTitles } from "./director/directorWorkspace";
 
 interface AdminDashboardHeaderProps {
+  compact?: boolean;
   activeTab: AdminTabType;
   setActiveTab: (tab: AdminTabType) => void;
   userEmail?: string;
@@ -47,6 +49,7 @@ interface AdminDashboardHeaderProps {
 }
 
 const TAB_TITLES: Record<AdminTabType, string> = {
+  ...directorTitles,
   analytics: "Аналитика",
   organizations: "Организации",
   marketplace: "Маркетплейс",
@@ -75,6 +78,7 @@ function getInitials(email?: string): string {
 }
 
 export function AdminDashboardHeader({
+  compact = false,
   activeTab,
   setActiveTab,
   userEmail,
@@ -97,14 +101,14 @@ export function AdminDashboardHeader({
 
   return (
     <>
-    <header className="sticky top-0 z-30 bg-card border-b border-border">
+    <header className={`sticky top-0 z-30 bg-card border-b border-border ${compact ? "ds-header" : ""}`}>
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 lg:px-6 h-14">
         <div className="flex items-center gap-3">
-          <button onClick={onMobileMenuOpen} className="lg:hidden p-2 rounded-lg hover:bg-secondary">
+          <button aria-label="Открыть меню" onClick={onMobileMenuOpen} className="lg:hidden p-2 rounded-lg hover:bg-secondary">
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2.5">
+          {compact ? <h1 className="ds-headline">{TAB_TITLES[activeTab]}</h1> : <div className="flex items-center gap-2.5">
             {branding.logoUrl ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -128,12 +132,12 @@ export function AdminDashboardHeader({
               <span className="font-display font-bold text-sm">{displayName}</span>
               <span className="text-[10px] text-muted-foreground block -mt-0.5">Администратор</span>
             </div>
-          </div>
+          </div>}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           {/* Radio */}
-          <RadioPlayerButton />
+          {!compact && <RadioPlayerButton />}
 
           {/* Notifications */}
           <Popover>
@@ -263,7 +267,7 @@ export function AdminDashboardHeader({
       </div>
 
       {/* Hero banner with theme swiper */}
-      <HeroBannerSwiper>
+      {!compact && <><HeroBannerSwiper>
         <div className="absolute bottom-4 left-6 flex items-end gap-3 z-10">
           {branding.logoUrl && (
             <img src={branding.logoUrl} alt="" className="w-12 h-12 rounded-xl object-contain bg-white/90 p-1 shadow-md" />
@@ -280,7 +284,7 @@ export function AdminDashboardHeader({
         <h1 className="font-display text-base font-semibold text-foreground/80">
           {TAB_TITLES[activeTab] || ""}
         </h1>
-      </div>
+      </div></>}
     </header>
     <HelpCenterDialog open={helpDialog.open} onOpenChange={helpDialog.setOpen} />
     </>

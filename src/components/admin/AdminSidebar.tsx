@@ -10,8 +10,10 @@ import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { getStoredThemeId, getThemeById } from "@/constants/admin-themes";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
+import type { DirectorTab } from "./director/directorWorkspace";
 
-export type AdminTabType = 
+export type AdminTabType =
+  | DirectorTab
   | "analytics" 
   | "organizations" 
   | "users"

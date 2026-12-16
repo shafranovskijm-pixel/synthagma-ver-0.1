@@ -181,11 +181,12 @@ export function ActivityTab({ userId, organizationId, studentName, defaultSubTab
   }, [organizationId, scopeKey, shouldLoadActivity, shouldLoadTests, userId]);
 
   useEffect(() => {
+    if (!organizationId?.trim() || !userId?.trim()) return;
     void loadData();
     return () => {
       requestSequenceRef.current += 1;
     };
-  }, [loadData]);
+  }, [loadData, organizationId, userId]);
 
   const hasCurrentScopeData = loadedScopeKey === scopeKey;
   const currentLoadError = loadError?.scopeKey === scopeKey ? loadError.message : null;
@@ -196,6 +197,12 @@ export function ActivityTab({ userId, organizationId, studentName, defaultSubTab
   const isLoading = !currentLoadError && (
     loadingScopeKey === scopeKey || !hasCurrentScopeData
   );
+
+  if (!organizationId?.trim() || !userId?.trim()) {
+    return <p role="status" className="py-8 text-center text-muted-foreground">
+      Для просмотра истории нужны пользователь и его организация.
+    </p>;
+  }
 
   if (isLoading && !hasCurrentScopeData) {
     return (

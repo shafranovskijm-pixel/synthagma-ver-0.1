@@ -1,7 +1,7 @@
 import { invoiceOutputNotificationHref } from '@/lib/invoices/invoiceOutput';
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUrlQueryState } from "@/hooks/useUrlNavigation";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { AdminSidebar, type AdminTabType } from "@/components/admin/AdminSidebar";
@@ -11,6 +11,11 @@ import { OrganizationsManager } from "@/components/admin/OrganizationsManager";
 import { UsersManager } from "@/components/admin/UsersManager";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { LazyLoadFallback } from "@/components/LazyLoadFallback";
+import { directorTitles, isDirectorTab, useDirectorWorkspace, type DirectorTab } from "@/components/admin/director/directorWorkspace";
+import { DirectorSidebar, OverviewMetrics } from "@/components/admin/director/DirectorShell";
+
+const DirectorReport = lazyWithRetry(() => import("@/components/admin/director/DirectorReport").then(m => ({ default: m.DirectorReport })));
+const DirectorActivity = lazyWithRetry(() => import("@/components/admin/director/DirectorActivity").then(m => ({ default: m.DirectorActivity })));
 
 // Tяжёлые редко открываемые вкладки — грузим динамически
 const AdminAnalytics = lazyWithRetry(() => import("@/components/admin/AdminAnalytics").then(m => ({ default: m.AdminAnalytics })));
@@ -48,11 +53,26 @@ const ADMIN_NOTIFICATION_POLL_MS = 30_000;
 
 const AdminDashboard = () => {
   const { user, signOut } = useAuth();
-  const { loading: permissionsLoading, canSeeAdminTab } = useStaffPermissions();
+  const { loading: permissionsLoading, canSeeAdminTab, adminRole } = useStaffPermissions();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useUrlQueryState<AdminTabType>("tab", "organizations", [
+  const [params] = useSearchParams();
+  const eligible = !permissionsLoading && (!adminRole || adminRole === "super_admin")
+    && canSeeAdminTab("users") && canSeeAdminTab("organizations");
+  const office = useDirectorWorkspace(eligible ? user?.id : undefined);
+  const workspace = office.data;
+  const [tab, setActiveTab] = useUrlQueryState<AdminTabType>("tab", workspace ? "director" : "organizations", [
+    ...Object.keys(directorTitles) as DirectorTab[],
     "analytics", "organizations", "users", "companies", "content", "marketplace", "sales", "billing", "finance", "ai", "broadcast", "chats", "referrals", "support", "devtools", "client-errors", "updates", "webinars-admin", "documents", "settings",
-  ], { clear: ["organizationId", "organizationSection", "marketplaceSection", "chatSection", "chatTab", "chatId"] });
+  ], { clear: ["organizationId", "organizationSection", "marketplaceSection", "chatSection", "chatTab", "chatId", "visits"] });
+  const activeTab = !params.has("tab") && params.has("organizationId") ? "organizations" : tab;
+  const privateTab = isDirectorTab(activeTab);
+  const visits = params.get("visits");
+  const goToDirector = (target: string) => {
+    if (isDirectorTab(target)) {
+      setActiveTab(target);
+      window.scrollTo(0,0);
+    }
+  };
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -142,7 +162,7 @@ const AdminDashboard = () => {
     if (n.type === "demo_request_delivery") {
       setActiveTab("sales");
     } else if (n.type === "invoice" && n.related_entity_id) {
-      navigate(`/admin?organizationId=${encodeURIComponent(n.related_entity_id)}`);
+      navigate(`/admin?tab=organizations&organizationId=${encodeURIComponent(n.related_entity_id)}`);
     } else if (n.type === "signature") {
       // Открываем нужный договор инлайн внутри вкладки "Биллинг"
       if (n.related_entity_id) {
@@ -211,16 +231,17 @@ const AdminDashboard = () => {
     }
   };
 
+  if (permissionsLoading || office.loading) return <LazyLoadFallback />;
   return (
     <div
-      className={`min-h-screen bg-background flex flex-col relative ${activeTheme?.bgClass || ''}`}
-      style={activeTheme?.id === 'turquoise' ? {
+      className={`min-h-screen bg-background flex flex-col relative ${workspace ? 'ds-wrap' : activeTheme?.bgClass || ''}`}
+      style={!workspace && activeTheme?.id === 'turquoise' ? {
         background: 'linear-gradient(to bottom, #d4f5ef 0%, #8fd8ca 12%, #4db8a8 25%, #2a8a80 40%, #1a5a58 55%, #0f3a3e 70%, #0c2a30 85%, #050e12 100%)',
       } : undefined}
     >
       {/* Theme animations */}
-      {activeTheme && <ThemeAnimations animation={activeTheme.animation} level={animLevel} />}
-      {activeTheme && (
+      {!workspace && activeTheme && <ThemeAnimations animation={activeTheme.animation} level={animLevel} />}
+      {!workspace && activeTheme && (
         <AtmosphericBleed
           bannerUrl={activeTheme.bannerUrl}
           blur={activeTheme.atmosphereBlur}
@@ -237,19 +258,27 @@ const AdminDashboard = () => {
       )}
 
       {/* Sidebar */}
-      <AdminSidebar
+      {workspace ? <DirectorSidebar
+        workspace={workspace}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+        setIsMobileSidebarOpen={setIsMobileSidebarOpen}
+        onLogout={handleSignOut}
+      /> : <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         userEmail={user?.email}
         isMobileSidebarOpen={isMobileSidebarOpen}
         setIsMobileSidebarOpen={setIsMobileSidebarOpen}
         onLogout={handleSignOut}
-      />
+      />}
 
       {/* Main Content */}
-      <main className="lg:pl-[88px] flex-1 flex flex-col min-h-screen">
+      <main className={`flex-1 flex flex-col min-h-screen ${workspace ? "ds-content" : "lg:pl-[88px]"}`}>
         {/* Header with hero banner */}
         <AdminDashboardHeader
+          compact={!!workspace}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           userEmail={user?.email}
@@ -266,13 +295,21 @@ const AdminDashboard = () => {
         />
 
         {/* Content */}
-        <div className="p-4 lg:p-8 flex-1">
-          {permissionsLoading ? <LazyLoadFallback /> : !canSeeAdminTab(activeTab) ? (
+        <div className={workspace ? "ds-main" + (privateTab ? "" : " ds-legacy") : "p-4 lg:p-8 flex-1"}>
+          {office.failed && <p role="alert" className="p-4">Не удалось загрузить сводку. <button className="underline" onClick={office.refresh}>Повторить</button></p>}
+          {privateTab && workspace ? <Suspense fallback={<LazyLoadFallback />}>
+            {activeTab === "activity" ?
+              <DirectorActivity initialFilter={visits === "recent" || visits === "day" || visits === "week" ? visits : "all"}
+                openOrg={id => navigate(`/admin?tab=organizations&organizationId=${encodeURIComponent(id)}`)} /> :
+              <DirectorReport key={workspace.report.asOf + activeTab} tab={activeTab} data={workspace.report}
+                navigate={goToDirector} metrics={<OverviewMetrics workspace={workspace}
+                  onSelect={target => { navigate("/admin?tab=" + target); window.scrollTo(0,0); }} />} />}
+          </Suspense> : privateTab || !canSeeAdminTab(activeTab) ? (
             <p role="alert">Нет доступа к этому разделу. Выберите доступный раздел в меню.</p>
           ) : <>
           {/* Eager: дефолтные «Организации» и «Пользователи» — открываются часто */}
           {activeTab === "organizations" && <OrganizationsManager openOrgId={openOrgId} onOpenOrgHandled={() => setOpenOrgId(null)} />}
-          {activeTab === "users" && <UsersManager />}
+          {activeTab === "users" && <UsersManager director={!!workspace} />}
           {activeTab === "companies" && (
             <Suspense fallback={<LazyLoadFallback />}><AdminCompaniesTab /></Suspense>
           )}
@@ -301,7 +338,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Footer */}
-        <AdminDashboardFooter />
+        {!workspace && <AdminDashboardFooter />}
       </main>
 
       {/* Global Cmd+K palette */}
