@@ -16,6 +16,7 @@ import { CourseBuilderLessonsNav } from "@/components/course-builder/CourseBuild
 import { AIGenerateDialog } from "@/components/course-builder/AIGenerateDialog";
 import { AIActionsMenu } from "@/components/course-builder/AIActionsMenu";
 import { safeInvoke } from "@/utils/safeInvoke";
+import { SavedCourseCheckDialog } from "@/components/course-builder/SavedCourseCheckDialog";
 import { CourseReviewDialog } from "@/components/course-builder/CourseReviewDialog";
 import { CourseSnapshotsDialog } from "@/components/course-builder/CourseSnapshotsDialog";
 import { CourseGenerationProgress } from "@/components/course-builder/CourseGenerationProgress";
@@ -43,6 +44,7 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
     showExitDialog, setShowExitDialog, showAIGenerateDialog, setShowAIGenerateDialog,
     addLesson, updateLesson, deleteLesson, toggleLesson, markAsChanged,
     handleAIGenerate, handleGenerateStructure, handleFileImport,
+    canPlan, outline, acceptOutline, cancelOutline,
     handleSaveAndExit, handleExitWithoutSave, handleBackClick,
     sensors, handleDragEnd, saveCourse, autoSaveStatus,
     courseId: resolvedCourseId,
@@ -60,9 +62,15 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
 
   const {
     isReviewing, reviewResult, activeFindings, dismissedIds, appliedIds, applyingId,
-    startReview, dismissFinding, dismissAll, applyFinding, resetReview } = useCourseReview();
+    startReview, dismissFinding, dismissAll } = useCourseReview();
+  const [checking, setChecking] = useState(false);
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [showReviewConfirm, setShowReviewConfirm] = useState(false);
+  useEffect(() => {
+    setChecking(false);
+    setShowReviewConfirm(false);
+    setShowReviewDialog(false);
+  }, [resolvedCourseId, organizationId, isCurrentContext]);
   const [showSnapshotsDialog, setShowSnapshotsDialog] = useState(false);
 
   const {
@@ -95,14 +103,16 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
       toast.error("Сначала сохраните курс");
       return;
     }
-    setShowReviewConfirm(true);
+    if (hasUnsavedChanges || isSaving) {
+      toast.info("Сохраните изменения перед проверкой.");
+      return;
+    }
+    setChecking(true);
   };
 
   const runReviewAfterConfirm = async () => {
     setShowReviewConfirm(false);
-    if (!resolvedCourseId) return;
-    // Safety snapshot — AI review is read-only today, but if we add "apply patch" later it will be needed.
-    await createSnapshot("before_ai_review", "Перед AI-проверкой");
+    if (!resolvedCourseId || !isCurrentContext() || isSaving || hasUnsavedChanges) return;
     setShowReviewDialog(true);
     await startReview(resolvedCourseId);
   };
@@ -122,9 +132,12 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
       });
       if (error) throw new Error(error.message || "Ошибка генерации");
       if (!data?.success) throw new Error(data?.error || "AI не вернул контент");
+      if (!isCurrentContext()) return;
       const blocks = Array.isArray(data.blocks) ? data.blocks : [];
-      addLesson("text", null, { title: lessonTitle, content: JSON.stringify(blocks) });
-      markAsChanged();
+      if (!blocks.some(block => block && (typeof block.content === "string" ? block.content.trim() : block.content))) {
+        throw new Error("ИИ не вернул материал. Урок не добавлен.");
+      }
+      addLesson("text", modules[0]?.id, { title: lessonTitle, content: JSON.stringify(blocks), blocks });
       toast.success("Урок создан");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Ошибка генерации урока");
@@ -283,7 +296,8 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                   <AIActionsMenu
                     isGenerating={isGenerating}
                     isReviewing={isReviewing}
-                    reviewDisabled={!resolvedCourseId || lessons.length === 0}
+                    canPlan={canPlan}
+                    reviewDisabled={!resolvedCourseId || !organizationId || !lessons.length || isSaving || isImporting}
                     courseId={resolvedCourseId}
                     onGenerateStructure={(p) => handleGenerateStructure(p)}
                     onStartReview={handleStartReview}
@@ -297,7 +311,7 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                         <span className="text-[10px] text-muted-foreground font-normal">Откат и снимки курса</span>
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Снимки курса автоматически создаются перед AI-операциями. Можно вернуться к любой предыдущей версии.</TooltipContent>
+                    <TooltipContent>Здесь можно создать снимок курса и открыть сохранённые версии.</TooltipContent>
                   </Tooltip>
                 </div>
               </div>
@@ -311,11 +325,11 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                     <div className="text-center py-10 sm:py-16 border-2 border-dashed border-border rounded-xl">
                       <Layers className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-primary/20 mb-4" />
                       <h3 className="text-lg font-semibold mb-2">Начните создавать курс</h3>
-                      <p className="text-muted-foreground mb-6 max-w-md mx-auto text-sm">Добавьте первый урок через кнопку слева, импортируйте файлы или сгенерируйте структуру с помощью AI</p>
+                      <p className="text-muted-foreground mb-6 max-w-md mx-auto text-sm">Добавьте первый урок или импортируйте материалы.</p>
                       <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 justify-center px-4">
                         <Button variant="outline" onClick={() => addLesson('text')} className="gap-2" size="sm"><Plus className="w-4 h-4" />Добавить урок</Button>
                         <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="gap-2" size="sm"><FileUp className="w-4 h-4" />Импорт</Button>
-                        <Button onClick={() => handleGenerateStructure()} variant="outline" className="gap-2" size="sm"><Wand2 className="w-4 h-4" />AI Структура</Button>
+                        {canPlan && <Button onClick={() => handleGenerateStructure()} disabled={isGenerating} variant="outline" className="gap-2" size="sm"><Wand2 className="w-4 h-4" />Составить план</Button>}
                       </div>
                     </div>
                   );
@@ -393,6 +407,36 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
 
       <AIGenerateDialog open={showAIGenerateDialog} onOpenChange={setShowAIGenerateDialog} onGenerate={handleAIGenerate} courseTitle={courseTitle} courseDescription={courseDescription} courseId={resolvedCourseId} />
 
+      {outline && (
+        <AlertDialog open onOpenChange={open => { if (!open) cancelOutline(); }}>
+          <AlertDialogContent className="max-h-[85vh] flex flex-col">
+            <AlertDialogHeader>
+              <AlertDialogTitle>План курса · {outline.topics.length} тем</AlertDialogTitle>
+              <AlertDialogDescription>
+                Это только названия. Тексты, задания и вопросы нужно добавить отдельно. Пока в курсе ничего не изменилось.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <ol className="overflow-auto list-decimal pl-6 text-sm space-y-2">
+              {outline.topics.map((topic, i) => <li key={i}>{topic.title}</li>)}
+            </ol>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Отмена</AlertDialogCancel>
+              <AlertDialogAction onClick={acceptOutline} disabled={!canPlan || isGenerating}>Добавить план в черновик</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+
+      {checking && resolvedCourseId && organizationId && !hasUnsavedChanges && (
+        <SavedCourseCheckDialog
+          key={organizationId + resolvedCourseId}
+          courseId={resolvedCourseId} organizationId={organizationId} lessons={lessons}
+          onClose={() => setChecking(false)}
+          onOpenLesson={id => { setChecking(false); scrollToLesson(id); }}
+          onAI={() => { setChecking(false); setShowReviewConfirm(true); }}
+        />
+      )}
+
       <CourseReviewDialog
         open={showReviewDialog}
         onOpenChange={setShowReviewDialog}
@@ -404,7 +448,6 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
         applyingId={applyingId}
         onDismiss={dismissFinding}
         onDismissAll={dismissAll}
-        onApply={(f) => resolvedCourseId && applyFinding(resolvedCourseId, f)}
       />
 
       <AlertDialog open={showReviewConfirm} onOpenChange={setShowReviewConfirm}>
@@ -412,11 +455,11 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
           <AlertDialogHeader>
             <AlertDialogTitle>Запустить AI-проверку курса (Beta)?</AlertDialogTitle>
             <AlertDialogDescription>
-              ИИ прочитает все уроки и тесты курса и предложит список замечаний (актуальность законодательства, ошибки в тестах, рекомендации).
+              ИИ предложит замечания по текстам и тестам черновика.
               <br /><br />
               <strong>Важно:</strong> ИИ может ошибаться в датах, номерах и статусе нормативных актов. Сверяйте правовые замечания с официальными источниками перед применением.
               <br /><br />
-              <strong>Курс при этом не меняется</strong> — вы сами решаете, что делать с каждым замечанием. Также перед проверкой автоматически создастся снимок курса в разделе «История версий».
+              <strong>Курс не изменится.</strong> Если замечание верно, откройте соответствующее занятие в конструкторе и внесите правку вручную.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
