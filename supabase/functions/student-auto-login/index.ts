@@ -2,6 +2,7 @@
 // Public endpoint (no JWT) — the bearer of the token represents the student.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { billingHoldResponse } from '../_shared/billing-access.ts';
+import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
         /^http:\/\/localhost/,
       ];
       if (redirectTo && allowed.some(r => r.test(redirectTo))) return redirectTo;
-      return "https://sintagma.com.ru/student";
+      return `${PLATFORM_CONTACTS.website}/student`;
     })();
 
     const { data: linkData, error: linkErr } = await sb.auth.admin.generateLink({

@@ -3,14 +3,14 @@
 // or a global admin.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { billingHoldResponse } from "../_shared/billing-access.ts";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
+import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-const BASE_URL = "https://sintagma.com.ru";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -121,9 +121,9 @@ Deno.serve(async (req) => {
       if (typeof pw === "string" && pw) password = pw;
     } catch (_) { /* ignore */ }
 
-    const autoUrl = `${BASE_URL}/auto-login?token=${encodeURIComponent(token)}`;
+    const autoUrl = `${PLATFORM_CONTACTS.website}/auto-login?token=${encodeURIComponent(token)}`;
     const credsUrl = profile.login && password
-      ? `${BASE_URL}/login`
+      ? `${PLATFORM_CONTACTS.website}/login`
       : null;
 
     const html = `<!DOCTYPE html>
@@ -154,11 +154,11 @@ Deno.serve(async (req) => {
   </div>
 </body></html>`;
 
-    const result = await sendPlatformEmail({
+    const result = await sendPlatformEmail(withLearnerSupport({
       to: profile.email,
       subject: "Ваша ссылка для входа",
       html,
-    });
+    }));
     if (!result.ok) throw new Error(result.error || "send failed");
 
     return new Response(JSON.stringify({ ok: true, auto_url: autoUrl, creds_url: credsUrl }), {

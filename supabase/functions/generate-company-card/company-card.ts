@@ -97,7 +97,7 @@ export function generatePdfHtml(d: CompanyData): string {
     <div class="field"><span class="field-label">Корр. счёт</span><span class="field-value">${d.corrAccount}</span></div>
   </div>
 
-  <div class="footer">© ${new Date().getFullYear()} sintagma.com.ru · Образовательная платформа «Синтагма»</div>
+  <div class="footer">© ${new Date().getFullYear()} синтагма.рф · Образовательная платформа «Синтагма»</div>
 </div>
 </body>
 </html>`;

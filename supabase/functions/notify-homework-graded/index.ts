@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
 import { notifyStudent, isPrefEnabled } from "../_shared/notification-prefs.ts";
 import { createHomeworkNotificationHandler } from "./handler.ts";
 
@@ -113,7 +114,9 @@ serve(createHomeworkNotificationHandler({
     </div>
   </div>
 </body></html>`;
-        const r = await sendPlatformEmail({ to: email, subject: 'ДЗ проверено: ' + context.lessonTitle, html, skipRateLimit: true });
+        const r = await sendPlatformEmail(withLearnerSupport({
+          to: email, subject: 'ДЗ проверено: ' + context.lessonTitle, html, skipRateLimit: true,
+        }));
         emailSent = r.ok;
         if (!r.ok) throw new Error('email_delivery_failed');
       }

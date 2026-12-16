@@ -15,7 +15,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SYSTEM_PROMPT = `Ты — официальная техническая поддержка образовательной платформы Sintagma (Синтагма, sintagma.com.ru).
+const SYSTEM_PROMPT = `Ты — официальная техническая поддержка образовательной платформы СИНТАГМА (синтагма.рф).
 Отвечай вежливо, конкретно, на «вы», без воды. Структурируй ответы списками, если нужно.
 
 ЧТО ТЫ ЗНАЕШЬ О ПЛАТФОРМЕ:

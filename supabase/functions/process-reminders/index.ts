@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
 import { isPrefEnabled, notifyStudent } from "../_shared/notification-prefs.ts";
 
 const corsHeaders = {
@@ -17,8 +18,10 @@ async function sendEmailViaSMTP(
   _smtpUser?: string,
   _smtpPass?: string,
   _smtpFrom?: string,
+  recipientType: "student" | "company" = "company",
 ): Promise<boolean> {
-  const r = await sendPlatformEmail({ to, subject, html: htmlBody, skipRateLimit: true });
+  const message = { to, subject, html: htmlBody, skipRateLimit: true };
+  const r = await sendPlatformEmail(recipientType === "student" ? withLearnerSupport(message) : message);
   if (!r.ok) console.error(`Failed to send email to ${to}:`, r.error);
   else console.log(`Email sent to ${to}`);
   return r.ok;
@@ -226,7 +229,7 @@ serve(async (req) => {
           && await isPrefEnabled(cr.user_id, "deadline_reminder", "email");
         if (studentEmailAllowed && smtpConfigured && studentEmail && !studentEmail.endsWith("@student.local")) {
           const html = buildReminderEmailHtml(courseName, studentName, cr.completed_at, cr.reminder_date, orgName, cr.reminder_text, "student");
-          await sendEmailViaSMTP(studentEmail, `Напоминание о переобучении — ${courseName}`, html, SMTP_HOST!, SMTP_PORT!, SMTP_USER!, SMTP_PASS!, SMTP_FROM!);
+          await sendEmailViaSMTP(studentEmail, `Напоминание о переобучении — ${courseName}`, html, SMTP_HOST!, SMTP_PORT!, SMTP_USER!, SMTP_PASS!, SMTP_FROM!, "student");
           console.log(`Email sent to student ${studentEmail} for reminder ${cr.id}`);
         }
 

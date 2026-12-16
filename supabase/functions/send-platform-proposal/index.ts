@@ -262,7 +262,7 @@ serve(async (req: Request) => {
     }
 
     // 3. Render email
-    const baseUrl = (Deno.env.get("PUBLIC_BASE_URL") || "https://sintagma.com.ru").replace(/\/$/, "");
+    const baseUrl = (Deno.env.get("PUBLIC_BASE_URL") || PLATFORM_CONTACTS.website).replace(/\/$/, "");
     const proposalUrl = `${baseUrl}/proposal/${newProposal.id}`;
 
     const { data: emailTpl } = await admin
