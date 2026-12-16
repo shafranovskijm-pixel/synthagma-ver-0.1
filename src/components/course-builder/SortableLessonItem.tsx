@@ -18,7 +18,7 @@ import { MediaLibraryDialog } from "@/components/course-builder/MediaLibraryDial
 import { BlockEditor } from "@/components/course-builder/block-editor/BlockEditorMain";
 import { blocksToJson } from "@/components/course-builder/block-editor/parsers";
 import type { ContentBlock } from "@/components/course-builder/block-editor/types";
-import { CourseStudyGuide } from "@/components/course-learning/CourseStudyGuide";
+import { CourseStudyGuide, preserveStudyGuide, readStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import { TestQuestionEditor } from "@/components/course-builder/TestQuestionEditor";
 import { TestImportDialog } from "@/components/course-builder/TestImportDialog";
 import { useSortable } from "@dnd-kit/sortable";
@@ -58,6 +58,16 @@ interface SortableLessonProps {
   onRetryContent?: () => void;
 }
 
+function questionsInContent(content: string): GeneratedQuestion[] | undefined {
+  if (!content || !content.includes('"generatedQuestions"')) return;
+  try {
+    const questions = JSON.parse(content)?.generatedQuestions;
+    return Array.isArray(questions) ? questions : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function SortableLessonItem({
   lesson, index, onToggle, onUpdate, onDelete,
   courseId, courseTitle, courseDescription,
@@ -70,7 +80,17 @@ export function SortableLessonItem({
   const { limits } = useSubscriptionLimits(organizationId || null);
   const isKinescopeAvailable = limits.kinescopeEnabled;
   const [videoUploadTab, setVideoUploadTab] = useState<string>(isKinescopeAvailable ? "kinescope" : "server");
-  const media = useLessonMedia(lesson.id, courseId, onUpdate, {
+  const hasTestGuide = useMemo(() => lesson.type === "test" && !!readStudyGuide(lesson.content), [lesson.type, lesson.content]);
+  const [pendingQuestions, setPendingQuestions] = useState<GeneratedQuestion[]>();
+  const savedQuestions = useMemo(() => lesson.type === "test" ? questionsInContent(lesson.content) : undefined, [lesson.type, lesson.content]);
+
+  // Question keys in transit must not overwrite the material visible to learners.
+  const updateMedia = (updates: Partial<Lesson>) => {
+    const generated = hasTestGuide && updates.content ? questionsInContent(updates.content) : undefined;
+    if (generated) setPendingQuestions(generated);
+    else onUpdate(updates);
+  };
+  const media = useLessonMedia(lesson.id, courseId, updateMedia, {
     courseTitle,
     lessonTitle: lesson.title || "Урок",
     organizationId,
@@ -426,12 +446,16 @@ export function SortableLessonItem({
                 </label>
               </div>
               <div className="flex justify-end gap-2 flex-wrap">
-                <TestImportDialog onImport={(imported) => {
-                  const newQuestions = imported.map((q) => ({ question: q.question, options: q.options, correctAnswer: q.correctAnswer, ...(q.explanation ? { explanation: q.explanation } : {}) }));
-                  onUpdate({ content: JSON.stringify({ generatedQuestions: newQuestions }) });
-                  toast.success(`Импортировано ${imported.length} вопросов`);
-                }}>
-                  <Button variant="outline" size="sm" className="rounded-lg text-xs gap-1"><FileSpreadsheet className="w-3 h-3" />Импорт из Excel / TXT</Button>
+                <TestImportDialog onImport={setPendingQuestions}>
+                  <Button type="button" variant="outline" size="sm" className="rounded-lg text-xs gap-1"
+                    onClickCapture={(event) => {
+                      if (hasTestGuide && !window.confirm("Вопросы из файла добавятся к текущим. Учебный материал сохранится, но его нужно будет сверить с новыми вопросами. Продолжить импорт?")) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    }}>
+                    <FileSpreadsheet className="w-3 h-3" />Импорт из Excel / TXT
+                  </Button>
                 </TestImportDialog>
                 <TestAnswersDialog
                   questions={(lesson.questions as any[] || []).map((q: any) => ({ question: q.question, options: (q.options || []).map((o: any) => typeof o === 'string' ? o : (o?.text || o?.label || String(o))), correctAnswer: q.correct_answer }))}
@@ -459,8 +483,11 @@ export function SortableLessonItem({
               <TestQuestionEditor
                 lessonId={lesson.id} courseId={courseId}
                 initialQuestions={lesson.questions as any}
-                generatedQuestions={(() => { try { return JSON.parse(lesson.content || '{}').generatedQuestions; } catch { return undefined; } })()}
-                onQuestionsProcessed={() => onUpdate({ content: '' })}
+                generatedQuestions={pendingQuestions ?? savedQuestions}
+                onQuestionsProcessed={() => {
+                  if (pendingQuestions) setPendingQuestions(undefined);
+                  else onUpdate({ content: preserveStudyGuide(lesson.content, "") });
+                }}
                 onQuestionsChange={(questions) => onUpdate({ questions: questions as TestQuestionLocal[] })}
               />
             </div>

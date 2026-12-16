@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { parseSliderContent, type SliderSlide, type SliderContent } from "@/utils/courseBuilderHelpers";
 import type { Lesson } from "@/components/course-builder/LessonTypeConfig";
+import { preserveStudyGuide, readStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import { LazyMediaPreview } from "@/components/course-builder/LazyMediaPreview";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { courseDocumentPreview } from "@/lib/courseDocumentPreview";
@@ -35,6 +36,20 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
   const pptxFileUrl = sliderContent.pptxFileUrl;
   const pptxPreview = courseDocumentPreview(typeof pptxFileUrl === "string" ? pptxFileUrl : "", "pptx", [import.meta.env.VITE_SUPABASE_URL, window.location.origin], window.location.origin);
 
+  const hasGuide = !!readStudyGuide(lesson.content);
+  const saveSlides = (next: string, title?: string) => {
+    const content = preserveStudyGuide(lesson.content, next);
+    if (hasGuide && !readStudyGuide(content)) {
+      toast.error("Не удалось сохранить учебный материал вместе со слайдами. Урок не изменён.");
+      return false;
+    }
+    onUpdate({ content, ...(title !== undefined ? { title } : {}) });
+    return true;
+  };
+
+  const confirmReplacement = () => !hasGuide || (!slides.length && !pptxFileUrl) ||
+    window.confirm("Заменить исходную презентацию в конструкторе? Ученики по-прежнему увидят учебный материал. Он не обновится автоматически.");
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
     const file = input.files?.[0];
@@ -53,6 +68,10 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
       return;
     }
 
+    if (!confirmReplacement()) {
+      input.value = '';
+      return;
+    }
     setIsLoading(true);
     setError(null);
     setUploadProgress('Загрузка файла...');
@@ -115,10 +134,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
         pptxFileUrl: publicUrl
       };
       
-      onUpdate({ 
-        content: JSON.stringify(newContent),
-        title: lesson.title || file.name.replace(/\.pptx$/i, '')
-      });
+      if (!saveSlides(JSON.stringify(newContent), lesson.title || file.name.replace(/\.pptx$/i, ''))) return;
       
       setCurrentIndex(0);
       toast.success(
@@ -141,7 +157,8 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
   };
 
   const removeSlider = () => {
-    onUpdate({ content: '[]' });
+    if (hasGuide && !window.confirm("Удалить исходную презентацию из урока? Слайды пропадут из конструктора. Учебный материал для учеников сохранится.")) return;
+    if (!saveSlides(hasGuide ? '{"slides":[]}' : '[]')) return;
     setCurrentIndex(0);
   };
 
@@ -159,7 +176,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
       const { data: { publicUrl } } = supabase.storage.from('course-files').getPublicUrl(uploadPath);
       const updatedSlides = [...slides];
       updatedSlides[currentIndex] = { ...updatedSlides[currentIndex], imageUrl: publicUrl };
-      onUpdate({ content: JSON.stringify({ slides: updatedSlides, pptxFileUrl }) });
+      if (!saveSlides(JSON.stringify({ slides: updatedSlides, pptxFileUrl }))) return;
       toast.success('Изображение слайда обновлено');
     } catch (err) {
       console.error('Slide image upload error:', err);
@@ -173,11 +190,12 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
   const removeSlideImage = () => {
     const updatedSlides = [...slides];
     updatedSlides[currentIndex] = { ...updatedSlides[currentIndex], imageUrl: undefined };
-    onUpdate({ content: JSON.stringify({ slides: updatedSlides, pptxFileUrl }) });
+    if (!saveSlides(JSON.stringify({ slides: updatedSlides, pptxFileUrl }))) return;
     toast.success('Изображение удалено');
   };
 
   const handleSelectFromStorage = async (fileUrl: string) => {
+    if (!confirmReplacement()) return;
     setShowPicker(false);
     setIsLoading(true);
     setUploadProgress('Загрузка презентации...');
@@ -189,7 +207,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
       const slideFiles = Object.keys(zip.files).filter(name => name.match(/ppt\/slides\/slide\d+\.xml$/));
       const slidesArray: SliderSlide[] = slideFiles.map((_, i) => ({ id: crypto.randomUUID(), title: `Слайд ${i + 1}`, content: '' }));
       const newContent: SliderContent = { slides: slidesArray, pptxFileUrl: fileUrl };
-      onUpdate({ content: JSON.stringify(newContent), title: lesson.title || 'Презентация' });
+      if (!saveSlides(JSON.stringify(newContent), lesson.title || 'Презентация')) return;
       setCurrentIndex(0);
       toast.success(`Загружена презентация с ${slideFiles.length} слайдами`);
     } catch (err) {
@@ -202,8 +220,11 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
   };
 
   const handleSelectSliderContent = (content: string, title: string) => {
+    if (!confirmReplacement()) return;
+    // Copy the presentation only. A guide from another lesson must not replace this one.
+    const next = hasGuide || readStudyGuide(content) ? JSON.stringify(parseSliderContent(content)) : content;
+    if (!saveSlides(next, lesson.title || title)) return;
     setShowPicker(false);
-    onUpdate({ content, title: lesson.title || title });
     setCurrentIndex(0);
     toast.success('Презентация скопирована из другого урока');
   };
@@ -215,6 +236,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
         <div className="border-2 border-dashed border-border rounded-xl p-8 text-center">
           <Presentation className="w-8 h-8 mx-auto mb-2 text-amber-500" />
           <p className="text-sm text-muted-foreground mb-2">Загрузить презентацию PPTX</p>
+          {hasGuide && <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">Новая презентация будет доступна для сверки в конструкторе. Ученики продолжат видеть учебный материал.</p>}
           <ol className="text-xs text-muted-foreground/70 mb-4 space-y-1">
             <li>1. Выберите файл .pptx или ранее загруженную презентацию.</li>
             <li>2. Откройте предпросмотр и проверьте слайды.</li>
@@ -260,7 +282,7 @@ export function SliderLessonEditor({ lesson, courseId, onUpdate }: SliderLessonE
                 Открыть презентацию
               </a>
             )}
-            <Button variant="ghost" size="sm" aria-label="Удалить презентацию из урока" className="h-7 text-destructive hover:text-destructive" onClick={removeSlider}>
+            <Button variant="ghost" size="sm" aria-label="Удалить презентацию из урока" className="h-7 text-destructive hover:text-destructive" onClick={removeSlider} disabled={isUploadingSlideImage}>
               <Trash2 className="w-4 h-4" />
             </Button>
           </div>

@@ -24,6 +24,16 @@ beforeEach(() => { vi.clearAllMocks(); mocks.kind = "text"; mocks.content = "У�
 afterEach(cleanup);
 
 describe("owner file view does not create a raw fallback", () => {
+  it.each(["test", "slider"])("previews %s study material without a student attempt", kind => {
+    mocks.kind=kind;
+    mocks.legacy=true;
+    mocks.content=JSON.stringify({studyGuide:{version:1,date:"2026-12-16",heading:"Учебное пособие",
+      sections:[{title:"Порядок проверки",body:"Сравните источники перед началом.",ref:"Учебное правило"}]}});
+    const view = render(<CoursePreviewView embedded />);
+    if (kind === "test") fireEvent.click(screen.getByText("Материалы к тесту"));
+    expect(screen.getByText("Сравните источники перед началом.")).toBeTruthy();
+    expect(view.container.querySelector("iframe,object")).toBeNull();
+  });
   it("keeps NULL-URL preview/download actions bound to the target row", () => {
     mocks.documents = true;
     const view = render(<CoursePreviewView embedded />);

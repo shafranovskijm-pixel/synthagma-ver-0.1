@@ -33,6 +33,21 @@ export function readStudyGuide(content?: string | null): Guide | null {
   } catch { return null; }
 }
 
+// Rebuilding the legacy slider/test payload must not discard a separate guide.
+export function preserveStudyGuide(previous: string | null | undefined, next: string): string {
+  const guide = readStudyGuide(previous);
+  if (!guide || previous === next || readStudyGuide(next)) return next;
+  let obj: unknown;
+  try {
+    obj = next.trim() ? JSON.parse(next) : {};
+  } catch {
+    // A legacy free-text payload has no JSON extension point.
+    return next;
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj) || "studyGuide" in obj) return next;
+  return JSON.stringify({ ...obj, studyGuide: guide });
+}
+
 const norm = (s:string) => s.trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
 
 function Topics({guide, links}: {guide:Guide;links:boolean}) {
@@ -98,7 +113,7 @@ export function CourseStudyGuide({content,mode="test",links=true,children}:{
       </summary>
       <div className="border-t pb-4"><p className="pt-3 text-sm font-semibold">{guide.heading}</p>{body}</div>
     </details>}
-    {mode==="editor" && children && <><p className="text-sm text-muted-foreground">Ученику показан обновлённый материал. Исходная презентация сохранена в конструкторе для сверки.</p>{children}</>}
+    {mode==="editor" && children && <><p className="text-sm text-muted-foreground">Ученик видит пособие. Изменения исходных слайдов не обновляют его автоматически.</p>{children}</>}
   </div>;
 }
 
