@@ -1,5 +1,6 @@
 import { SUBSCRIPTION_PLANS, YEARLY_DISCOUNT, formatStorageSize } from "@/constants/subscriptionPlans";
 import { PLAN_ORDER, formatPriceRu } from "@/lib/pricingFeatureRows";
+import { PLATFORM_CONTACTS } from "../../../supabase/functions/_shared/platform-support-contacts";
 
 export const PROPOSAL_PDF_FILE_NAME = "SINTAGMA-commercial-proposal-2026.pdf";
 export const PROPOSAL_ONLINE_PATH = "/proposal/platform";
@@ -7,7 +8,7 @@ export const PROPOSAL_ONLINE_PATH = "/proposal/platform";
 export const PROPOSAL_CONTACTS = {
   site: "sintagma.com.ru",
   siteUrl: "https://sintagma.com.ru",
-  email: "support@sintagma.com.ru",
+  email: PLATFORM_CONTACTS.supportEmail,
   executor: "ИП Шафрановский Максим Михайлович",
   inn: "253615392404",
 };

@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import { PLATFORM_CONTACTS as contacts, officialSupportContactReply, guardSupportContactAnswer, hasUnapprovedSupportContact, supportMessagesFromLatest } from "../../functions/_shared/platform-support-contacts";
 
 describe("published platform contact policy", () => {
+  it("redirects outdated support answers to the current public mailbox", () => {
+    const answer = guardSupportContactAnswer("Почта: support@sintagma.com.ru");
+    expect(answer).toContain("sintagma@dotmail.com");
+    expect(answer).not.toContain("support@sintagma.com.ru");
+  });
   it.each(["Как с вами связаться?", "Какой ваш телефон?", "Дайте контакты поддержки", "Номер Максима", "Как написать Максиму Шафрановскому?", "Контакты"])("answers the actual contact request: %s", text => {
     const answer = officialSupportContactReply(text)!;
     expect(answer).toContain(contacts.primaryPhone.display);
@@ -27,7 +32,7 @@ describe("published platform contact policy", () => {
     expect(hasUnapprovedSupportContact(answer)).toBe(true);
     expect(guardSupportContactAnswer(answer)).toBe(officialSupportContactReply("Контакты"));
   });
-  it.each(["8 (914) 721-34-24; +7 924 721 34 24", "Телефон: (914) 721-34-24", "[8 (914) 721-34-24](tel:89147213424)", "support@sintagma.com.ru; shafranovskij.m@gmail.com", "Telegram: https://t.me/+SVTbxqnGmF1iMzIy", "Контакты: https://синтагма.рф/help", "ДПО 72 часа, 35/41 колонка, 54-ФЗ, 19.10.2026, тариф 10000 рублей", "Инструкция: https://docs.example.org/course/35"])("preserves valid contacts and ordinary answers: %s", answer => {
+  it.each(["8 (914) 721-34-24; +7 924 721 34 24", "Телефон: (914) 721-34-24", "[8 (914) 721-34-24](tel:89147213424)", "sintagma@dotmail.com; shafranovskij.m@gmail.com", "[sintagma@dotmail.com](mailto:sintagma@dotmail.com)", "Telegram: https://t.me/+SVTbxqnGmF1iMzIy", "Контакты: https://синтагма.рф/help", "ДПО 72 часа, 35/41 колонка, 54-ФЗ, 19.10.2026, тариф 10000 рублей", "Инструкция: https://docs.example.org/course/35"])("preserves valid contacts and ordinary answers: %s", answer => {
     expect(guardSupportContactAnswer(answer)).toBe(answer);
   });
   it("keeps the latest context chronological and appends this exact question once even if absent from the window", () => {

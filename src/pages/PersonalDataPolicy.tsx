@@ -1,3 +1,4 @@
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 import { DSR_DEADLINE_HELP } from "@/lib/dataSubjectDeadlines";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
@@ -114,7 +115,7 @@ const PersonalDataPolicy = () => {
               <li>обжаловать действия или бездействие Оператора в Роскомнадзор или в судебном порядке;</li>
               <li>на защиту своих прав и законных интересов, в том числе на возмещение убытков и компенсацию морального вреда.</li>
             </ul>
-            <p>8.2. Для реализации своих прав субъект может направить запрос по адресу: support@sintagma.com.ru.</p>
+            <p>8.2. Для реализации своих прав субъект может направить запрос по адресу: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a>.</p>
             <p>8.3. Запрос должен содержать: ФИО, номер основного документа, удостоверяющего личность, сведения о дате выдачи и органе, выдавшем документ, подпись субъекта.</p>
 
             <h2>9. СРОКИ ОБРАБОТКИ И ХРАНЕНИЯ</h2>
@@ -134,14 +135,14 @@ const PersonalDataPolicy = () => {
 
             <h2>11. ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ</h2>
             <p>11.1. Оператор вправе вносить изменения в настоящую Политику. Новая редакция вступает в силу с момента её размещения на Платформе.</p>
-            <p>11.2. Все предложения, вопросы и претензии направляются по адресу: support@sintagma.com.ru.</p>
+            <p>11.2. Все предложения, вопросы и претензии направляются по адресу: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a>.</p>
 
             <h2>12. РЕКВИЗИТЫ ОПЕРАТОРА</h2>
             <div className="bg-muted/50 rounded-lg p-4 not-prose text-sm space-y-1">
               <p><strong>ИП Шафрановский Максим Михайлович</strong></p>
               <p>ИНН: 253615392404</p>
               <p>ОГРНИП: 324253600042754</p>
-              <p>Email: support@sintagma.com.ru</p>
+              <p>Email: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a></p>
             </div>
 
             <p className="text-muted-foreground text-sm mt-8">

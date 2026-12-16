@@ -1,3 +1,5 @@
+import { PLATFORM_CONTACTS } from "./platform-support-contacts.ts";
+
 /**
  * Общие реквизиты оператора для frontend и Edge functions.
  * Сохранённый источник: app_settings.operator_requisites.
@@ -7,7 +9,7 @@ export const OPERATOR = {
   shortName: "Шафрановский М.М.",
   inn: "253615392404",
   ogrnip: "324253600042754",
-  email: "support@sintagma.com.ru",
+  email: PLATFORM_CONTACTS.supportEmail,
   phone: "+7 (914) 721 34 24",
   address: "692481, Приморский край, Надеждинский р-н, село Вольно-Надеждинское",
   legalForm: "Индивидуальный предприниматель",

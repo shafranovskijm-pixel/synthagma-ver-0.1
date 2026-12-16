@@ -2,7 +2,7 @@
 export const PLATFORM_CONTACTS = Object.freeze({
   primaryPhone: Object.freeze({ href: "tel:89147213424", display: "8 (914) 721-34-24", internationalDisplay: "+7 (914) 721-34-24", digits: "79147213424" }),
   secondaryPhone: Object.freeze({ href: "tel:89247213424", display: "8 (924) 721-34-24", digits: "79247213424" }),
-  supportEmail: "support@sintagma.com.ru",
+  supportEmail: "sintagma@dotmail.com",
   ownerEmail: "shafranovskij.m@gmail.com",
   website: "https://xn--80aaiswd0ak.xn--p1ai",
   telegram: "https://t.me/+SVTbxqnGmF1iMzIy",

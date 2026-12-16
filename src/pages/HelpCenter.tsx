@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FloatingParticles } from "@/components/landing/FloatingParticles";
 import { HelpTutorials } from "@/components/help/HelpTutorials";
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 
 const categories = [
   { icon: BookOpen, label: "Начало работы", description: "Первые шаги на платформе", gradient: "from-teal-500 to-cyan-400", anchor: "tutorials" },
@@ -37,7 +38,7 @@ const faqs: { q: string; a: string }[] = [
   { q: "Как настроить брендирование?", a: "Откройте меню профиля организации → «Профиль» → вкладку «Брендирование» или «Бренд. страницы входа». Загрузите логотип и настройте доступные параметры оформления." },
   { q: "Можно ли импортировать учеников из Excel?", a: "Да. В разделе «Ученики» выберите действие «Импорт учеников» и загрузите подготовленный файл Excel или CSV. Перед подтверждением проверьте сопоставление данных в мастере импорта." },
   { q: "Как ученик получает доступ к курсу?", a: "Если при создании нового аккаунта указаны email, логин и пароль, платформа пытается отправить учётные данные и показывает результат отправки. Доступ также можно передать через отдельную пригласительную ссылку либо контролируемым способом сообщить логин и пароль." },
-  { q: "Как связаться с поддержкой?", a: "Используйте кнопку Telegram ниже или напишите на support@sintagma.com.ru. Срок и объём поддержки зависят от тарифа или заказа." },
+  { q: "Как связаться с поддержкой?", a: `Используйте кнопку Telegram ниже или напишите на ${PLATFORM_CONTACTS.supportEmail}. Срок и объём поддержки зависят от тарифа или заказа.` },
   { q: "Что такое магазин курсов?", a: "Магазин курсов — это маркетплейс, где организации могут покупать готовые курсы у других авторов и использовать их на своей платформе." },
   { q: "Как работают промокоды?", a: "Откройте карточку курса → «Страница курса» → «Промокоды». Там можно создать и настроить доступные для страницы курса промокоды." },
 ];
@@ -412,8 +413,8 @@ export default function HelpCenter({ isModal = false }: HelpCenterProps) {
                 </div>
                 <div>
                   <h3 className="font-semibold text-lg mb-1">Email</h3>
-                  <p className="text-muted-foreground text-sm mb-4">support@sintagma.com.ru — срок и объём поддержки зависят от тарифа или заказа.</p>
-                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white shadow-md shadow-teal-500/20 hover:shadow-lg hover:shadow-teal-500/30 transition-all" onClick={() => window.open("mailto:support@sintagma.com.ru")}>
+                  <p className="text-muted-foreground text-sm mb-4">{PLATFORM_CONTACTS.supportEmail} — срок и объём поддержки зависят от тарифа или заказа.</p>
+                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white shadow-md shadow-teal-500/20 hover:shadow-lg hover:shadow-teal-500/30 transition-all" onClick={() => window.open(`mailto:${PLATFORM_CONTACTS.supportEmail}`)}>
                     <ExternalLink className="w-3.5 h-3.5" /> Написать на почту
                   </Button>
                 </div>
@@ -473,7 +474,7 @@ export default function HelpCenter({ isModal = false }: HelpCenterProps) {
                   <Button className="rounded-xl gap-2 bg-white text-teal-900 hover:bg-teal-50 shadow-lg" onClick={() => window.open("https://t.me/+SVTbxqnGmF1iMzIy", "_blank")}>
                     <MessageCircle className="w-4 h-4" /> Telegram
                   </Button>
-                  <Button variant="outline" className="rounded-xl gap-2 border-white/20 text-white hover:bg-white/10 backdrop-blur-sm" onClick={() => window.open("mailto:support@sintagma.com.ru")}>
+                  <Button variant="outline" className="rounded-xl gap-2 border-white/20 text-white hover:bg-white/10 backdrop-blur-sm" onClick={() => window.open(`mailto:${PLATFORM_CONTACTS.supportEmail}`)}>
                     <Mail className="w-4 h-4" /> Email
                   </Button>
                 </div>

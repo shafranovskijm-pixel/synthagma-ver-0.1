@@ -1,3 +1,4 @@
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -93,7 +94,7 @@ const StudentAgreement = () => {
             <p>5.1. Настоящее Соглашение вступает в силу с момента акцепта (регистрации на Платформе) и действует в течение всего периода использования Платформы.</p>
             <p>5.2. Согласие на обработку персональных данных действует с момента подписания до достижения целей обработки или до отзыва согласия Слушателем, но не более 3 (трёх) лет с момента последнего взаимодействия с Платформой.</p>
             <p>5.3. Согласие на использование простой ЭП действует в течение всего периода наличия действующей учётной записи Слушателя на Платформе.</p>
-            <p>5.4. Слушатель вправе отозвать согласие на обработку персональных данных, направив письменное уведомление Оператору на адрес электронной почты: support@sintagma.com.ru.</p>
+            <p>5.4. Слушатель вправе отозвать согласие на обработку персональных данных, направив письменное уведомление Оператору на адрес электронной почты: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a>.</p>
             <p>5.5. Отзыв согласия на обработку персональных данных может повлечь невозможность дальнейшего использования Платформы и прохождения обучения.</p>
             <p>5.6. Отзыв согласия не влияет на законность обработки персональных данных, произведённой до момента отзыва.</p>
 
@@ -106,7 +107,7 @@ const StudentAgreement = () => {
               <p><strong>ИП Шафрановский Максим Михайлович</strong></p>
               <p>ИНН: 253615392404</p>
               <p>ОГРНИП: 324253600042754</p>
-              <p>Email: support@sintagma.com.ru</p>
+              <p>Email: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a></p>
             </div>
 
             <p className="text-muted-foreground text-sm mt-8">

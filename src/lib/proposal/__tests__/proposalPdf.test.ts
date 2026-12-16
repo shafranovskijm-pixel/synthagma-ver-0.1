@@ -50,7 +50,7 @@ describe("единое КП", () => {
 
   it("контакты и юридические ссылки канонические", () => {
     const all = buildProposalPagesHtml().join("\n");
-    expect(all).toContain("support@sintagma.com.ru");
+    expect(all).toContain("sintagma@dotmail.com");
     expect(all).toContain("sintagma.com.ru");
     expect(all).toContain("https://sintagma.com.ru/documents/paid-plan-offer");
     expect(all).toContain("https://sintagma.com.ru/proposal/platform");

@@ -151,6 +151,13 @@ export default function DocumentPage() {
             </h1>
           </div>
 
+          <aside className="mb-6 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+            С 16 декабря 2026 года направляйте обращения на{" "}
+            <a href={`mailto:${OPERATOR.email}`} className="break-all font-medium underline">
+              {OPERATOR.email}
+            </a>. В ранее опубликованных документах может быть указан прежний адрес.
+          </aside>
+
           {/* Body */}
           <article
             className="doc-body prose prose-neutral dark:prose-invert max-w-none
@@ -162,7 +169,16 @@ export default function DocumentPage() {
                        prose-a:text-primary hover:prose-a:underline
                        prose-table:text-sm"
           >
-            <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              skipHtml
+              components={{
+                a: ({ href, children, node, ...props }) =>
+                  href === "mailto:support@sintagma.com.ru"
+                    ? <>{children}</>
+                    : <a {...props} href={href}>{children}</a>,
+              }}
+            >
               {body}
             </ReactMarkdown>
           </article>

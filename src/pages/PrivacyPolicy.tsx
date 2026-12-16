@@ -1,3 +1,4 @@
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -91,7 +92,7 @@ const PrivacyPolicy = () => {
               <li>отозвать согласие на обработку персональных данных;</li>
               <li>обжаловать действия Оператора в уполномоченный орган (Роскомнадзор).</li>
             </ul>
-            <p>7.2. Для реализации указанных прав Пользователь может обратиться по адресу: support@sintagma.com.ru.</p>
+            <p>7.2. Для реализации указанных прав Пользователь может обратиться по адресу: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a>.</p>
 
             <h2>8. ХРАНЕНИЕ ДАННЫХ</h2>
             <p>8.1. Персональные данные хранятся в течение срока действия договора и 3 (трёх) лет после его прекращения, если иное не предусмотрено законодательством.</p>
@@ -106,7 +107,7 @@ const PrivacyPolicy = () => {
               <p><strong>ИП Шафрановский Максим Михайлович</strong></p>
               <p>ИНН: 253615392404</p>
               <p>ОГРНИП: 324253600042754</p>
-              <p>Email: support@sintagma.com.ru</p>
+              <p>Email: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a></p>
             </div>
 
             <p className="text-muted-foreground text-sm mt-8">

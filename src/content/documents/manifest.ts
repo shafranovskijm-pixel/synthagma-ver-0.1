@@ -1,3 +1,5 @@
+import { PLATFORM_CONTACTS } from "../../../supabase/functions/_shared/platform-support-contacts";
+
 // Raw markdown imports (Vite)
 import legalReadinessMd from "./legal-readiness.md?raw";
 import personalDataPolicyMd from "./personal-data-policy.md?raw";
@@ -17,7 +19,7 @@ export const OPERATOR = {
   rknNumber: "25-24-013414",
   rknUrl:
     "https://pd.rkn.gov.ru/operators-registry/operators-list/?id=25-24-013414",
-  email: "support@sintagma.com.ru",
+  email: PLATFORM_CONTACTS.supportEmail,
 } as const;
 
 export const DOCUMENTS_VERSION = "1.0";

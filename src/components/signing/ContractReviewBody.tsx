@@ -29,6 +29,9 @@ import { getSignatureTokenFile, getAuthenticatedSignatureFile, isHistoricalSigna
 import { SignatureReadScopeProvider, useSignatureReadScope } from '@/hooks/useSignatureReadScope';
 import { captureSignatureRead, signatureAuthorization } from '@/lib/signatureClientScope';
 
+// Адрес подписанта и штампы ранее подписанных документов сохраняются при смене публичной почты.
+const OPERATOR_SIGNATURE_EMAIL = "support@sintagma.com.ru";
+
 interface Props {
   signatureToken: string | null;
   /** Полностью read-only режим (наблюдатель). */
@@ -171,7 +174,7 @@ function ScopedContractReviewBody({
       // для получателя — его собственные данные.
       if (viewerRole === "organization") {
         setSignFullName(OPERATOR.fullName);
-        setSignEmail(OPERATOR.email);
+        setSignEmail(OPERATOR_SIGNATURE_EMAIL);
       } else {
         setSignFullName(row.recipient_name || "");
         setSignEmail(row.recipient_email || user?.email || "");
@@ -387,7 +390,7 @@ function ScopedContractReviewBody({
         // Открываем инлайн-панель ПЭП без вызова RPC — RPC вызовется уже из самой подписи (finalize-signature)
         // через handleInlineSign. Так избегаем двойного финализирования и подписи остаётся валидной.
         setSignFullName(prev => prev || OPERATOR.fullName);
-        setSignEmail(prev => prev || OPERATOR.email);
+        setSignEmail(prev => prev || OPERATOR_SIGNATURE_EMAIL);
         setSignPanelOpen(true);
         setTimeout(() => {
           document.getElementById("inline-sign-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -873,7 +876,7 @@ function ScopedContractReviewBody({
         const senderStamp = sig.sender_signed_at
           ? {
               fullName: sig.sender_name || OPERATOR.fullName,
-              email: OPERATOR.email,
+              email: OPERATOR_SIGNATURE_EMAIL,
               signedAt: sig.sender_signed_at,
               ip: sig.sender_signed_ip || null,
               documentHash: sig.document_hash || null,
@@ -882,7 +885,7 @@ function ScopedContractReviewBody({
           : (isOrg && signedInfo
             ? {
                 fullName: signFullName || OPERATOR.fullName,
-                email: signEmail || OPERATOR.email,
+                email: signEmail || OPERATOR_SIGNATURE_EMAIL,
                 signedAt: signedInfo.signedAt,
                 ip: signedInfo.ip,
                 documentHash: sig.document_hash || null,
@@ -990,7 +993,7 @@ function ScopedContractReviewBody({
           acceptedEdits={appliedEdits}
           sender={sig.sender_signed_at ? {
             fullName: sig.sender_name || OPERATOR.fullName,
-            email: OPERATOR.email,
+            email: OPERATOR_SIGNATURE_EMAIL,
             signedAt: sig.sender_signed_at,
             ip: sig.sender_signed_ip,
             documentHash: sig.document_hash,

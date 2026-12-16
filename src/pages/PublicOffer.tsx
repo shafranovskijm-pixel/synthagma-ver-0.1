@@ -1,3 +1,4 @@
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -115,7 +116,7 @@ const PublicOffer = () => {
               <p><strong>ИП Шафрановский Максим Михайлович</strong></p>
               <p>ИНН: 253615392404</p>
               <p>ОГРНИП: 324253600042754</p>
-              <p>Email: support@sintagma.com.ru</p>
+              <p>Email: <a className="underline break-all" href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a></p>
             </div>
 
             <p className="text-muted-foreground text-sm mt-8">

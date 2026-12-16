@@ -1,4 +1,5 @@
 import { billingHoldResponse } from "../_shared/billing-access.ts";
+import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
 // Sends a platform commercial proposal: clones a template proposal for the lead,
 // renders the platform email template "Отправка КП", and sends via platform SMTP.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -281,7 +282,7 @@ serve(async (req: Request) => {
         <p>Здравствуйте${contact_person ? ", " + contact_person : ""}!</p>
         <p>Направляем коммерческое предложение «${tpl.company_name}» для компании <b>${company_name}</b>.</p>
         <p><a href="${proposalUrl}" style="display:inline-block;background:#0EA5A4;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Открыть предложение</a></p>
-        <p style="color:#64748B;font-size:13px">С уважением,<br/>${vars.sender_name}<br/>СИНТАГМА · support@sintagma.com.ru</p>
+        <p style="color:#64748B;font-size:13px">С уважением,<br/>${vars.sender_name}<br/>СИНТАГМА · <a href="mailto:${PLATFORM_CONTACTS.supportEmail}">${PLATFORM_CONTACTS.supportEmail}</a></p>
       </div>`;
 
     const html = emailTpl?.html_body ? render(emailTpl.html_body, vars) : fallbackHtml;

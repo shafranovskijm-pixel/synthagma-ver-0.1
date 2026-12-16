@@ -78,6 +78,8 @@ describe("public document URL ownership", () => {
     expect(data.version).toBe(doc.version);
     expect(screen.getByRole("link", { name: /Скачать PDF/ })).toHaveAttribute("href", doc.pdfPath);
     expect(document.querySelector("article")?.textContent?.length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "sintagma@dotmail.com" })).toHaveAttribute("href", "mailto:sintagma@dotmail.com");
+    expect(document.querySelector('a[href="mailto:support@sintagma.com.ru"]')).toBeNull();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 
