@@ -331,7 +331,7 @@ async function generateImageWithGigaChat(prompt: string, keyIndex: number): Prom
   };
   if (imageHttpClient) (chatFetchOpts as any).client = imageHttpClient;
 
-  const chatRes = await fetch("https://gigachat.devices.sberbank.ru/api/v1/chat/completions", chatFetchOpts);
+  const chatRes = await fetch("https://api.giga.chat/v1/chat/completions", chatFetchOpts);
   if (!chatRes.ok) {
     const text = await chatRes.text();
     logAiOperation("error", "request_failed", chatRes.status);
@@ -363,7 +363,7 @@ async function generateImageWithGigaChat(prompt: string, keyIndex: number): Prom
   };
   if (imageHttpClient) (imgFetchOpts as any).client = imageHttpClient;
 
-  const imageRes = await fetch(`https://gigachat.devices.sberbank.ru/api/v1/files/${fileId}/content`, imgFetchOpts);
+  const imageRes = await fetch(`https://api.giga.chat/v1/files/${fileId}/content`, imgFetchOpts);
   if (!imageRes.ok) {
     console.error(`[GigaChat][${slotName}] Image download error:`, imageRes.status);
     return null;
