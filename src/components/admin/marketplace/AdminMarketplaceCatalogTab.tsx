@@ -23,10 +23,13 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { MarketplacePublicationAction } from "./MarketplacePublicationAction";
+import { MarketplacePublicationBatch } from "./MarketplacePublicationBatch";
+import type { ValidationRulesConfig } from "./validationHelpers";
 import { ownPlatformPublicationTarget } from "@/lib/platformCoursePublication";
 
 interface AdminMarketplaceCatalogTabProps {
   h: any;
+  rules: ValidationRulesConfig;
   validation: any;
   selectedCourses: Set<string>;
   setSelectedCourses: (v: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
@@ -39,7 +42,7 @@ interface AdminMarketplaceCatalogTabProps {
 }
 
 export function AdminMarketplaceCatalogTab({
-  h, validation, selectedCourses, setSelectedCourses, toggleCourseSelect,
+  h, rules, validation, selectedCourses, setSelectedCourses, toggleCourseSelect,
   onBulkGenerate, converting, setConverting, onShowBulkMoveDialog, onReview
 }: AdminMarketplaceCatalogTabProps) {
   const navigate = useNavigate();
@@ -58,7 +61,8 @@ export function AdminMarketplaceCatalogTab({
       {/* Tools */}
       <Card className="shadow-sm">
         <CardContent className="p-4">
-          <Collapsible>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+          <Collapsible className="flex-1">
             <CollapsibleTrigger className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
               <ChevronDown className="w-3 h-3 transition-transform group-data-[state=closed]:-rotate-90" />
               Инструменты
@@ -95,6 +99,8 @@ export function AdminMarketplaceCatalogTab({
               </Button>
             </CollapsibleContent>
           </Collapsible>
+          {validation.canModerate && <MarketplacePublicationBatch rules={rules} disabled={publication.busy || converting} refresh={h.fetchData} />}
+          </div>
         </CardContent>
       </Card>
 
