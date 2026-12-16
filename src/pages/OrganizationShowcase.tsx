@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Clock, BookOpen, GraduationCap, Search } from "lucide-react";
 import { getBaseUrl } from "@/utils/getBaseUrl";
+import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
+import { currentCatalogEditions } from "@/lib/platformCatalogEditions";
 
 interface Org {
   id: string;
@@ -18,6 +20,7 @@ interface Org {
 }
 
 interface Course {
+  platform_edition?: unknown;
   id: string;
   title: string;
   slug: string | null;
@@ -45,6 +48,7 @@ export default function OrganizationShowcase() {
 
   useEffect(() => {
     if (!slug) return;
+    let cancelled = false;
     (async () => {
       setLoading(true);
       const { data: orgData } = await supabase
@@ -53,23 +57,34 @@ export default function OrganizationShowcase() {
         .eq("public_slug", slug)
         .maybeSingle();
 
+      if (cancelled) return;
       if (!orgData) {
+        setOrg(null);
+        setCourses([]);
         setLoading(false);
         return;
       }
       setOrg(orgData as Org);
 
-      const { data: coursesData } = await supabase
-        .from("courses")
-        .select("id, title, slug, description, duration, price, cover_image_url, accent_color")
+      const columns = "id, title, slug, description, duration, price, cover_image_url, accent_color";
+      // The PostgREST JSON projection is dynamic. Decode the optional marker separately.
+      const projection: string = orgData.id === MARKETPLACE_ORG_ID
+        ? columns + ", platform_edition:landing_content->platform_edition"
+        : columns;
+      const { data: coursesData } = await supabase.from("courses")
+        .select(projection)
         .eq("organization_id", orgData.id)
         .eq("is_published", true)
         .eq("hidden_from_catalog", false)
         .order("catalog_order", { ascending: true });
 
-      setCourses((coursesData as Course[]) || []);
+      if (cancelled) return;
+      const visible = await currentCatalogEditions(orgData.id, (coursesData as unknown as Course[]) || []);
+      if (cancelled) return;
+      setCourses(visible);
       setLoading(false);
     })();
+    return () => { cancelled = true; };
   }, [slug]);
 
   const filteredCourses = useMemo(() => {

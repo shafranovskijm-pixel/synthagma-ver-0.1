@@ -159,6 +159,7 @@ export function AdminMarketplaceManager() {
         <TabsContent value="catalog" className="space-y-4">
           <AdminMarketplaceCatalogTab
             h={h}
+            rules={valRules}
             validation={validation}
             onReview={handleReview}
             selectedCourses={selectedCourses}

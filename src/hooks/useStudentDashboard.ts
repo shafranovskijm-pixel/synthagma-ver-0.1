@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { useStudentDashboardSnapshot } from "@/hooks/useStudentDashboardSnapshot";
 import { fetchCourseLibraryShell } from "@/api/courseLibrary";
+import { currentCatalogEditions } from "@/lib/platformCatalogEditions";
 
 
 export interface StudentCourse {
@@ -524,7 +525,8 @@ export function useStudentDashboard() {
         ]);
         if (!current()) return;
         if (coursesRes.error || catsRes.error || pendingRequestsRes.error) throw coursesRes.error || catsRes.error || pendingRequestsRes.error;
-        const allOrgCourses = coursesRes.data || [];
+        const allOrgCourses = await currentCatalogEditions(effectiveOrgId, coursesRes.data || []);
+        if (!current()) return;
         const cats = (catsRes.data || []).filter((c: any) => !c.hidden_from_catalog);
         const hiddenCategoryIds = new Set((catsRes.data || []).filter((c: any) => c.hidden_from_catalog).map((c: any) => c.id));
         const pendingRequests = new Set((pendingRequestsRes.data || []).map(r => r.course_id));
