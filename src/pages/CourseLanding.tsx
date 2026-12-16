@@ -25,6 +25,7 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { getEnrollmentConfig } from "@/lib/landing-enrollment";
 import { captureLeadSource, getLeadTracking } from "@/lib/leadTracking";
 import { getCourseLandingPresentation } from "@/lib/platformCourseCatalog";
+import { resolveCourseLanding } from "@/lib/courseLandingRoute";
 import { courseInquiryExtra, courseInquiryNotificationHasWarning, coursePricingChoices, coursePricingLabel, selectedCoursePricing } from "@/lib/courseLandingInquiry";
 
 interface CourseData {
@@ -82,6 +83,7 @@ export default function CourseLanding() {
   const [orgName, setOrgName] = useState("");
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [promoDiscount, setPromoDiscount] = useState<{ value: number; type: string } | null>(null);
   const [promoChecking, setPromoChecking] = useState(false);
@@ -131,46 +133,29 @@ export default function CourseLanding() {
     const scope = requestScope.current;
     const current = () => requestMounted.current && requestScope.current === scope;
     setLoading(true);
+    setLoadError("");
+    setCourse(null);
     try {
-      let query = supabase
-        .from("courses")
-        .select("id, title, description, duration, price, cover_image_url, landing_content, organization_id, accent_color, slug, require_enrollment_approval")
-        .eq("is_published", true);
-
-      if (slug) query = query.eq("slug", slug);
-      else if (courseId) query = query.eq("id", courseId);
-
-      const { data: courseData } = await query.maybeSingle();
+      const resolved = await resolveCourseLanding(courseId, slug, user?.id);
       if (!current()) return;
-      if (!courseData) {
-        toast.error("Курс не найден");
-        navigate(-1);
+      if (!resolved) {
+        setLoadError("Курс по этой ссылке недоступен.");
         return;
       }
-      setCourse(courseData as any);
+      const courseData = resolved.course;
 
       const [lessonsRes, orgRes] = await Promise.all([
         supabase.from("lessons").select("id, title, type, order_index").eq("course_id", courseData.id).order("order_index"),
         supabase.from("organizations").select("name").eq("id", courseData.organization_id).maybeSingle(),
       ]);
       if (!current()) return;
+      setCourse(courseData);
       setLessons(lessonsRes.data || []);
       setOrgName(orgRes.data?.name || "");
-
-      if (user) {
-        const [enrollmentRes, requestRes] = await Promise.all([
-          supabase.from("enrollments").select("id").eq("user_id", user.id).eq("course_id", courseData.id).maybeSingle(),
-          supabase.from("enrollment_requests").select("id").eq("user_id", user.id).eq("course_id", courseData.id).eq("status", "pending").maybeSingle(),
-        ]);
-        if (!current()) return;
-        setIsEnrolled(!!enrollmentRes.data);
-        setHasPendingRequest(!!requestRes.data);
-      } else {
-        setIsEnrolled(false);
-        setHasPendingRequest(false);
-      }
-    } catch (e) {
-      console.error(e);
+      setIsEnrolled(resolved.enrolled);
+      setHasPendingRequest(resolved.pending);
+    } catch {
+      if (current()) setLoadError("Не удалось загрузить курс. Попробуйте ещё раз.");
     } finally {
       if (current()) setLoading(false);
     }
@@ -402,7 +387,13 @@ export default function CourseLanding() {
     );
   }
 
-  if (!course) return null;
+  if (!course) return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
+      <p role="alert">{loadError || "Курс недоступен."}</p>
+      <Button onClick={() => void loadCourse()}>Повторить загрузку</Button>
+      <Button variant="ghost" onClick={() => navigate(-1)}>Назад</Button>
+    </div>
+  );
 
   const externalUrl = landingContent?.external_url;
   if (externalUrl) {
@@ -542,7 +533,7 @@ export default function CourseLanding() {
   const metaDescription = seoData.meta_description || (course.description ? course.description.substring(0, 160) : `Курс «${course.title}» от ${orgName}`);
   const metaKeywords = seoData.keywords || "";
   const ogImage = seoData.og_image_url || course.cover_image_url || "";
-  const canonicalUrl = seoData.canonical_url || `${getBaseUrl()}/c/${course.slug || courseId}`;
+  const canonicalUrl = seoData.canonical_url || `${getBaseUrl()}/c/${course.slug || course.id}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
