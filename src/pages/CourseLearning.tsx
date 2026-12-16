@@ -1,3 +1,4 @@
+import { LessonQuestion } from "@/components/course-learning/LessonQuestion";
 import { ManagedRtnCourseTest } from "@/components/course-learning/ManagedRtnCourseTest";
 import { AtlasNavigation, AtlasWelcome, AtlasDiagram } from "@/components/course-learning/atlas/Atlas";
 import { atlasScope } from "@/components/course-learning/atlas/atlasCourse";
@@ -619,6 +620,14 @@ const CourseLearning = () => {
               <LessonAttachments attachments={lessonAttachments[currentLesson.id]} onPreview={openMaterial} />
             )}
               </>
+            )}
+            {practiceLearner && practiceScope && !libraryOpen && !workbookOpen && !Capacitor.isNativePlatform() &&
+              !isTestActive && !testSubmitting && !testPhotoChallenge && !managedRtnBridge?.blockOrdinaryTest &&
+              currentLesson && currentLesson.course_id === courseId && practiceScope.courseId === courseId &&
+              isLessonAccessible(currentLessonIndex) && (
+              <LessonQuestion key={learningChildKey} studentId={practiceScope.userId} onOpen={pauseForAtlas}
+                context={{ organizationId: practiceScope.organizationId, course: { id: practiceScope.courseId, title: course.title },
+                  lesson: { id: currentLesson.id, title: currentLesson.title } }} />
             )}
             {!libraryOpen && !isAdminView && !isOfflineMode && user && courseId && learningRun && (
               <TestAttemptHistory key={historyKey} userId={user.id} courseId={courseId} enrollmentId={learningRun.enrollmentId} learningEpoch={learningRun.epoch} isCurrent={historyIsCurrent} onProgressReset={onLearningProgressReset} />

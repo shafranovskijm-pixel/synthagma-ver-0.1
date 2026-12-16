@@ -1,5 +1,7 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, MessageCircle, X } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { CourseSelector, useStudentRecipient } from "./studentCourseChoices";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { supportChatInvocationHeaders } from "./invokeSupportChat";
@@ -17,11 +19,18 @@ import {
   type SupportView,
 } from "@/components/support/utils";
 
+const StudentOrgChat = lazy(() => import("@/components/student/StudentOrgChat")
+  .then(({ StudentOrgChat }) => ({ default: StudentOrgChat })));
+
 function SupportChatWidgetInner() {
-  const { user } = useAuth();
+  const { user, userRole, authError } = useAuth();
+  const student = userRole === "student" && !authError && !Capacitor.isNativePlatform() ? user?.id : undefined;
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<SupportView>("home");
+  const [view, setView] = useState<SupportView | "course">("home");
+  const [techCourse, setTechCourse] = useState("");
+  const { recipient } = useStudentRecipient(open && view === "chat" ? student : undefined);
+  const techCourseId = recipient?.courses.find(course => course.id === techCourse)?.id;
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -39,6 +48,7 @@ function SupportChatWidgetInner() {
   const { theme } = useChatTheme();
 
   const closeChat = useCallback(() => {
+    setTechCourse("");
     setOpen(false);
     setNeedsGuestInfo(false);
   }, []);
@@ -51,11 +61,49 @@ function SupportChatWidgetInner() {
     location.pathname.startsWith("/course-learning/") ||
     /^\/course\/[^/]+\/learn/.test(location.pathname);
 
+  const [answers, setAnswers] = useState(0);
   useEffect(() => {
-    const handler = () => setOpen(true);
+    if (!student || hidden) { setAnswers(0); return; }
+    let revision = 0;
+    const refresh = async () => {
+      const current = ++revision;
+      const { count, error } = await supabase.from("org_student_messages")
+        .select("id", { count: "exact", head: true }).eq("student_user_id", student)
+        .neq("sender_user_id", student).eq("is_read", false);
+      if (current === revision && !error) setAnswers(count ?? 0);
+    };
+    // One read receipt may update many rows in Realtime. Recount only once per burst.
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden) timer = window.setTimeout(() => void refresh(), 250);
+    };
+    const channel = supabase.channel(`student-answers-${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "org_student_messages",
+        filter: `student_user_id=eq.${student}` }, schedule)
+      .subscribe();
+    window.addEventListener("student-answers-read", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    void refresh();
+    return () => {
+      ++revision;
+      window.clearTimeout(timer);
+      window.removeEventListener("student-answers-read", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+      void supabase.removeChannel(channel);
+    };
+  }, [student, hidden]);
+
+  const openChat = useCallback(() => {
+    setView(student || !messages.length ? "home" : "chat");
+    setOpen(true);
+  }, [student, messages.length]);
+
+  useEffect(() => {
+    const handler = openChat;
     window.addEventListener("open-support-chat", handler);
     return () => window.removeEventListener("open-support-chat", handler);
-  }, []);
+  }, [openChat]);
 
   const loadHistory = useCallback(async (convId: string): Promise<'loaded' | 'denied' | 'unavailable' | 'stale'> => {
     const sequence = ++historySequenceRef.current;
@@ -73,7 +121,7 @@ function SupportChatWidgetInner() {
     setStatus(data.status as SupportStatus);
     setUnread(data.unread_for_user ?? 0);
     return 'loaded';
-  }, [user]);
+  }, [user?.id]);
 
   // A changed Auth identity remounts this inner scope; no guest/other-user pointer or pending reply is inherited.
   useEffect(() => {
@@ -99,7 +147,7 @@ function SupportChatWidgetInner() {
       }
     })().catch(() => { /* Temporary transport failure keeps the stored capability for a later retry. */ });
     return () => { cancelled = true; };
-  }, [user, loadHistory]);
+  }, [user?.id, loadHistory]);
 
   // Anonymous Postgres subscriptions have no guest-token authorization. Use the same protected history endpoint while visible.
   useEffect(() => {
@@ -121,7 +169,7 @@ function SupportChatWidgetInner() {
       }, (payload) => {
         const newMsg = payload.new as SupportMessage;
         setMessages(prev => prev.find(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
-        if (!open && newMsg.role !== "user") setUnread(u => u + 1);
+        if ((!open || view !== "chat") && newMsg.role !== "user") setUnread(u => u + 1);
       })
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "support_conversations",
@@ -132,7 +180,7 @@ function SupportChatWidgetInner() {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [conversationId, open, user]);
+  }, [conversationId, open, user, view]);
 
   // Auto-scroll on new message (только при изменении кол-ва сообщений)
   useEffect(() => {
@@ -152,11 +200,6 @@ function SupportChatWidgetInner() {
       }
     }
   }, [open, view, conversationId, unread, user]);
-
-  // If we have history → open straight into chat-view
-  useEffect(() => {
-    if (open && messages.length > 0) setView("chat");
-  }, [open, messages.length]);
 
   const handleSend = useCallback(async (override?: string) => {
     const text = (override ?? input).trim();
@@ -180,7 +223,8 @@ function SupportChatWidgetInner() {
           conversationId,
           guestToken: user ? undefined : getGuestToken(),
           message: text,
-          source: detectSource(location.pathname),
+          source: student ? "student" : detectSource(location.pathname),
+          courseId: techCourseId,
           guestName: guestName || undefined,
           guestEmail: guestContact?.includes("@") ? guestContact : undefined,
           guestPhone: guestContact && !guestContact.includes("@") ? guestContact : undefined,
@@ -205,7 +249,7 @@ function SupportChatWidgetInner() {
     } finally {
       if (activeRef.current) setIsLoading(false);
     }
-  }, [input, isLoading, conversationId, user, location.pathname, guestName, guestContact, loadHistory]);
+  }, [input, isLoading, conversationId, user, location.pathname, guestName, guestContact, loadHistory, student, techCourseId]);
 
   const requestOperator = useCallback(() => {
     if (!user && (!guestName || !guestContact)) {
@@ -223,7 +267,7 @@ function SupportChatWidgetInner() {
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openChat}
           className={cn(
             "support-chat-scope",
             "fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full",
@@ -237,9 +281,9 @@ function SupportChatWidgetInner() {
           aria-label="Открыть чат поддержки"
         >
           <MessageCircle className="h-5 w-5" />
-          {unread > 0 && (
+          {unread + answers > 0 && (
             <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shadow-md">
-              {unread > 9 ? "9+" : unread}
+              {unread + answers > 9 ? "9+" : unread + answers}
             </span>
           )}
         </button>
@@ -262,11 +306,30 @@ function SupportChatWidgetInner() {
             } as React.CSSProperties),
           }}
         >
-          {view === "home" ? (
+          {view === "course" && student ? (
+            <>
+              <div className="flex shrink-0 items-center justify-between bg-primary p-2 text-primary-foreground"
+                style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+                <button type="button" className="rounded-full p-2 hover:bg-white/10" onClick={() => setView("home")} aria-label="Назад">
+                  <ArrowLeft className="size-5"/>
+                </button>
+                <h2 className="text-sm font-semibold">Вопрос по курсу</h2>
+                <button type="button" className="rounded-full p-2 hover:bg-white/10" onClick={closeChat} aria-label="Закрыть чат">
+                  <X className="size-5"/>
+                </button>
+              </div>
+              <Suspense fallback={<p role="status" className="p-4">Открываем чат…</p>}>
+                <StudentOrgChat studentUserId={student} question />
+              </Suspense>
+            </>
+          ) : view !== "chat" ? (
             <HomeView
               onClose={closeChat}
               onWrite={() => setView("chat")}
               hasHistory={messages.length > 0}
+              onQuestion={student ? () => setView("course") : undefined}
+              unreadAnswers={answers}
+              unreadSupport={unread}
               messages={messages}
               status={status}
             />
@@ -274,6 +337,12 @@ function SupportChatWidgetInner() {
             <ChatView
               onClose={closeChat}
               onBack={() => setView("home")}
+              contextPicker={recipient && recipient.courses.length > 1 && (
+                <div className="shrink-0 border-b px-3 py-2">
+                  <CourseSelector courses={recipient.courses} value={techCourseId ?? ""} onChange={setTechCourse}
+                    required={false} disabled={isLoading} />
+                </div>
+              )}
               messages={messages}
               isLoading={isLoading}
               status={status}

@@ -166,7 +166,7 @@ export default function OrgPageLayout({ title, icon: Icon, children }: OrgPageLa
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div className="hover:scale-105 transition-transform">
-                      <OrgNotifications organizationId={organizationId} />
+                      <OrgNotifications organizationId={organizationId} orgChats={d.orgChats} />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent>Уведомления</TooltipContent>

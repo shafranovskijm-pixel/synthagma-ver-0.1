@@ -1,4 +1,6 @@
-import { AccessError, checked, readObject, accessErrorResponse } from '../_shared/privileged-access.ts';
+import { AccessError, checked, readObject, accessErrorResponse, requireUuid } from '../_shared/privileged-access.ts';
+import { platformStudentContext, routeStudentMessage } from "./student-routing.ts";
+import { capCodePoints } from "../_shared/telegram-html.ts";
 import { requireSupportPrincipal, requireSupportConversation } from './authorization.ts';
 import { DSR_SUPPORT_CONTEXT } from "../_shared/data-subject-deadline-rules.ts";
 import { STUDENT_QUOTA_SUPPORT_CONTEXT } from "../_shared/student-quota-rules.ts";
@@ -41,7 +43,12 @@ ${DSR_SUPPORT_CONTEXT}
 Если пользователь просит «оператора», «человека», «жалобу», или вопрос требует ручного вмешательства (вернуть оплату, разблокировать аккаунт, исправить данные), ответь короткой подсказкой: «Передаю ваш вопрос оператору поддержки. Он ответит здесь же в чате».`;
 
 interface RequestBody {
-  action?: 'send' | 'history';
+  action?: 'send' | 'history' | 'course_message' | 'notify_student_attachment' | 'telegram_info';
+  organizationId?: string;
+  courseId?: string;
+  lessonId?: string;
+  requestId?: string;
+  messageId?: string;
   conversationId?: string;
   guestToken?: string;
   message?: string;
@@ -161,8 +168,37 @@ serve(async (req) => {
 
     const body = await readObject(req) as RequestBody;
     const action = body.action ?? 'send';
-    if (action !== 'send' && action !== 'history') throw new AccessError(400, 'Некорректный запрос.');
+    const school = action === 'course_message' || action === 'notify_student_attachment' || action === 'telegram_info';
+    if (!school && action !== 'send' && action !== 'history') throw new AccessError(400, 'Некорректный запрос.');
     const principal = await requireSupportPrincipal(req, supabase, Deno.env.get('SUPABASE_ANON_KEY') ?? '', body.guestToken);
+    if (school) {
+      if (!principal.userId || body.conversationId != null) throw new AccessError(403, 'Требуется личный кабинет ученика.');
+      const signed = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: req.headers.get('Authorization')! } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      if (action === 'telegram_info') {
+        const organizationId = requireUuid(body.organizationId, 'идентификатор организации');
+        if (checked(await signed.rpc('can_access_organization', {
+          _organization_id: organizationId, _permission: 'settings.write',
+        })) !== true) throw new AccessError(403, 'Недостаточно прав.');
+        const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
+        const info = token && await fetch(`https://api.telegram.org/bot${token}/getMe`, {
+          signal: AbortSignal.timeout(5000),
+        }).then(res => res.ok ? res.json() : null).catch(() => null);
+        const username = info?.ok === true && info.result?.is_bot === true && info.result.username;
+        if (typeof username !== 'string' || !/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+          throw new AccessError(503, 'Имя бота временно недоступно.');
+        }
+        return new Response(JSON.stringify({ username }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        });
+      }
+      const result = await routeStudentMessage(supabase, signed, principal.userId, body, action === 'notify_student_attachment');
+      return new Response(JSON.stringify(result), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
     let conversationId = body.conversationId;
     let conv: { id: string; status: string; telegram_topic_id: number | null; ai_failures_count: number } | null = null;
     if (conversationId != null || action === 'history') {
@@ -207,26 +243,30 @@ serve(async (req) => {
 
     // Записываем сообщение пользователя
     const currentMessageId = crypto.randomUUID();
-    await supabase.from("support_messages").insert({
+    const context = userId && body.source === "student"
+      ? await platformStudentContext(supabase, userId, body) : null;
+    const studentText = context?.topic ? context.topic + "\n\n" + body.message : body.message;
+    const { error: saveError } = await supabase.from("support_messages").insert({
       id: currentMessageId,
       conversation_id: conversationId,
       role: "user",
-      content: body.message,
+      content: studentText,
       sender_user_id: userId,
       sender_name: userLabel,
     });
 
+    if (saveError) throw new AccessError(503, "Не удалось сохранить сообщение.");
     // Дублируем в Telegram
     const tgContact = body.guestEmail || body.guestPhone || undefined;
     const tgUser = await sendToTelegramTopic(
       conv.telegram_topic_id,
-      body.message,
+      context ? capCodePoints(context.header + "\n\n" + body.message, 4030) : body.message,
       conversationId!,
       true,
       userLabel,
       body.source,
       tgContact
-    );
+    ).catch(() => null);
     if (tgUser?.topic_id && !conv.telegram_topic_id) {
       await supabase.from("support_conversations")
         .update({ telegram_topic_id: tgUser.topic_id })
@@ -329,10 +369,7 @@ serve(async (req) => {
 
   } catch (error) {
     if (error instanceof AccessError) return accessErrorResponse(error, corsHeaders);
-    const msg = error instanceof Error ? error.message : "Unknown";
-    console.error("support-chat error:", msg);
-    return new Response(JSON.stringify({ error: msg }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    console.error("[support-chat] request failed");
+    return accessErrorResponse(error, corsHeaders);
   }
 });

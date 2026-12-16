@@ -11,6 +11,7 @@ const MIN_REMAINING_MS = 5_000;
 
 serve(async () => {
   const startTime = Date.now();
+  const supportChat = Deno.env.get("TELEGRAM_SUPPORT_CHAT_ID")?.trim();
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
   if (!botToken) {
     return new Response(JSON.stringify({ error: "TELEGRAM_BOT_TOKEN missing" }), { status: 500, headers: corsHeaders });
@@ -43,7 +44,7 @@ serve(async () => {
     });
     const data = await resp.json();
     if (!data.ok) {
-      console.error("getUpdates error:", data);
+      console.error("getUpdates failed");
       break;
     }
     const updates = data.result ?? [];
@@ -51,9 +52,19 @@ serve(async () => {
 
     for (const u of updates) {
       const msg = u.message;
-      if (!msg || !msg.message_thread_id || !msg.text) continue;
-      // Игнорируем сообщения от самого бота (зеркала)
-      if (msg.from?.is_bot) continue;
+      if (!msg?.text || msg.from?.is_bot) continue;
+      // Private onboarding only. Never echo IDs into a group or accept a private message as an operator reply.
+      if (msg.chat?.type === "private" && msg.chat.id === msg.from?.id &&
+          Number.isSafeInteger(msg.chat.id) && msg.chat.id > 0 && /^\/start(?: sintagma)?$/.test(msg.text.trim())) {
+        const ok = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(4500),
+          body: JSON.stringify({ chat_id: msg.chat.id, parse_mode: "HTML",
+            text: "Ваш Chat ID: <code>" + msg.chat.id + "</code>\nСкопируйте число в настройках Telegram в СИНТАГМЕ, включите уведомления и нажмите «Сохранить»." }),
+        }).then(r => r.ok).catch(() => false);
+        if (!ok) console.warn("Telegram onboarding reply unavailable");
+        continue;
+      }
+      if (!supportChat || String(msg.chat?.id) !== supportChat || !msg.message_thread_id) continue;
       // Игнорируем сообщения с эмодзи-префиксами (наши собственные дубликаты)
       if (msg.text.startsWith("👤 ") || msg.text.startsWith("🤖 ") || msg.text.startsWith("⚠️ ")) continue;
 

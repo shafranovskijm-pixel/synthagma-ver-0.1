@@ -4,6 +4,7 @@ import { MessageCircle, Search, ArrowLeft, Shield, Plus, UserPlus, X, Users } fr
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { StudentTelegramInvite } from "./StudentTelegramInvite";
 import { ChatTab } from "@/components/organization/student-detail/ChatTab";
 import { AdminChatDialog } from "@/components/organization/AdminChatDialog";
 import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
@@ -153,7 +154,6 @@ export function OrgChatsTab() {
 
   const handleSelectStudent = (studentId: string, name?: string) => {
     openChat(studentId);
-    setTimeout(() => d.orgChats.refresh(), 1500);
   };
 
   const handleSelectAdminChat = () => openChat("admin");
@@ -368,6 +368,9 @@ export function OrgChatsTab() {
     }
   }
 
+  const telegramInvite = organizationId && currentUserId && activeSection === "chats" && conversations.some(c => c.unreadCount > 0)
+    ? <div className="mb-2"><StudentTelegramInvite organizationId={organizationId} actorId={currentUserId} /></div> : null;
+
   // Mobile: horizontal tabs
   if (isMobile) {
     return (
@@ -388,6 +391,7 @@ export function OrgChatsTab() {
               </Button>
             ))}
           </div>
+          {telegramInvite}
           <div className="min-h-[400px]">{renderContent()}</div>
         </div>
         <Dialog open={showNewChatDialog} onOpenChange={setShowNewChatDialog}>
@@ -416,6 +420,7 @@ export function OrgChatsTab() {
 
   return (
     <>
+      {telegramInvite}
       <div className="flex min-h-[300px] border border-border rounded-xl overflow-hidden bg-card">
         <ChatSidebar activeSection={activeSection} onSectionChange={setActiveSection} userName={userName} avatarUrl={userAvatar} />
         <div className="flex-1 overflow-hidden p-4">{renderContent()}</div>
