@@ -18,6 +18,9 @@ import {
   normalizeLessonsFromDB, importFiles, generateAIContent, createFallbackSlides,
 } from "./useCourseBuilderHelpers";
 
+type OutlineTopic = { type: "text" | "test" | "practice"; title: string; description?: string };
+type Outline = { topics: OutlineTopic[]; revision: number; title: string; description: string };
+
 export function useCourseBuilder(propCourseId?: string) {
   const navigate = useNavigate();
   const { courseId: paramCourseId } = useParams();
@@ -28,6 +31,10 @@ export function useCourseBuilder(propCourseId?: string) {
   const [courseDescription, setCourseDescription] = useBuilderState(builderContext, "");
   const [lessons, setLessonState] = useBuilderState<Lesson[]>(builderContext, []);
   const [modules, setModules] = useBuilderState<CourseModule[]>(builderContext, []);
+  const [isDraft, setIsDraft] = useBuilderState(builderContext, !externalCourseId);
+  const [outline, setOutline] = useBuilderState<Outline | null>(builderContext, null);
+  const pendingOutline = useRef<{ context: typeof builderContext; courseId: string } | null>(null);
+  const outlineBusy = useRef<typeof builderContext | null>(null);
   const [isGenerating, setIsGenerating] = useBuilderState(builderContext, false);
   const [isSaving, setIsSaving] = useBuilderState(builderContext, false);
   const [isLoading, setIsLoading] = useBuilderState(builderContext, true);
@@ -222,6 +229,7 @@ export function useCourseBuilder(propCourseId?: string) {
         setSubscriptionPlan('free');
 
         if (course) {
+          setIsDraft(course.is_published === false);
           setCourseTitle(course.title);
           setCourseDescription(course.description || "");
         }
@@ -558,25 +566,57 @@ export function useCourseBuilder(propCourseId?: string) {
   const collapseAllModules = () => setModules(prev => prev.map(m => ({ ...m, collapsed: true })));
   const expandAllModules = () => setModules(prev => prev.map(m => ({ ...m, collapsed: false })));
 
+  const canPlan = isDataLoaded && !!organizationId && !scopeError && isDraft && !lessons.length
+    && !isSaving && !isImporting && !persistedLessonIdsRef.current?.ids.size;
+  const unchanged = (plan: Outline) => builderContext.isCurrent() && canPlan
+    && !latestStateRef.current.lessons.length && localRevisionRef.current === plan.revision
+    && latestStateRef.current.courseTitle === plan.title && latestStateRef.current.courseDescription === plan.description;
+  const isEmptyDraft = async (id: string) => {
+    const { data, error } = await supabase.from("courses").select("id,is_published,lessons(count)")
+      .eq("id", id).eq("organization_id", organizationId!).single();
+    return !error && data?.id === id && data.is_published === false && data.lessons?.[0]?.count === 0;
+  };
+  const unavailable = "План можно добавить только в пустой черновик. Для готового курса выберите проверку заполнения.";
+
   const handleGenerateStructure = async (customSystemPrompt?: string) => {
-    if (!builderContext.isCurrent()) return;
+    if (!builderContext.isCurrent() || outlineBusy.current === builderContext || outline) return;
+    if (!canPlan) { toast.info(unavailable); return; }
     if (!courseTitle.trim()) { toast.error("Введите название курса"); return; }
-    if (!(await aiLimit.checkAndNotify())) return;
-    if (!builderContext.isCurrent()) return;
+    const plan: Outline = { topics: [], revision: localRevisionRef.current, title: courseTitle, description: courseDescription };
+    outlineBusy.current = builderContext;
     setIsGenerating(true);
     try {
+      if (courseId && !(await isEmptyDraft(courseId))) throw new Error(unavailable);
+      if (!unchanged(plan) || !(await aiLimit.checkAndNotify()) || !unchanged(plan)) return;
       await aiLimit.increment();
-      if (!builderContext.isCurrent()) return;
+      if (!unchanged(plan)) return;
       const body: Record<string, unknown> = { title: courseTitle, description: courseDescription };
-      if (customSystemPrompt && customSystemPrompt.trim()) body.customSystemPrompt = customSystemPrompt.trim();
+      if (customSystemPrompt?.trim()) body.customSystemPrompt = customSystemPrompt.trim();
       const { data, error } = await safeInvoke<any>("generate-course-structure", { body });
       if (!builderContext.isCurrent()) return;
-      if (error) throw new Error(error.message || "Ошибка генерации");
-      if (!data.success) throw new Error(data.error || "Ошибка генерации структуры");
+      if (!unchanged(plan)) throw new Error("Курс изменился. План не добавлен.");
+      if (error || !data?.success || !Array.isArray(data.lessons)) throw new Error("Не удалось составить план");
+      plan.topics = data.lessons.filter((topic: OutlineTopic) => typeof topic?.title === "string" && topic.title.trim()
+        && ["text", "practice", "test"].includes(topic.type));
+      if (!plan.topics.length) throw new Error("ИИ не вернул названия тем");
+      setOutline(plan);
+    } catch (error) {
+      if (builderContext.isCurrent()) toast.error(error instanceof Error ? error.message : "Ошибка генерации");
+    } finally {
+      if (outlineBusy.current === builderContext) outlineBusy.current = null;
+      setIsGenerating(false);
+    }
+  };
 
-      // Гарантируем наличие модуля — иначе уроки не отрисуются в сайдбаре (он показывает только уроки внутри модулей).
+  const acceptOutline = async () => {
+    if (!outline || !builderContext.isCurrent() || outlineBusy.current === builderContext) return;
+    outlineBusy.current = builderContext;
+    setOutline(null);
+    setIsGenerating(true);
+    try {
+      if (!unchanged(outline)) throw new Error(unavailable);
       const cId = await ensureCourseId();
-      if (!builderContext.isCurrent()) return;
+      if (!cId || !unchanged(outline) || !(await isEmptyDraft(cId)) || !unchanged(outline)) throw new Error(unavailable);
       let targetModuleId: string | null = null;
       if (modules.length > 0) {
         targetModuleId = [...modules].sort((a, b) => a.order_index - b.order_index)[0].id;
@@ -593,29 +633,30 @@ export function useCourseBuilder(propCourseId?: string) {
         setModules(prev => [...prev, { id: m.id, course_id: m.course_id, title: m.title, order_index: m.order_index, collapsed: false }]);
       }
 
-      const generatedLessons: Lesson[] = (data.lessons || []).map((l: any) => ({
-        id: crypto.randomUUID(),
-        type: l.type as LessonType,
-        title: l.title,
-        content: l.type === "text" || l.type === "test" ? (l.description || "") : "",
-        expanded: false,
-        blocks: l.type === "text" ? [] : undefined,
-        module_id: targetModuleId,
+      if (!unchanged(outline)) throw new Error(unavailable);
+      const generated: Lesson[] = outline.topics.map(topic => ({
+        id: crypto.randomUUID(), title: topic.title.trim(), type: topic.type, expanded: false,
+        content: "", blocks: topic.type === "test" ? undefined : [], module_id: targetModuleId,
       }));
-      if (generatedLessons.length > 0) {
-        setLessons(prev => [...prev, ...generatedLessons]);
-        toast.success(`Добавлено ${generatedLessons.length} уроков`);
-        markAsChanged();
-        setTimeout(() => { if (builderContext.isCurrent()) void saveCourseRef.current(true, false); }, 500);
-      } else {
-        toast.error("AI не вернул уроки");
-      }
-    } catch (error: unknown) { if (builderContext.isCurrent()) toast.error(error instanceof Error ? error.message : "Ошибка генерации"); }
-    finally { setIsGenerating(false); }
+      pendingOutline.current = { context: builderContext, courseId: cId };
+      setLessons(prev => prev.length ? prev : generated);
+      setActiveLessonId(generated[0].id);
+      markAsChanged();
+      toast.success("План добавлен в черновик. Заполните занятия и тесты перед публикацией.");
+    } catch (error) {
+      if (builderContext.isCurrent()) toast.error(error instanceof Error ? error.message : "Не удалось добавить план");
+    } finally {
+      if (outlineBusy.current === builderContext) outlineBusy.current = null;
+      setIsGenerating(false);
+    }
   };
 
   const handleAIGenerate = async (type: AIGenerateType, prompt: string) => {
     if (!builderContext.isCurrent()) return;
+    if (!isDraft && (type === "video" || type === "test")) {
+      toast.info(type === "test" ? "Добавьте тест через «Занятие» и заполните вопросы в редакторе." : "Добавьте видео через «Занятие» и укажите файл или ссылку.");
+      return;
+    }
     if (!(await aiLimit.checkAndNotify())) return;
     if (!builderContext.isCurrent()) return;
     const lessonTypeMap: Record<AIGenerateType, LessonType> = { audio: "audio", slides: "slider", video: "video", image: "image", test: "test" };
@@ -625,8 +666,12 @@ export function useCourseBuilder(propCourseId?: string) {
     if (!builderContext.isCurrent()) return;
     await aiLimit.increment();
     if (!builderContext.isCurrent()) return;
+    const draftVideo = isDraft && type === "video" && (newLesson.thumbnailUrl || newLesson.videoScript);
+    if (!draftVideo && (!newLesson.content?.trim() || newLesson.content.startsWith("blob:") || ["[]", "{}", "null"].includes(newLesson.content.trim()))) {
+      toast.error("ИИ не вернул материал. Занятие не добавлено.");
+      return;
+    }
     setLessons(prev => [...prev, newLesson]); markAsChanged();
-    setTimeout(() => { if (builderContext.isCurrent()) void saveCourseRef.current(true, false); }, 500);
   };
 
   const updateLesson = useCallback((id: string, updates: Partial<Lesson>) => {
@@ -770,6 +815,9 @@ export function useCourseBuilder(propCourseId?: string) {
         for (const id of foundIds) baseline.ids.add(id);
         for (const id of attemptedIds) uncertainIds.delete(id);
       }
+      const planning = pendingOutline.current?.context === builderContext && pendingOutline.current.courseId === savedCourseId;
+      if (planning && !(await isEmptyDraft(savedCourseId))) throw new Error(unavailable);
+      if (!current()) return false;
       const currentLessonIds = new Set(lessons.map(lesson => lesson.id));
       const removedKnownIds = [...baseline.ids].filter(id => !currentLessonIds.has(id));
       const { data: savedHead, error: headError } = await supabase.from("courses")
@@ -809,6 +857,9 @@ export function useCourseBuilder(propCourseId?: string) {
           .filter(({ l }) => l.__contentLoaded === false)
           .map(({ l, i }) => baseRow(l, i));
 
+        // A second tab may have published or filled the draft since preview.
+        if (planning && !(await isEmptyDraft(savedCourseId))) throw new Error(unavailable);
+        if (!current()) return false;
         for (const row of [...lessonsWithContent, ...lessonsMetaOnly]) if (!baseline.ids.has(row.id)) uncertainIds.add(row.id);
         const upsertResults = await Promise.allSettled([
           lessonsWithContent.length > 0
@@ -830,6 +881,8 @@ export function useCourseBuilder(propCourseId?: string) {
         if (rejectedBatch?.status === "rejected") throw rejectedBatch.reason;
         const failedBatch = upsertResults.find(result => result.status === "fulfilled" && result.value.error);
         if (failedBatch?.status === "fulfilled") throw failedBatch.value.error;
+
+        if (planning) pendingOutline.current = null;
 
         // Параллельная обработка тестовых вопросов и вложений для скорости
         const testOps: Promise<unknown>[] = [];
@@ -865,6 +918,7 @@ export function useCourseBuilder(propCourseId?: string) {
         if (failed) throw new Error("Не все вопросы или вложения сохранены. Повторите сохранение.");
       }
       if (!current()) return false;
+      if (planning) pendingOutline.current = null;
       persistedLessonIdsRef.current = { context: builderContext, courseId: savedCourseId, ids: currentLessonIds };
       if (revision !== localRevisionRef.current) {
         failedSaveRef.current = { context: builderContext, revision: localRevisionRef.current };
@@ -902,6 +956,10 @@ export function useCourseBuilder(propCourseId?: string) {
 
   const saveSingleLesson = async (lesson: Lesson, orderIndex: number) => {
     if (!builderContext.isCurrent() || !isDataLoaded || scopeError || !organizationId || !user || !userRole || savingRef.current === builderContext) return false;
+    if (pendingOutline.current?.context === builderContext) {
+      toast.info("Сначала сохраните план кнопкой «Сохранить курс».");
+      return false;
+    }
     if (lesson.__contentLoaded === false || !latestStateRef.current.lessons.some(row => row === lesson)) return false;
     const revision = localRevisionRef.current;
     const current = () => builderContext.isCurrent() && revision === localRevisionRef.current && latestStateRef.current.lessons.some(row => row === lesson);
@@ -942,6 +1000,7 @@ export function useCourseBuilder(propCourseId?: string) {
     fileInputRef, markAsChanged, updateLessons, autoSaveStatus,
     handleBackClick, handleSaveAndExit, handleExitWithoutSave, handleFileImport,
     addLesson, handleGenerateStructure, handleAIGenerate,
+    canPlan, outline, acceptOutline, cancelOutline: () => setOutline(null),
     updateLesson, deleteLesson, toggleLesson,
     sensors, handleDragEnd, saveCourse, saveSingleLesson, organizationId, scopeError,
     activeLessonId, setActiveLessonId, scrollToLesson, expandLesson, loadLessonContent, lessonContentStatus, draftStatus,

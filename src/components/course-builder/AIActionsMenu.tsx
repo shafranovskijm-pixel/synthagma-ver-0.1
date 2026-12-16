@@ -18,6 +18,7 @@ interface Props {
   isGenerating: boolean;
   isReviewing: boolean;
   reviewDisabled: boolean;
+  canPlan: boolean;
   courseId?: string | null;
   onGenerateStructure: (customPrompt?: string) => void | Promise<void>;
   onStartReview: () => void | Promise<void>;
@@ -37,7 +38,7 @@ interface Template {
 }
 
 export function AIActionsMenu({
-  isGenerating, isReviewing, reviewDisabled, courseId,
+  isGenerating, isReviewing, reviewDisabled, courseId, canPlan,
   onGenerateStructure, onStartReview, onGenerateLessonWithPrompt,
 }: Props) {
   const [mode, setMode] = useState<PromptMode>(null);
@@ -145,27 +146,28 @@ export function AIActionsMenu({
               {isGenerating ? "Генерация..." : isReviewing ? "Проверка..." : "AI"}
               <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </span>
-            <span className="text-[10px] text-muted-foreground font-normal">Структура, проверка, свой промпт</span>
+            <span className="text-[10px] text-muted-foreground font-normal">{canPlan ? "План и материалы" : "Проверка и материалы"}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
           <DropdownMenuLabel>Автоматически</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => onGenerateStructure()} disabled={isGenerating}>
+          {canPlan && <DropdownMenuItem onClick={() => onGenerateStructure()} disabled={isGenerating}>
             <Wand2 className="w-4 h-4 mr-2 text-primary" />
             <div className="flex flex-col">
-              <span>AI Структура</span>
-              <span className="text-[11px] text-muted-foreground">По названию и описанию курса</span>
+              <span>Составить план</span>
+              <span className="text-[11px] text-muted-foreground">Предпросмотр тем без учебных материалов</span>
             </div>
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
           <DropdownMenuItem onClick={() => onStartReview()} disabled={isReviewing || reviewDisabled}>
             <SearchCheck className="w-4 h-4 mr-2 text-primary" />
             <div className="flex flex-col">
-              <span>AI Проверка · Beta</span>
-              <span className="text-[11px] text-muted-foreground">Только анализ; нормативные ссылки проверяйте вручную</span>
+              <span>Проверить заполнение</span>
+              <span className="text-[11px] text-muted-foreground">Материалы и вопросы · без изменений</span>
             </div>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>Свой промпт</DropdownMenuLabel>
+          {canPlan && <>
           <DropdownMenuItem onClick={() => openWith("structure")}>
             <Wand2 className="w-4 h-4 mr-2 text-fuchsia-500" />
             <div className="flex flex-col"><span>Промпт для структуры</span><span className="text-[11px] text-muted-foreground">Новый или из шаблона</span></div>
@@ -176,9 +178,10 @@ export function AIActionsMenu({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-64">{renderTemplatesSubmenu("structure")}</DropdownMenuSubContent>
           </DropdownMenuSub>
+          </>}
           <DropdownMenuItem onClick={() => openWith("content")}>
             <FileText className="w-4 h-4 mr-2 text-fuchsia-500" />
-            <div className="flex flex-col"><span>Промпт для содержания</span><span className="text-[11px] text-muted-foreground">Новый или из шаблона</span></div>
+            <div className="flex flex-col"><span>Создать новый урок</span><span className="text-[11px] text-muted-foreground">Новый или из шаблона</span></div>
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className="pl-8">
@@ -197,7 +200,7 @@ export function AIActionsMenu({
             </DialogTitle>
             <DialogDescription>
               {mode === "structure"
-                ? "Вставьте свой системный промпт. AI сгенерирует список уроков по вашим правилам."
+                ? "Вставьте свой системный промпт. Сначала вы увидите план. В нём будут только названия тем."
                 : "Вставьте свой системный промпт и укажите название урока. AI сгенерирует контент по вашим правилам."}
             </DialogDescription>
           </DialogHeader>

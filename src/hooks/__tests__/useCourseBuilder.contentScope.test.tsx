@@ -5,15 +5,16 @@ import type { Lesson } from "@/components/course-builder/LessonTypeConfig";
 interface Query { table: string; operation: string; columns?: string; payload?: any; filters: Record<string, unknown>; terminal?: string }
 const mocks = vi.hoisted(() => ({
   actor: "actor-a", role: "organization", loading: false,
+  limits: { checkAndNotify: vi.fn(), increment: vi.fn() }, invoke: vi.fn(),
   from: vi.fn(), scope: vi.fn(), navigate: vi.fn(), respond: vi.fn(), queries: [] as Query[],
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate, useParams: () => ({}) }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: mocks.actor }, userRole: mocks.role, loading: mocks.loading }) }));
 vi.mock("@/lib/courseImportScope", () => ({ resolveCourseWriteScope: mocks.scope }));
-vi.mock("@/hooks/useAiGenerationLimit", () => ({ useAiGenerationLimit: () => ({}), setAiLimitContext: vi.fn() }));
+vi.mock("@/hooks/useAiGenerationLimit", () => ({ useAiGenerationLimit: () => mocks.limits, setAiLimitContext: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
-vi.mock("@/utils/safeInvoke", () => ({ safeInvoke: vi.fn(), safeFetch: vi.fn() }));
+vi.mock("@/utils/safeInvoke", () => ({ safeInvoke: mocks.invoke, safeFetch: vi.fn() }));
 vi.mock("@/utils/courseBuilderHelpers", () => ({ uploadToStorage: vi.fn() }));
 vi.mock("@/utils/htmlCourseParser", () => ({ isHtmlContent: () => false, parseHtmlCourse: vi.fn() }));
 vi.mock("@/utils/structuredCourseImport", () => ({ isCszStructuredCourseHtml: () => false }));
@@ -441,5 +442,71 @@ describe("save deletion reconciles only the exact known lesson baseline", () => 
     act(() => hook.result.current.deleteLesson(localId)); mocks.respond.mockImplementation(defaultReply);
     await act(async () => { expect(await hook.result.current.saveCourse(true)).toBe(true); });
     expect(writes().filter(q => q.operation === "delete").map(q => q.filters.id)).toEqual([[localId]]);
+  });
+});
+
+describe("AI outlines do not edit existing courses", () => {
+  function draft(published = false) {
+    mocks.limits.checkAndNotify.mockResolvedValue(true);
+    mocks.invoke.mockResolvedValue(ok({ success: true, lessons: [{ type: "text", title: "New topic" }] }));
+    mocks.respond.mockImplementation((q: Query) => {
+      if (q.table === "courses") return ok({ ...defaultReply(q).data, is_published: published, lessons: [{ count: 0 }] });
+      if (q.table === "lessons") return ok([]);
+      if (q.table === "course_modules") return ok([{ id: "module-a", course_id: "course-a", order_index: 0 }]);
+      return defaultReply(q);
+    });
+  }
+
+  it("blocks an existing course before quota checks, including a template", async () => {
+    const hook = await ready();
+    await act(async () => { await hook.result.current.handleGenerateStructure("template"); });
+    expect(mocks.limits.checkAndNotify).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
+  });
+
+  it("also blocks a published course with no lessons", async () => {
+    draft(true);
+    const hook = await ready();
+    expect(hook.result.current.canPlan).toBe(false);
+    await act(async () => { await hook.result.current.handleGenerateStructure(); });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("shows a preview, cancel discards it, accepting an empty draft requires a separate action", async () => {
+    draft();
+    const hook = await ready();
+    await act(async () => { await hook.result.current.handleGenerateStructure(); });
+    expect(hook.result.current.outline?.topics).toHaveLength(1);
+    expect(hook.result.current.lessons).toHaveLength(0);
+    act(() => hook.result.current.cancelOutline());
+    expect(hook.result.current.outline).toBeNull();
+    expect(writes()).toEqual([]);
+    await act(async () => { await hook.result.current.handleGenerateStructure(); });
+    await act(async () => { await hook.result.current.acceptOutline(); });
+    expect(hook.result.current.lessons.map(l => l.title)).toEqual(["New topic"]);
+    expect(hook.result.current.canPlan).toBe(false);
+  });
+
+  it("rechecks publication on the server before accepting a stale preview", async () => {
+    draft();
+    const hook = await ready();
+    await act(async () => { await hook.result.current.handleGenerateStructure(); });
+    expect(hook.result.current.outline?.topics).toHaveLength(1);
+    draft(true);
+    await act(async () => { await hook.result.current.acceptOutline(); });
+    expect(hook.result.current.lessons).toHaveLength(0);
+    expect(writes()).toEqual([]);
+  });
+
+  it("blocks autosave when another tab publishes after accepting the preview", async () => {
+    draft();
+    const hook = await ready();
+    await act(async () => { await hook.result.current.handleGenerateStructure(); });
+    await act(async () => { await hook.result.current.acceptOutline(); });
+    expect(hook.result.current.lessons).toHaveLength(1);
+    draft(true);
+    await act(async () => { expect(await hook.result.current.saveCourse()).toBe(false); });
+    expect(writes()).toEqual([]);
   });
 });
