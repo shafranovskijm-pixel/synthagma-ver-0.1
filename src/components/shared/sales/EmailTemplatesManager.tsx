@@ -244,7 +244,7 @@ export function EmailTemplatesManager({ scope, organizationId }: Props) {
               </div>
               <div className="space-y-1.5">
                 <Label>Ссылка для регистрации</Label>
-                <Input value={singleRegUrl} onChange={(e) => setSingleRegUrl(e.target.value)} placeholder="https://sintagma.com.ru/register?token=..." />
+                <Input value={singleRegUrl} onChange={(e) => setSingleRegUrl(e.target.value)} placeholder="https://синтагма.рф/register?token=..." />
                 <p className="text-[11px] text-muted-foreground">Подставится в {`{{registration_url}}`} (если есть в шаблоне)</p>
               </div>
             </div>

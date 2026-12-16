@@ -1,4 +1,5 @@
 /** Email HTML templates for broadcast mailing — Sintagma platform */
+import { PLATFORM_CONTACTS } from "../../../../supabase/functions/_shared/platform-support-contacts";
 
 const TEAL = "#1AAB9B"; // HSL 174 72% 46% — фирменный Teal/Cyan
 const TEAL_DARK = "#138577";
@@ -9,7 +10,7 @@ const BG = "#F8FAFC";
 const CARD_RADIUS = "16px";
 const FOOTER = `
   <p style="font-size: 11px; color: ${MUTED}; margin: 20px 0 0; text-align: center; line-height: 1.5;">
-    Платформа Sintagma — <a href="https://sintagma.com.ru" style="color: ${MUTED}; text-decoration: underline;">sintagma.com.ru</a><br/>
+    Платформа Sintagma — <a href="${PLATFORM_CONTACTS.website}" style="color: ${MUTED}; text-decoration: underline;">синтагма.рф</a><br/>
     Если вы не хотите получать письма от Sintagma — ответьте на это письмо словом «СТОП».
   </p>
 `;
