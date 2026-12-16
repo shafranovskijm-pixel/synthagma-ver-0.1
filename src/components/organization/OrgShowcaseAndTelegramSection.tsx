@@ -61,17 +61,16 @@ function Showcase({ organizationId, actor }: Props & { actor: string | null }) {
     let active = true;
     (async () => {
       setLoading(true);
-      const { data: org } = await supabase
-        .from("organizations")
-        .select(actor ? "public_slug, telegram_notify_enabled, telegram_notify_chat_id" : "public_slug")
-        .eq("id", organizationId)
-        .maybeSingle();
+      const publicOrg = supabase.from("organizations");
+      const { data: org } = actor
+        ? await publicOrg.select("public_slug, telegram_notify_enabled, telegram_notify_chat_id").eq("id", organizationId).maybeSingle()
+        : await publicOrg.select("public_slug").eq("id", organizationId).maybeSingle();
       if (!active) return;
       if (org) {
         setSlug(org.public_slug || "");
-        if (actor && "telegram_notify_enabled" in org) {
+        if (actor && "telegram_notify_enabled" in org && "telegram_notify_chat_id" in org) {
           const enabled = org.telegram_notify_enabled === true;
-          const id = org.telegram_notify_chat_id?.trim() || "";
+          const id = typeof org.telegram_notify_chat_id === "string" ? org.telegram_notify_chat_id.trim() : "";
           setTgEnabled(enabled);
           setTgChatId(id);
           setSaved({ enabled, id });
