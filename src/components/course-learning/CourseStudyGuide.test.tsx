@@ -1,12 +1,25 @@
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CourseStudyGuide, readStudyGuide } from "./CourseStudyGuide";
+import { CourseStudyGuide, readStudyGuide, preserveStudyGuide } from "./CourseStudyGuide";
 
 const sections = Array.from({length:6},(_,i)=>({title:"Раздел " + i, body:i===5?"Проверка приёмки":"Пояснение",ref:"Документ "+i,url:"https://www.consultant.ru/document/law/"}));
 const guide = {version:1,date:"2026-12-16",heading:"Подготовка",sections,practice:"Сверьте порядок"};
 const content=JSON.stringify({studyGuide:guide});
 afterEach(cleanup);
 describe("CourseStudyGuide",()=>{
+  it("preserves a studied block on edits without overwriting the new slides", () => {
+    const next = JSON.stringify({ slides: [{title:"Новый пример"}], pptxFileUrl:"f.pptx" });
+    expect(JSON.parse(preserveStudyGuide(content, next))).toEqual({ ...JSON.parse(next), studyGuide:guide });
+    expect(readStudyGuide(preserveStudyGuide(content, ""))).toEqual(guide);
+  });
+  it("leaves legacy and explicitly replaced material intact", () => {
+    const updated = JSON.stringify({ studyGuide:{...guide,heading:"Пересмотрено"} });
+    expect(preserveStudyGuide(content, updated)).toBe(updated);
+    expect(preserveStudyGuide(null, "legacy")).toBe("legacy");
+    expect(preserveStudyGuide(content, "<p>Текст</p>")).toBe("<p>Текст</p>");
+    expect(preserveStudyGuide(content, "[]")).toBe("[]");
+    expect(preserveStudyGuide(content, '{"studyGuide":null}')).toBe('{"studyGuide":null}');
+  });
   it.each([null,"", "<p>Инструкция</p>", "{}", '{"studyGuide":null}', '{"studyGuide":false}', JSON.stringify({studyGuide:{...guide,date:"2026-02-31"}}),JSON.stringify({studyGuide:{...guide,sections:[null]}})])("does not replace old lessons or malformed data %s",value=>{
     expect(readStudyGuide(value)).toBeNull();
     render(<CourseStudyGuide mode="lesson" content={value}><p>Слайды</p></CourseStudyGuide>);

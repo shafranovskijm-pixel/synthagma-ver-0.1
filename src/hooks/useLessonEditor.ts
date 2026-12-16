@@ -150,6 +150,8 @@ export function useLessonEditor({
     let content = "";
     if (type === "text") content = blocksToJson(blocks, lesson?.content);
     else if (type === "video") content = videoUrl;
+    // This editor changes test questions separately and has no slide-content editor.
+    else if ((type === "test" || type === "slider") && lesson?.type === type) content = lesson.content ?? "";
     onSave({
       title, type, content,
       questions: type === "test" ? questions : undefined,

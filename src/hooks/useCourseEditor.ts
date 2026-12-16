@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast as sonnerToast, toast } from "sonner";
 import { getAdminAwareBackPath } from "@/lib/utils";
+import { preserveStudyGuide, readStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import {
   useSensor, useSensors, PointerSensor, KeyboardSensor, DragEndEvent
 } from "@dnd-kit/core";
@@ -161,13 +162,25 @@ export function useCourseEditor() {
     } : {};
 
     if (editingLesson) {
-      const { error } = await supabase.from("lessons").update({ title: data.title, type: data.type, content: data.content || null, test_questions_count: data.test_questions_count || null, ...aiAvatarFields }).eq("id", editingLesson.id);
+      // The legacy test editor rebuilds question rows and loses IDs and explanations.
+      // A guide is tied to the reviewed bank. Do not rewrite it on a title-only save.
+      const hasGuide = !!readStudyGuide(editingLesson.content);
+      if (hasGuide && (editingLesson.type !== data.type ||
+          (data.type === "test" && data.questions && JSON.stringify(data.questions) !== JSON.stringify(editingQuestions)))) {
+        toast.error("Откройте конструктор курса", { description: "В этом уроке есть пособие. Измените задания в конструкторе и сверьте их с материалом. Изменения здесь не сохранены." });
+        return;
+      }
+      const keepGuide = editingLesson.type === data.type && (data.type === "test" || data.type === "slider");
+      const content = keepGuide
+        ? preserveStudyGuide(editingLesson.content, data.content || editingLesson.content || "")
+        : data.content;
+      const { error } = await supabase.from("lessons").update({ title: data.title, type: data.type, content: content || null, test_questions_count: data.test_questions_count || null, ...aiAvatarFields }).eq("id", editingLesson.id);
       if (!error) {
-        if (data.type === "test" && data.questions) {
+        if (!hasGuide && data.type === "test" && data.questions) {
           await supabase.from("test_questions").delete().eq("lesson_id", editingLesson.id);
           if (data.questions.length > 0) await supabase.from("test_questions").insert(data.questions.map((q, i) => ({ lesson_id: editingLesson.id, question: q.question, options: q.options, correct_answer: q.correct_answer, order_index: i })));
         }
-        setLessons(lessons.map(l => l.id === editingLesson.id ? { ...l, title: data.title, type: data.type, content: data.content, ...aiAvatarFields } : l));
+        setLessons(lessons.map(l => l.id === editingLesson.id ? { ...l, title: data.title, type: data.type, content, ...aiAvatarFields } : l));
         toast.success("Урок обновлён");
       }
     } else {

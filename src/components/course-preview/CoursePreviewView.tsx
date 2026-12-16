@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { FilePreviewDialog } from "@/components/course-learning/FilePreviewDialog";
+import { CourseStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import { HomeworkTaskDescription } from "@/components/course-learning/HomeworkTaskDescription";
 import { courseDocumentPreview } from "@/lib/courseDocumentPreview";
 import { safeCourseInlineHtml } from "@/lib/courseFileConsumer";
@@ -357,7 +358,11 @@ export function CoursePreviewView({ courseId, embedded = false, onNavigateBack, 
               <div role="status" className="rounded-2xl border border-border p-6 text-sm text-muted-foreground">Точная редакция встроенного материала пока недоступна. Обратитесь в учебный центр.</div>
             )}
             {lessonContentReady && currentLesson?.type === 'image' && <div className="space-y-6"><div className="rounded-2xl border-2 border-dashed border-border p-8 flex items-center justify-center min-h-[300px]"><div className="text-center text-muted-foreground"><Image className="w-12 h-12 mx-auto mb-4 opacity-50" /><p>Изображение не добавлено</p></div></div></div>}
-            {lessonContentReady && currentLesson?.type === 'slider' && legacyEmbeddedMediaAllowed && <SliderPreview content={currentLesson.content} title={currentLesson.title} allowDownload={course?.allow_materials_download !== false} />}
+            {lessonContentReady && currentLesson?.type === 'slider' && legacyEmbeddedMediaAllowed && (
+              <CourseStudyGuide key={currentLesson.id} mode="lesson" content={currentLesson.content}>
+                <SliderPreview content={currentLesson.content} title={currentLesson.title} allowDownload={course?.allow_materials_download !== false} />
+              </CourseStudyGuide>
+            )}
 
             {lessonContentReady && currentLesson?.type === 'feedback' && (
               <div className="space-y-6">
@@ -373,6 +378,7 @@ export function CoursePreviewView({ courseId, embedded = false, onNavigateBack, 
                 <div className="bg-gradient-to-r from-sigma-orange/10 to-primary/10 rounded-2xl p-6 border border-sigma-orange/20">
                   <div className="flex items-center gap-4"><div className="w-12 h-12 rounded-xl bg-sigma-orange/10 flex items-center justify-center"><ClipboardList className="w-6 h-6 text-sigma-orange" /></div><div><h3 className="font-display font-bold text-lg">Тест: {currentLesson.title}</h3><p className="text-sm text-muted-foreground">{testQuestions.length} {testQuestions.length === 1 ? 'вопрос' : testQuestions.length < 5 ? 'вопроса' : 'вопросов'}</p></div></div>
                 </div>
+                {lessonContentReady && <CourseStudyGuide key={currentLesson.id} content={currentLesson.content} links={legacyEmbeddedMediaAllowed} />}
                 {testQuestions.length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground">
                     <ClipboardList className="w-12 h-12 mx-auto mb-4 opacity-50" />
