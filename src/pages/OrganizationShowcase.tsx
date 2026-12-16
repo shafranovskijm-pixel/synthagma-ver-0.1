@@ -66,9 +66,10 @@ export default function OrganizationShowcase() {
       setOrg(orgData as Org);
 
       const columns = "id, title, slug, description, duration, price, cover_image_url, accent_color";
-      const { data: coursesData } = await supabase
-        .from("courses")
-        .select(orgData.id === MARKETPLACE_ORG_ID ? `${columns}, platform_edition:landing_content->platform_edition` : columns)
+      const query = orgData.id === MARKETPLACE_ORG_ID
+        ? supabase.from("courses").select("id, title, slug, description, duration, price, cover_image_url, accent_color, platform_edition:landing_content->platform_edition")
+        : supabase.from("courses").select(columns);
+      const { data: coursesData } = await query
         .eq("organization_id", orgData.id)
         .eq("is_published", true)
         .eq("hidden_from_catalog", false)
