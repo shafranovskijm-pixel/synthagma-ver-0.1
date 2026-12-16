@@ -569,7 +569,7 @@ function LearnerDashboard() {
             <div className="flex-1">
               <StudentProfileContent
                 effectiveUserId={effectiveStudentId}
-                isAdminView={isAdminView}
+                isAdminView={!!(isAdminView || isPreviewMode || isAdminViewFromStorage || isPreviewFromStorage || isDemoStudent || offlineCopy)}
                 pendingDocsCount={pendingDocsCount}
               />
             </div>

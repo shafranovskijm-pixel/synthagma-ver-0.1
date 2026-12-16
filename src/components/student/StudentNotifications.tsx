@@ -11,6 +11,7 @@ import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { supabase } from "@/integrations/supabase/client";
 import {useStudentSignatureInbox} from '@/hooks/useStudentSignatureInbox';
 import {studentDocumentsPath} from '@/lib/studentDocumentInbox';
+import {courseFeedChanged, studentUpdates} from '@/api/studentCourseUpdates';
 
 interface StudentNotification {
   id: string;
@@ -50,15 +51,31 @@ function StudentNotificationsView({userId,organizationId}:{userId:string;organiz
   const [open, setOpen] = useState(false);
   const [feedError,setFeedError]=useState(false);
   const [feedRevision,setFeedRevision]=useState(0);
+  const [updatesError,setUpdatesError]=useState(false);
   const inbox=useStudentSignatureInbox(userId,organizationId);
+
+  useEffect(() => {
+    const refresh=(event:Event)=>{
+      if((event as CustomEvent<string>).detail===userId)setFeedRevision(value=>value+1);
+    };
+    window.addEventListener(courseFeedChanged,refresh);
+    return ()=>window.removeEventListener(courseFeedChanged,refresh);
+  },[userId]);
 
   useEffect(() => {
     if (!userId) return;
     let mounted = true;
-    setItems([]);
     (async () => {
-      setLoading(true);
       setFeedError(false);
+      // A release creates an offer only for the signed-in account. A failed
+      // course sync must not hide the rest of the student's inbox.
+      try {
+        await studentUpdates(userId);
+        if(mounted)setUpdatesError(false);
+      } catch {
+        if(mounted)setUpdatesError(true);
+      }
+      if(!mounted)return;
       const { data,error } = await supabase
         .from("student_notifications" as any)
         .select("*")
@@ -103,7 +120,10 @@ function StudentNotificationsView({userId,organizationId}:{userId:string;organiz
 
   const handleClick = (n: StudentNotification) => {
     markRead(n.id);
-    if (n.type === "course_completed" && n.related_id) {
+    if (n.type === "course_updates") {
+      setOpen(false);
+      navigate("/student?tab=profile&section=notifications", { state: { updateCourse: n.related_id } });
+    } else if (n.type === "course_completed" && n.related_id) {
       setOpen(false);
       navigate(`/course/${n.related_id}/learn`);
     } else if (n.type === "webinar_reminder" && n.related_id) {
@@ -122,7 +142,7 @@ function StudentNotificationsView({userId,organizationId}:{userId:string;organiz
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={next=>{setOpen(next);if(next)setFeedRevision(value=>value+1);}}>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
@@ -149,6 +169,9 @@ function StudentNotificationsView({userId,organizationId}:{userId:string;organiz
           )}
         </div>
         <div className="border-t border-border" />
+        {updatesError && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">
+          Обновления курсов не проверены. <button className="underline" onClick={()=>setFeedRevision(value=>value+1)}>Повторить</button>
+        </div>}
         {inbox.error && <div role="alert" className="p-4 text-sm"><p>{inbox.error}</p><Button variant="outline" size="sm" onClick={()=>void inbox.reload()}>Повторить проверку документов</Button></div>}
         {inbox.pendingCount>0 && <div className="border-b border-border p-3 space-y-2">
           <p className="px-2 text-sm font-semibold">Документы: требуется подтверждение ({inbox.pendingCount})</p>

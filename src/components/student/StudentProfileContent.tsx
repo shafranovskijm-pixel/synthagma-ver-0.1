@@ -1,4 +1,6 @@
 import { useUrlQueryState } from "@/hooks/useUrlNavigation";
+import { useLocation } from "react-router-dom";
+import { StudentCourseUpdates } from "./StudentCourseUpdates";
 import { Capacitor } from '@capacitor/core';
 import { NATIVE_PROFILE_SECTIONS } from '@/mobile/nativeLearnerScope';
 import { useAuth } from "@/hooks/useAuth";
@@ -40,6 +42,8 @@ const TAB_ICONS: Record<string, typeof User> = {
 
 export function StudentProfileContent({ effectiveUserId, isAdminView = false, pendingDocsCount = 0 }: StudentProfileContentProps) {
   const { user } = useAuth();
+  const location = useLocation();
+  const ownProfile = !!user?.id && user.id === effectiveUserId && !isAdminView;
   const { theme, setTheme } = useTheme();
   const [activeTab, handleTabClick] = useUrlQueryState<string>("section", "profile", PROFILE_TABS.map(t => t.id));
 
@@ -222,6 +226,9 @@ export function StudentProfileContent({ effectiveUserId, isAdminView = false, pe
       )}
 
       {/* Notifications */}
+      {ownProfile && activeTab === "notifications" && (
+        <StudentCourseUpdates actor={effectiveUserId} selected={location.state?.updateCourse} />
+      )}
       {activeTab === "notifications" && (
         <Card className="rounded-2xl border-border/60 shadow-sm">
           <CardHeader><CardTitle>Настройки уведомлений</CardTitle></CardHeader>
@@ -264,11 +271,14 @@ export function StudentProfileContent({ effectiveUserId, isAdminView = false, pe
                         </td>
                         {CHANNELS.map(ch => (
                           <td key={ch.key} className="text-center py-5 px-3">
-                            <Switch
+                            {nt.key === "course_updates" && ch.key === "email" ? (
+                              <span className="text-muted-foreground" aria-label="Не отправляется">—</span>
+                            ) : <Switch
+                              aria-label={nt.label + ", " + ch.label}
                               checked={sp.notifSettings[nt.key]?.[ch.key] ?? false}
                               onCheckedChange={() => sp.toggleNotif(nt.key, ch.key)}
-                              disabled={!!nt.comingSoon}
-                            />
+                              disabled={!ownProfile || !sp.notifLoaded || !!nt.comingSoon}
+                            />}
                           </td>
                         ))}
                       </tr>

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { safeInvoke } from "@/utils/safeInvoke";
+import { registerAutomatic } from "@/api/studentCourseUpdates";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ const JoinByLink = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [region, setRegion] = useState("");
+  const [courseAuto, setCourseAuto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -60,10 +62,10 @@ const JoinByLink = () => {
 
   useEffect(() => {
     // If user is already logged in, redirect to student dashboard
-    if (user && !authLoading) {
+    if (user && !authLoading && !isSubmitting) {
       navigate('/student');
     }
-  }, [user, authLoading, navigate]);
+  }, [user, authLoading, navigate, isSubmitting]);
 
   const validateLink = async () => {
     try {
@@ -209,13 +211,22 @@ const JoinByLink = () => {
       // Sign in using the auth email returned by the edge function
       const authEmail = result?.login ? `${result.login}@student.local` : email;
       const authPassword = result?.password || password;
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: authEmail,
         password: authPassword
       });
 
       if (signInError) {
         console.error('Sign in error:', signInError);
+      }
+      if (courseAuto) {
+        try {
+          await registerAutomatic(true, result, signInError ? undefined : signedIn?.user?.id);
+        } catch {
+          toast.warning("Автообновление не подтверждено", {
+            description: "После входа проверьте настройку в профиле, в разделе «Уведомления».",
+          });
+        }
       }
 
       toast.success("Успешно!", { description: linkData.course_id ? "Вы зачислены на курс" : "Регистрация завершена" });
@@ -407,6 +418,16 @@ const JoinByLink = () => {
               </div>
               <p className="text-xs text-muted-foreground">Необязательно — поможет менеджеру связаться с вами</p>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-muted/30 p-3">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" disabled={isSubmitting}
+                checked={courseAuto} onChange={e => setCourseAuto(e.target.checked)} />
+              <span className="text-sm font-medium">Обновлять все мои курсы автоматически
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  Согласен получать новые одобренные материалы без подтверждения. Можно отключить в профиле. Прогресс и оценки сохранятся.
+                </span>
+              </span>
+            </label>
 
             <Button 
               type="submit" 

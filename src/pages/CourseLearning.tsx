@@ -1,4 +1,5 @@
 import { CourseStudyGuide } from "@/components/course-learning/CourseStudyGuide";
+import { StudentEditionMaterial } from "@/components/student/StudentCourseUpdates";
 import { LessonQuestion } from "@/components/course-learning/LessonQuestion";
 import { ManagedRtnCourseTest } from "@/components/course-learning/ManagedRtnCourseTest";
 import { AtlasNavigation, AtlasWelcome, AtlasDiagram } from "@/components/course-learning/atlas/Atlas";
@@ -392,6 +393,12 @@ const CourseLearning = () => {
               <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Урок пока недоступен. Пройдите предыдущие уроки или дождитесь открытия доступа учебной организацией.</p>
             ) : (
               <>
+            {currentLesson?.id && course?.id && user?.id && !isAdminView && !isOfflineMode &&
+              !practiceOnly && !isTestActive && !testSubmitted && !testSubmitting && !testPhotoChallenge &&
+              !managedRtnBridge?.blockOrdinaryTest && learningRun?.enrollmentId &&
+              learningRun.userId === user.id && learningRun.courseId === course.id && (
+                <StudentEditionMaterial actor={user.id} course={course.id} enrollment={learningRun.enrollmentId} lesson={currentLesson.id} />
+              )}
             {atlasKey && currentLessonIndex === 0 && (
               <AtlasWelcome key={atlasKey} course={course} lessons={lessons} allowCover={legacyEmbeddedMediaAllowed}/>
             )}

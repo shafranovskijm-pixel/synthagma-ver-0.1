@@ -13,6 +13,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { MarketplacePublicationAction, type PublicationControls } from "./MarketplacePublicationAction";
+import { StudentEditionAction } from "./StudentEditionAction";
 
 type CourseGroup = { baseTitle: string; items: any[]; suffix: (item: any) => string };
 
@@ -94,6 +95,7 @@ function CourseRowContent({
           {displayTitle}
         </button>
         <MarketplacePublicationAction item={item} controls={publication} />
+        {publication && <div><StudentEditionAction item={item} /></div>}
       </TableCell>
       <TableCell className="w-[100px] text-sm">{item.price_student.toLocaleString()} ₽</TableCell>
       <TableCell className="w-[100px] text-sm">{item.price_organization.toLocaleString()} ₽</TableCell>
