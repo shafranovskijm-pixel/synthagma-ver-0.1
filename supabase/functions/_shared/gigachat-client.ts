@@ -192,7 +192,7 @@ async function _rawCallGigaChat(
   if (httpClient) (fetchOpts as any).client = httpClient;
 
   const response = await fetchAiResponse(
-    "https://gigachat.devices.sberbank.ru/api/v1/chat/completions",
+    "https://api.giga.chat/v1/chat/completions",
     fetchOpts,
   );
 

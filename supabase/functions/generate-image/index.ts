@@ -77,7 +77,7 @@ async function generateWithGigaChat(prompt: string, keySlot?: string) {
   };
   if (sberHttpClient) (chatFetchOpts as any).client = sberHttpClient;
 
-  const chatRes = await fetchWithTimeout("https://gigachat.devices.sberbank.ru/api/v1/chat/completions", chatFetchOpts, 120000);
+  const chatRes = await fetchWithTimeout("https://api.giga.chat/v1/chat/completions", chatFetchOpts, 120000);
 
   if (!chatRes.ok) {
     const text = await chatRes.text();
@@ -106,7 +106,7 @@ async function generateWithGigaChat(prompt: string, keySlot?: string) {
   };
   if (sberHttpClient) (imgFetchOpts as any).client = sberHttpClient;
 
-  const imageRes = await fetchWithTimeout(`https://gigachat.devices.sberbank.ru/api/v1/files/${fileId}/content`, imgFetchOpts, STEP_TIMEOUT);
+  const imageRes = await fetchWithTimeout(`https://api.giga.chat/v1/files/${fileId}/content`, imgFetchOpts, STEP_TIMEOUT);
 
   if (!imageRes.ok) {
     throw { status: imageRes.status, message: `GigaChat image download error: ${imageRes.status}` };
