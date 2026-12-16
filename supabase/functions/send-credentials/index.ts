@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendPlatformEmail, sendSmtpEmail } from "../_shared/smtp-sender.ts";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
 import { createStudentCredentialsHandler } from "../_shared/student-credentials.ts";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
@@ -17,7 +18,8 @@ serve(createStudentCredentialsHandler("send", {
     const { data, error } = await client.auth.getUser();
     return { userId: data?.user?.id ?? null, error };
   },
-  sendEmail: async message => {
+  sendEmail: async original => {
+    const message = withLearnerSupport(original);
     // Preserve the existing sender-pool -> platform SMTP fallback. Log no
     // recipient, password, bearer token or raw transport error.
     let sender = null;

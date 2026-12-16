@@ -1,6 +1,8 @@
 import { billingHoldResponse } from "../_shared/billing-access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
+import { PLATFORM_CONTACTS } from "../_shared/platform-support-contacts.ts";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
 import { notifyStudent, isPrefEnabled, isRealEmail, getPreferredEmail, claimDedupKey } from "../_shared/notification-prefs.ts";
 import { logExternalOperation } from "../_shared/external-operation-observability.ts";
@@ -299,7 +301,7 @@ serve(async (req: Request) => {
           Сертификат и другие документы об обучении появятся в разделе <strong>«Мои документы»</strong> в личном кабинете.
         </p>
         <div style="text-align:center;">
-          <a href="https://sintagma.com.ru/dashboard?tab=documents"
+          <a href="${PLATFORM_CONTACTS.website}/student?tab=profile&amp;section=documents"
              style="display:inline-block;background:#10b981;color:white;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;">
             Открыть мои документы
           </a>
@@ -312,13 +314,13 @@ serve(async (req: Request) => {
     </div>
   </div>
 </body></html>`;
-        const res = await sendPlatformEmail({
+        const res = await sendPlatformEmail(withLearnerSupport({
           to: studentEmail,
           subject: `Курс завершён: ${course.title}`,
           html: studentHtml,
           skipRateLimit: true,
           rateLimitKey: `course-complete-student-${enrollment_id || user_id}-${course_id}`,
-        });
+        }));
         if (res.ok) studentEmailSent = true;
         else ((..._uc027LogArgs: unknown[]) => logExternalOperation("error", "smtp_delivery_failed"))("student email send error:", studentEmail, res.error);
       } else {

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { sendPlatformEmail } from "../_shared/smtp-sender.ts";
+import { withLearnerSupport } from "../_shared/learner-mail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -67,7 +68,7 @@ const handler = async (req: Request): Promise<Response> => {
       </div>
       <div style="background: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
         <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-          Это письмо было отправлено автоматически. Пожалуйста, не отвечайте на него.
+          Загружайте документы только в личном кабинете. Не отправляйте их по электронной почте.
         </p>
       </div>
     </div>
@@ -77,11 +78,11 @@ const handler = async (req: Request): Promise<Response> => {
 
     const subject = `Требуется загрузить документы - ${organizationName || "Обучение"}`;
 
-    const result = await sendPlatformEmail({
+    const result = await sendPlatformEmail(withLearnerSupport({
       to: email,
       subject,
       html,
-    });
+    }));
 
     if (!result.ok) {
       if (result.rateLimited) {
