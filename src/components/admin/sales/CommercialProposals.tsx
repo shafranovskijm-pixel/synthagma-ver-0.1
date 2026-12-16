@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { SUBSCRIPTION_PLANS, YEARLY_DISCOUNT, formatStorageSize, type SubscriptionPlan } from '@/constants/subscriptionPlans';
 import { toast } from "sonner";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
+import { PLATFORM_CONTACTS } from "../../../../supabase/functions/_shared/platform-support-contacts";
 
 const STATUS_MAP: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   draft: { label: 'Черновик', variant: 'secondary' },
@@ -27,7 +28,10 @@ const STATUS_MAP: Record<string, { label: string; variant: 'default' | 'secondar
 
 function generateProposalEmailHtml(proposal: CommercialProposal, services: ProposalServiceItem[], discountPercent: number) {
   const senderName = proposal.sender_name || 'СИНТАГМА';
-  const senderEmail = proposal.sender_email || 'support@sintagma.com.ru';
+  // The template's verified SMTP sender can differ from the public contact.
+  const senderEmail = !proposal.sender_email || proposal.sender_email.toLowerCase() === 'support@sintagma.com.ru'
+    ? PLATFORM_CONTACTS.supportEmail
+    : proposal.sender_email;
   const senderWebsite = proposal.sender_website || 'https://sintagma.com.ru/';
   const subtotal = services.reduce((s, l) => s + l.price * l.quantity, 0) || proposal.total_amount;
   const discountAmount = Math.round(subtotal * discountPercent / 100);

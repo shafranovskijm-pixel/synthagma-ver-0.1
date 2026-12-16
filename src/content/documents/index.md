@@ -76,7 +76,7 @@ updated: "19.07.2026"
 
 ## Контакты оператора
 
-Email: [support@sintagma.com.ru](mailto:support@sintagma.com.ru)  
+Email: [sintagma@dotmail.com](mailto:sintagma@dotmail.com)\
 Адрес: 692481, Приморский край, Надеждинский район, с. Вольно-Надеждинское  
 Сайты: https://синтагма.рф/ и https://sintagma.com.ru/
 

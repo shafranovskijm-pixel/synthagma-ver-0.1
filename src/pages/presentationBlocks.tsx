@@ -12,6 +12,7 @@ import {
 import { TypewriterText, InViewTypewriterText } from "@/components/ui/TypewriterText";
 import { StarfieldCanvas } from "@/components/landing/StarfieldCanvas";
 import { ProposalDownloadButton } from "@/components/proposal/ProposalDownloadButton";
+import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
 
 
 type SectionComponent = React.ComponentType<{ children: React.ReactNode; className?: string }>;
@@ -381,7 +382,7 @@ export function PresentationCTA({ Section, ctaBg }: { Section: SectionComponent;
           <Link to="/demonstration" className="px-8 py-3 md:px-10 md:py-4 rounded-2xl border border-white/30 text-base md:text-lg font-semibold hover:bg-white/10 transition-colors text-center">Запросить демо</Link>
         </div>
         <div className="flex flex-col sm:flex-row gap-4 sm:gap-8 justify-center text-white/40 text-sm">
-          <span>support@sintagma.com.ru</span>
+          <a href={`mailto:${PLATFORM_CONTACTS.supportEmail}`}>{PLATFORM_CONTACTS.supportEmail}</a>
           <span>sintagma.com.ru</span>
         </div>
       </div>
