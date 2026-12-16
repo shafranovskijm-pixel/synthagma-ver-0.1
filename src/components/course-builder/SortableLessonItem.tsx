@@ -18,6 +18,7 @@ import { MediaLibraryDialog } from "@/components/course-builder/MediaLibraryDial
 import { BlockEditor } from "@/components/course-builder/block-editor/BlockEditorMain";
 import { blocksToJson } from "@/components/course-builder/block-editor/parsers";
 import type { ContentBlock } from "@/components/course-builder/block-editor/types";
+import { CourseStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import { TestQuestionEditor } from "@/components/course-builder/TestQuestionEditor";
 import { TestImportDialog } from "@/components/course-builder/TestImportDialog";
 import { useSortable } from "@dnd-kit/sortable";
@@ -386,6 +387,7 @@ export function SortableLessonItem({
           {/* Test */}
           {lesson.type === "test" && (
             <div className="space-y-4">
+              <CourseStudyGuide key={lesson.id} content={lesson.content} />
               <div className="bg-secondary/30 rounded-xl p-4 border border-border">
                 <h4 className="font-medium text-sm mb-3 flex items-center gap-2"><FileQuestion className="w-4 h-4 text-sigma-orange" />Настройки теста</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -465,7 +467,7 @@ export function SortableLessonItem({
           )}
 
           {/* Slider */}
-          {lesson.type === "slider" && <SliderLessonEditor lesson={lesson} courseId={courseId} onUpdate={onUpdate} />}
+          {lesson.type === "slider" && <CourseStudyGuide key={lesson.id} mode="editor" content={lesson.content}><SliderLessonEditor lesson={lesson} courseId={courseId} onUpdate={onUpdate} /></CourseStudyGuide>}
 
           {/* Feedback */}
           {lesson.type === "feedback" && (

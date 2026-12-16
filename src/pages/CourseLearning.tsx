@@ -1,3 +1,4 @@
+import { CourseStudyGuide } from "@/components/course-learning/CourseStudyGuide";
 import { LessonQuestion } from "@/components/course-learning/LessonQuestion";
 import { ManagedRtnCourseTest } from "@/components/course-learning/ManagedRtnCourseTest";
 import { AtlasNavigation, AtlasWelcome, AtlasDiagram } from "@/components/course-learning/atlas/Atlas";
@@ -395,7 +396,7 @@ const CourseLearning = () => {
               <AtlasWelcome key={atlasKey} course={course} lessons={lessons} allowCover={legacyEmbeddedMediaAllowed}/>
             )}
             {/* Text and practice lessons share the authored block renderer and resource fence. */}
-            {(currentLesson?.type === 'text' || currentLesson?.type === 'practice') && (
+            {(currentLesson?.type === 'text' || currentLesson?.type === 'lesson' || currentLesson?.type === 'practice') && (
               <div className="space-y-4 md:space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3 pb-3 md:pb-4 border-b border-border">
                   <div className={cn("rounded-xl bg-primary/10 flex items-center justify-center shrink-0", isMobile ? "w-8 h-8" : "w-10 h-10")}><FileText className={cn(isMobile ? "w-4 h-4" : "w-5 h-5", "text-primary")} /></div>
@@ -427,7 +428,7 @@ const CourseLearning = () => {
 
             {/* Slider lesson */}
             {currentLesson?.type === 'slider' && (
-              <>{legacyEmbeddedMediaAllowed ? <SliderLessonViewer content={currentLesson.content ?? null} title={currentLesson.title} lessonIndex={currentLessonIndex} isMobile={!!isMobile} /> : <CourseFileHeldNotice />}</>
+              <>{legacyEmbeddedMediaAllowed ? <CourseStudyGuide key={currentLesson.id} mode="lesson" content={currentLesson.content} links={!isOfflineMode}><SliderLessonViewer content={currentLesson.content ?? null} title={currentLesson.title} lessonIndex={currentLessonIndex} isMobile={!!isMobile} /></CourseStudyGuide> : <CourseFileHeldNotice />}</>
             )}
 
             {/* Audio lesson */}
@@ -508,6 +509,9 @@ const CourseLearning = () => {
                   <div className={cn("rounded-xl bg-sigma-purple/10 flex items-center justify-center shrink-0", isMobile ? "w-8 h-8" : "w-10 h-10")}><ClipboardList className={cn(isMobile ? "w-4 h-4" : "w-5 h-5", "text-sigma-purple")} /></div>
                   <div className="min-w-0"><h1 className={cn("font-bold line-clamp-2", isMobile ? "text-lg" : "text-2xl")}>{currentLesson.title}</h1><p className="text-xs md:text-sm text-muted-foreground">Тестирование • {testQuestionsLoading ? 'загрузка состояния…' : !testAttemptId && !testSubmitted ? 'вопросы откроются после начала теста' : `${testQuestions.length} вопросов`} • Проходной балл: {testPassingScore}%</p></div>
                 </div>
+                {!testQuestionsLoading && !testQuestionsError && !testAttemptId && !testSubmitted && !testPhotoChallenge && !testSubmitting && (
+                  <CourseStudyGuide key={currentLesson.id} content={currentLesson.content} links={legacyEmbeddedMediaAllowed && !isOfflineMode} />
+                )}
                 {!testQuestionsLoading && <TestAttemptStatus maxAttempts={testMaxAttempts} attemptsUsed={testAttemptsUsed} maxAttemptsPerDay={testMaxAttemptsPerDay} attemptsUsedToday={testAttemptsUsedToday} active={!!testAttemptId} submitted={testSubmitted} busy={testSubmitting || testQuestionsLoading} blocked={testLimitReached} error={testQuestionsError} manualCredit={testManualCredit} photoRequired={testPhotoRequired} onStart={startTest} onRefresh={refreshTestState} />}
                 {testHistoryOnly && <p role="status" className="text-sm text-muted-foreground">Ранее сохранённый результат доступен в истории прохождений. Он не восстанавливает текущий прогресс.</p>}
                 {testPhotoRequired && !testAttemptId && !testManualCredit && <p className="text-sm text-muted-foreground">Перед каждой новой попыткой итогового теста требуется фото с камеры. Ранее сделанное фото не заменяет эту проверку.</p>}
