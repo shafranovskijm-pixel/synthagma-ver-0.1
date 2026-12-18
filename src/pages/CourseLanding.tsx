@@ -26,6 +26,8 @@ import { getEnrollmentConfig } from "@/lib/landing-enrollment";
 import { captureLeadSource, getLeadTracking } from "@/lib/leadTracking";
 import { getCourseLandingPresentation } from "@/lib/platformCourseCatalog";
 import { resolveCourseLanding } from "@/lib/courseLandingRoute";
+import { publicCoursePath } from "@/lib/publicCoursePath";
+import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
 import { courseInquiryExtra, courseInquiryNotificationHasWarning, coursePricingChoices, coursePricingLabel, selectedCoursePricing } from "@/lib/courseLandingInquiry";
 
 interface CourseData {
@@ -533,7 +535,7 @@ export default function CourseLanding() {
   const metaDescription = seoData.meta_description || (course.description ? course.description.substring(0, 160) : `Курс «${course.title}» от ${orgName}`);
   const metaKeywords = seoData.keywords || "";
   const ogImage = seoData.og_image_url || course.cover_image_url || "";
-  const canonicalUrl = seoData.canonical_url || `${getBaseUrl()}/c/${course.slug || course.id}`;
+  const canonicalUrl = seoData.canonical_url || getBaseUrl() + publicCoursePath(course, course.organization_id === MARKETPLACE_ORG_ID);
 
   const jsonLd = {
     "@context": "https://schema.org",
