@@ -32,7 +32,8 @@ export function SpecialOfferPopup() {
   const requestIdRef = useRef(crypto.randomUUID());
   const location = useLocation();
 
-  const isPrivatePage = PRIVATE_PREFIXES.some(p => location.pathname.startsWith(p));
+  const isCourseOffer = /^\/o\/[^/]+\/kp\/?$/i.test(location.pathname);
+  const isPrivatePage = isCourseOffer || PRIVATE_PREFIXES.some(p => location.pathname.startsWith(p));
 
   useEffect(() => {
     if (isPrivatePage) return;
@@ -105,7 +106,7 @@ export function SpecialOfferPopup() {
     }
   };
 
-  if (!popup) return null;
+  if (!popup || isCourseOffer) return null;
   const imageSrc = popup.image_url?.trim() || null;
 
   return (

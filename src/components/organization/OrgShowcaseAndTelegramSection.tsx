@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { canConfigureTelegram, telegramStatusKey } from "./StudentTelegramInvite";
+import { OrgCourseOffer } from "./OrgCourseOffer";
 import { getBaseUrl } from "@/utils/getBaseUrl";
 
 interface Props {
@@ -267,6 +268,7 @@ function Showcase({ organizationId, actor }: Props & { actor: string | null }) {
           )}
         </CardContent>
       </Card>
+      {actor && slug && <OrgCourseOffer organizationId={organizationId} actor={actor} slug={slug} />}
     </div>
   );
 }
