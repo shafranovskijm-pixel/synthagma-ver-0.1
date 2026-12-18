@@ -1,35 +1,14 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { supabase } from "@/integrations/supabase/client";
+import { loadOrganizationShowcase, type OrganizationShowcaseData } from "@/api/organizationShowcase";
+import { publicCoursePath } from "@/lib/publicCoursePath";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Clock, BookOpen, GraduationCap, Search } from "lucide-react";
 import { getBaseUrl } from "@/utils/getBaseUrl";
-import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
-import { currentCatalogEditions } from "@/lib/platformCatalogEditions";
-
-interface Org {
-  id: string;
-  name: string;
-  public_slug: string | null;
-  description: string | null;
-  branding: any;
-}
-
-interface Course {
-  platform_edition?: unknown;
-  id: string;
-  title: string;
-  slug: string | null;
-  description: string | null;
-  duration: string | null;
-  price: number;
-  cover_image_url: string | null;
-  accent_color: string | null;
-}
 
 type PriceFilter = "all" | "free" | "paid";
 
@@ -38,54 +17,30 @@ type PriceFilter = "all" | "free" | "paid";
  * Доступна по адресу /o/:slug, slug автогенерится из названия в БД.
  */
 export default function OrganizationShowcase() {
-  const { slug } = useParams<{ slug: string }>();
+  const { slug = "" } = useParams<{ slug: string }>();
+  return <SchoolCatalog key={slug} slug={slug} />;
+}
+
+function SchoolCatalog({ slug }: { slug: string }) {
   const navigate = useNavigate();
-  const [org, setOrg] = useState<Org | null>(null);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [org, setOrg] = useState<OrganizationShowcaseData | null>(null);
+  const courses = org?.courses ?? [];
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
 
   useEffect(() => {
-    if (!slug) return;
     let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const { data: orgData } = await supabase
-        .from("organizations")
-        .select("id, name, public_slug, description, branding")
-        .eq("public_slug", slug)
-        .maybeSingle();
-
-      if (cancelled) return;
-      if (!orgData) {
-        setOrg(null);
-        setCourses([]);
-        setLoading(false);
-        return;
-      }
-      setOrg(orgData as Org);
-
-      const columns = "id, title, slug, description, duration, price, cover_image_url, accent_color";
-      // The PostgREST JSON projection is dynamic. Decode the optional marker separately.
-      const projection: string = orgData.id === MARKETPLACE_ORG_ID
-        ? columns + ", platform_edition:landing_content->platform_edition"
-        : columns;
-      const { data: coursesData } = await supabase.from("courses")
-        .select(projection)
-        .eq("organization_id", orgData.id)
-        .eq("is_published", true)
-        .eq("hidden_from_catalog", false)
-        .order("catalog_order", { ascending: true });
-
-      if (cancelled) return;
-      const visible = await currentCatalogEditions(orgData.id, (coursesData as unknown as Course[]) || []);
-      if (cancelled) return;
-      setCourses(visible);
-      setLoading(false);
-    })();
+    setLoading(true);
+    setFailed(false);
+    loadOrganizationShowcase(slug)
+      .then(data => { if (!cancelled) setOrg(data); })
+      .catch(() => { if (!cancelled) setFailed(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, attempt]);
 
   const filteredCourses = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -111,6 +66,16 @@ export default function OrganizationShowcase() {
     );
   }
 
+  if (failed) {
+    return (
+      <div role="alert" className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-2xl font-bold mb-3">Не удалось загрузить каталог</h1>
+        <p className="text-muted-foreground mb-6">Проверьте соединение и попробуйте ещё раз.</p>
+        <Button onClick={() => setAttempt(n => n + 1)}>Попробовать снова</Button>
+      </div>
+    );
+  }
+
   if (!org) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
@@ -124,7 +89,7 @@ export default function OrganizationShowcase() {
   const canonicalUrl = `${getBaseUrl()}/o/${org.public_slug}`;
   const metaTitle = `${org.name} — каталог курсов`;
   const metaDesc = org.description?.slice(0, 160) || `Все курсы школы ${org.name}: программы обучения, повышение квалификации, профессиональная переподготовка`;
-  const orgLogo: string | null = org.branding?.logo_url || org.branding?.logo || null;
+  const orgLogo = org.logo_url;
   const ogImage = orgLogo || "";
 
   return (
@@ -226,7 +191,7 @@ export default function OrganizationShowcase() {
             {filteredCourses.map((c) => (
               <Link
                 key={c.id}
-                to={`/c/${c.slug || c.id}`}
+                to={publicCoursePath(c, org.is_platform)}
                 className="block group"
               >
                 <Card className="overflow-hidden h-full hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-border/60">

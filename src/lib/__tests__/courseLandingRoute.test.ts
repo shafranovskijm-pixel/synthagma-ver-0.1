@@ -46,6 +46,17 @@ beforeEach(() => {
 });
 
 describe("public platform edition landing links", () => {
+  it("resolves exact tenant landing links for guests without widening the platform fallback", async () => {
+    courses = Array.from({ length: 14 }, (_, i) => ({
+      ...course(10 + i), organization_id: id(81), slug: null, title: "Programme " + i,
+    }));
+    for (const row of courses) {
+      expect((await resolveCourseLanding(row.id))?.course).toMatchObject({ id: row.id, title: row.title });
+      expect(await resolveCourseLanding(undefined, row.id)).toBeNull();
+    }
+    expect(from).not.toHaveBeenCalledWith("enrollments");
+    expect(from).not.toHaveBeenCalledWith("marketplace_courses");
+  });
   it("opens the published edition from /c/UUID with a missing slug", async () => {
     expect((await resolveCourseLanding(undefined, id(2)))?.course.id).toBe(id(2));
   });
