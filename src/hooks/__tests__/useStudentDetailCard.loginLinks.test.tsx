@@ -5,12 +5,13 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useStudentDetailCardLogic } from "@/hooks/useStudentDetailCard";
 
-const state = vi.hoisted(() => ({ invoke: vi.fn(), clipboard: vi.fn(), canWrite: true }));
+const state = vi.hoisted(() => ({ invoke: vi.fn(), send: vi.fn(), clipboard: vi.fn(), canWrite: true }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "actor-a" }, userRole: "organization", loading: false }) }));
 vi.mock("@/utils/safeInvoke", () => ({ safeInvoke: (...args: any[]) => state.invoke(...args) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/hooks/useStaffPermissions", () => ({ useStaffPermissions: () => ({ can: () => state.canWrite, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  functions: { invoke: (...args: unknown[]) => state.send(...args) },
   rpc: async () => ({ data: null, error: null }),
   from: (table: string) => {
     if (table === "student_login_tokens") throw new Error("Direct token table access is forbidden in the UI");
@@ -25,15 +26,121 @@ const props = (id = "student-a") => ({ isOpen: true, organizationId: "org-1",
   student: { id, user_id: id, name: id, email: `${id}@example.invalid`, login: id } });
 const response = (body: any, token: string | null) => ({ data: { token, user_id: body.user_id, organization_id: body.organization_id }, error: null });
 const actions = () => state.invoke.mock.calls.map(([, options]) => options.body.action);
+const mailProps = (id = "student-a", email = "learner@example.org") => ({
+  ...props(id), student: { ...props(id).student, email },
+});
+const mailed = (id = "student-a", org = "org-1") =>
+  ({ data: { ok: true, user_id: id, organization_id: org }, error: null });
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
 
 describe("student login links", () => {
   beforeEach(() => {
     state.canWrite = true;
+    state.send.mockReset().mockResolvedValue(mailed());
     state.invoke.mockReset().mockImplementation(async (_name, { body }) => response(body, body.action === "get" ? null : "created-token"));
     state.clipboard.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: state.clipboard } });
     vi.mocked(toast.error).mockClear(); vi.mocked(toast.success).mockClear();
+  });
+  it("sends one scoped email on double click, with a unique request ID and no browser-supplied recipient", async () => {
+    const pending = deferred<ReturnType<typeof mailed>>();
+    state.send.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useStudentDetailCardLogic(mailProps()), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const click = result.current.sendLoginLinkEmail;
+    let first!: Promise<void>;
+    act(() => { first = click(); });
+    await act(async () => { await click(); });
+    expect(result.current.isLoginLinkBusy).toBe(true);
+    expect(state.send).toHaveBeenCalledWith("send-student-login-link", {
+      body: { user_id: "student-a", organization_id: "org-1", request_id: expect.stringMatching(/^[\da-f-]{36}$/i) },
+      timeout: 60_000,
+    });
+    await act(async () => { pending.resolve(mailed()); await first; await click(); });
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(actions()).toEqual(["get", "get"]);
+    expect(result.current.isLoginLinkBusy).toBe(false);
+    expect(result.current.loginEmailNotice).toMatch(/через минуту/);
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+  it("never retries a lost response and permits a deliberate new attempt only after a minute", async () => {
+    state.send.mockRejectedValueOnce(new Error("private transport details"));
+    const { result } = renderHook(() => useStudentDetailCardLogic(mailProps()), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    try {
+      await act(async () => { await result.current.sendLoginLinkEmail(); });
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^Отправка не подтверждена/));
+      act(() => { vi.advanceTimersByTime(59_999); });
+      await act(async () => { await result.current.sendLoginLinkEmail(); });
+      expect(state.send).toHaveBeenCalledOnce();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(result.current.loginEmailNotice).toBeNull();
+      await act(async () => { await result.current.sendLoginLinkEmail(); });
+      expect(state.send).toHaveBeenCalledTimes(2);
+      expect(state.send.mock.calls[1][1].body.request_id).not.toBe(state.send.mock.calls[0][1].body.request_id);
+      expect(toast.success).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([
+    [400, "no_email", /действующий email/],
+    [401, "", /Сессия/],
+    [403, "archived", /в архиве/],
+    [403, "forbidden", /Недостаточно прав/],
+    [403, "revoked", /отозван/],
+    [403, "", /Доступ ограничен/],
+    [404, "", /не найден/],
+    [409, "already_requested", /через минуту/],
+    [429, "recently_requested", /через минуту/],
+    [502, "delivery_unknown", /через минуту/],
+    [503, "check_failed", /проверить доступ/],
+  ] as const)("handles %i %s without raw messages or false success", async (status, code, expected) => {
+    state.send.mockResolvedValue({ data: null, error: { context: Response.json({ code, error: "private" }, { status }) } });
+    const { result } = renderHook(() => useStudentDetailCardLogic(mailProps()), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => { await result.current.sendLoginLinkEmail(); });
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(expected));
+    expect(JSON.stringify(vi.mocked(toast.error).mock.calls)).not.toContain("private");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(state.send).toHaveBeenCalledOnce();
+    expect(!!result.current.loginEmailNotice).toBe([409, 429, 502].includes(status));
+  });
+  it("ignores a stale handler and cannot apply A's response to B or unlock B's action", async () => {
+    const a = deferred<ReturnType<typeof mailed>>();
+    const b = deferred<ReturnType<typeof mailed>>();
+    state.send.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const { result, rerender } = renderHook(({ id }) => useStudentDetailCardLogic(mailProps(id)), { initialProps: { id: "a" }, wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const old = result.current.sendLoginLinkEmail;
+    let first!: Promise<void>, second!: Promise<void>;
+    act(() => { first = old(); });
+    rerender({ id: "b" });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => { await old(); });
+    act(() => { second = result.current.sendLoginLinkEmail(); });
+    await act(async () => { a.resolve(mailed("a")); await first; });
+    expect(result.current.isLoginLinkBusy).toBe(true);
+    expect(result.current.loginEmailNotice).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(state.send).toHaveBeenCalledTimes(2);
+    await act(async () => { b.resolve(mailed("b", "wrong-org")); await second; });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(result.current.loginEmailNotice).toMatch(/не подтверждена/);
+  });
+  it("does not send for read-only staff or to absent and synthetic addresses", async () => {
+    state.canWrite = false;
+    const { result, rerender } = renderHook(({ email }) => useStudentDetailCardLogic(mailProps("a", email)), {
+      initialProps: { email: "learner@example.org" }, wrapper,
+    });
+    await act(async () => { await result.current.sendLoginLinkEmail(); });
+    state.canWrite = true;
+    for (const email of ["", "a@student.local", "a@example.invalid"]) {
+      rerender({ email });
+      await act(async () => { await result.current.sendLoginLinkEmail(); });
+      expect(result.current.loginEmailNotice).toMatch(/действующий email/);
+    }
+    expect(state.send).not.toHaveBeenCalled();
   });
   it("creates through the dedicated endpoint and never invokes email sending", async () => {
     const { result } = renderHook(() => useStudentDetailCardLogic(props()), { wrapper });

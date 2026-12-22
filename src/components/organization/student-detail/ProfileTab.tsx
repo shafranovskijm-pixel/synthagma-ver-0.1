@@ -313,10 +313,11 @@ export function ProfileTab({ student, enrollmentsCount, h, orgPlan }: ProfileTab
             <Button size="sm" variant="outline" className="rounded-lg gap-2" onClick={h.copyCredentialsLink} disabled={h.isLoginLinkBusy}>
               <Copy className="w-4 h-4" />Скопировать данные входа
             </Button>
-            <Button size="sm" className="rounded-lg gap-2" onClick={h.sendLoginLinkEmail} disabled={h.isLoginLinkBusy}>
+            <Button size="sm" className="rounded-lg gap-2" onClick={h.sendLoginLinkEmail} disabled={h.isLoginLinkBusy || !!h.loginEmailNotice}>
               <Send className="w-4 h-4" />Отправить на email
             </Button>
           </div>
+          {h.loginEmailNotice && <p role="status" className="mt-3 text-sm text-muted-foreground">{h.loginEmailNotice}</p>}
           {h.autoLoginCopyFallback && (
             <div className="mt-3 space-y-1">
               <Label htmlFor="student-auto-login-copy">Ссылка для ручного копирования</Label>
