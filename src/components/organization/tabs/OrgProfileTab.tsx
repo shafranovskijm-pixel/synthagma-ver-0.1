@@ -27,6 +27,7 @@ import { AvatarLocationHint, OrgIconLocationHint, HintBlock } from "@/components
 import { SettingsStudentDashboardTab } from "@/components/organization/SettingsStudentDashboardTab";
 import { StaffManager } from "@/components/organization/StaffManager";
 import { OrgShowcaseAndTelegramSection } from "@/components/organization/OrgShowcaseAndTelegramSection";
+import { EnrollmentRequestDeliverySettings } from "./EnrollmentRequestDeliverySettings";
 
 interface ProfileData {
   full_name: string;
@@ -748,6 +749,7 @@ export function OrgProfileTab({ organizationId, initialSubTab }: ProfileTabProps
               </div>
             </CardHeader>
             <CardContent>
+              <EnrollmentRequestDeliverySettings organizationId={organizationId} />
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>

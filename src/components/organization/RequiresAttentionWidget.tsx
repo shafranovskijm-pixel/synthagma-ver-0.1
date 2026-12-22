@@ -21,24 +21,17 @@ import { Inbox, FileCheck2, Receipt, PenTool, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils";
 import { qk } from "@/lib/queryKeys";
 import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
-import { toast } from "sonner";
+import { useStaffPermissions } from "@/hooks/useStaffPermissions";
+import { isCurrentOrganizationAccess } from "@/hooks/useDocumentActionPermissions";
+import { useUrlNavigation } from "@/hooks/useUrlNavigation";
+import { resolveTabParams } from "@/lib/groups/groupContext";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 
 interface AttentionCounts {
-  enrollmentRequests: number;
   homeworkPending: number;
   billingUnpaid: number;
   signaturesExpiring: number;
-}
-
-interface EnrollmentRequestPreview {
-  id: string;
-  course_id: string | null;
-  full_name: string | null;
-  email: string | null;
-  course_title: string | null;
-  created_at: string;
 }
 
 async function fetchCounts(orgId: string): Promise<AttentionCounts> {
@@ -50,9 +43,7 @@ async function fetchCounts(orgId: string): Promise<AttentionCounts> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
 
-  const [enrollment, homework, billing, signatures] = await Promise.all([
-    sb.from("enrollment_requests").select("id", { count: "exact", head: true })
-      .eq("organization_id", orgId).eq("status", "pending"),
+  const [homework, billing, signatures] = await Promise.all([
     sb.from("homework_submissions").select("id", { count: "exact", head: true })
       .eq("organization_id", orgId).eq("status", "pending")
       .then((r: { count: number | null }) => r, () => ({ count: 0 })),
@@ -65,34 +56,40 @@ async function fetchCounts(orgId: string): Promise<AttentionCounts> {
   ]);
 
   return {
-    enrollmentRequests: enrollment.count ?? 0,
     homeworkPending: homework.count ?? 0,
     billingUnpaid: billing.count ?? 0,
     signaturesExpiring: signatures.count ?? 0,
   };
 }
 
-async function fetchEnrollmentPreview(orgId: string): Promise<EnrollmentRequestPreview[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+const PREVIEW_LIMIT = 3;
+
+async function fetchEnrollmentPreview(orgId: string) {
+  // The FK is enrollment_requests.course_id → courses.id. Filter on the
+  // server so large schools don't lose courses to a row limit or a long URL.
+  const { data, count, error } = await supabase
     .from("enrollment_requests")
-    .select("id, course_id, full_name, email, created_at, courses(title)")
-    .eq("organization_id", orgId)
+    .select("id, course_id, user_id, created_at, courses!inner(id, organization_id, title)", { count: "exact" })
+    .eq("courses.organization_id", orgId)
     .eq("status", "pending")
     .order("created_at", { ascending: false })
-    .limit(3);
+    .order("id")
+    .limit(PREVIEW_LIMIT);
 
   if (error) throw error;
+  if (!data || count === null || !Number.isSafeInteger(count) || data.length !== Math.min(count, PREVIEW_LIMIT)
+    || data.some(row => row.courses?.organization_id !== orgId || row.courses.id !== row.course_id)) {
+    throw new Error("Не удалось проверить список заявок");
+  }
+  return { count, requests: data };
+}
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return ((data as any[]) || []).map((r: any) => ({
-    id: r.id,
-    course_id: r.course_id,
-    full_name: r.full_name,
-    email: r.email,
-    course_title: r.courses?.title ?? null,
-    created_at: r.created_at,
-  }));
+async function fetchApplicantNames(userIds: string[]) {
+  // Only read visible profiles, and only after the user opens the preview.
+  const { data, error } = await supabase.from("profiles")
+    .select("user_id, full_name, email").in("user_id", userIds);
+  if (error || !data) throw error ?? new Error("Нет ответа при загрузке имён");
+  return new Map(data.map(profile => [profile.user_id, profile.full_name?.trim() || profile.email] as const));
 }
 
 interface AttentionCardProps {
@@ -107,6 +104,7 @@ interface AttentionCardProps {
 function AttentionCard({ label, count, icon: Icon, accent, onClick, active }: AttentionCardProps) {
   return (
     <button
+      aria-expanded={active}
       onClick={onClick}
       className={cn(
         "group relative flex items-center gap-3 p-3.5 rounded-xl",
@@ -135,10 +133,19 @@ function AttentionCard({ label, count, icon: Icon, accent, onClick, active }: At
 export function RequiresAttentionWidget() {
   const navigate = useNavigate();
   const d = useOrgDashboard();
+  const { updateParams } = useUrlNavigation();
+  const permissions = useStaffPermissions();
   const orgId = d.organizationId;
-  const [expanded, setExpanded] = useState<"enrollment" | null>(null);
+  const actorId = d.user?.id;
+  const canReadRequests = !!actorId && !!orgId && isCurrentOrganizationAccess(permissions, orgId)
+    && permissions.canSeeOrgTab("courses") && permissions.can("courses.read")
+    && d.featureAccess.ready && d.isEnabled("courses");
+  const canOpenInbox = canReadRequests && permissions.canSeeOrgTab("chats") && permissions.can("chats.read");
+  const [expandedFor, setExpandedFor] = useState<string | null>(null);
+  const scope = `${orgId}:${actorId}`;
+  const expanded = expandedFor === scope;
 
-  const { data, isLoading } = useQuery({
+  const { data } = useQuery({
     queryKey: orgId ? qk.org.attentionWidget(orgId) : ["__noop__"],
     enabled: !!orgId,
     queryFn: () => fetchCounts(orgId!),
@@ -146,43 +153,47 @@ export function RequiresAttentionWidget() {
     refetchOnMount: true,
   });
 
-  const {
-    data: enrollmentPreview = [],
-    isLoading: isEnrollmentPreviewLoading,
-    isError: isEnrollmentPreviewError,
-  } = useQuery({
-    queryKey: orgId ? [...qk.org.enrollmentRequests(orgId), "preview"] : ["__noop__"],
-    enabled: !!orgId && expanded === "enrollment",
+  const enrollment = useQuery({
+    queryKey: [...qk.org.enrollmentRequests(orgId ?? ""), "preview", actorId],
+    enabled: canReadRequests,
     queryFn: () => fetchEnrollmentPreview(orgId!),
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+  });
+  const requestError = canReadRequests && (enrollment.isError || enrollment.isPaused);
+  const preview = canReadRequests && !requestError ? enrollment.data : undefined;
+  const userIds = [...new Set(preview?.requests.map(row => row.user_id))];
+  const names = useQuery({
+    queryKey: [...qk.org.enrollmentRequests(orgId ?? ""), "names", actorId, userIds],
+    enabled: expanded && userIds.length > 0,
+    queryFn: () => fetchApplicantNames(userIds),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
   });
 
-  if (isLoading || !data) return null;
-  const total =
-    data.enrollmentRequests +
-    data.homeworkPending +
-    data.billingUnpaid +
-    data.signaturesExpiring;
-  if (total === 0) return null;
+  const otherCounts = data ?? { homeworkPending: 0, billingUnpaid: 0, signaturesExpiring: 0 };
+  const total = (preview?.count ?? 0) + otherCounts.homeworkPending + otherCounts.billingUnpaid + otherCounts.signaturesExpiring;
+  if (total === 0 && !requestError) return null;
 
-  const openRequestFlow = (request: EnrollmentRequestPreview) => {
-    if (!request.course_id) {
-      d.tabNavigation.setActiveTab("courses" as never);
-      toast.warning(
-        "У заявки не указан курс. Выберите курс и откройте вкладку «Заявки» — решение из виджета не выполнялось.",
-      );
-      return;
-    }
+  const openCourseRequests = (courseId: string) => updateParams(prev => {
+    const next = resolveTabParams(prev, "course-details");
+    next.set("courseId", courseId);
+    next.set("courseSection", "requests");
+    next.delete("courseSettingsSection");
+    return next;
+  });
 
-    d.tabNavigation.openCourseDetails(request.course_id);
-    toast.info(
-      "Откройте вкладку «Заявки» в карточке курса. Только там подтверждение создаёт и проверяет зачисление.",
-    );
-  };
-
-  const toggleEnrollment = () => {
-    setExpanded(expanded === "enrollment" ? null : "enrollment");
-  };
+  const openInbox = () => updateParams(prev => {
+    const next = resolveTabParams(prev, "chats");
+    next.set("chatSection", "requests");
+    next.delete("chatId");
+    next.delete("chatTab");
+    return next;
+  });
 
   return (
     <Card className="p-4 mb-4 rounded-2xl border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
@@ -191,106 +202,104 @@ export function RequiresAttentionWidget() {
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
           Требует внимания
         </h3>
-        <span className="text-xs text-muted-foreground">
-          Всего событий: <span className="font-semibold text-foreground">{total}</span>
-        </span>
+        {data && (!canReadRequests || preview) && (
+          <span className="text-xs text-muted-foreground">
+            Всего событий: <span className="font-semibold text-foreground">{total}</span>
+          </span>
+        )}
       </div>
+      {requestError && (
+        <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          Не удалось загрузить заявки на зачисление.
+          <Button size="sm" variant="outline" onClick={() => void enrollment.refetch()} disabled={enrollment.isFetching}>
+            Повторить
+          </Button>
+          {canOpenInbox && <Button size="sm" variant="ghost" onClick={openInbox}>Заявки в чатах</Button>}
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {data.enrollmentRequests > 0 && (
+        {preview && preview.count > 0 && (
           <AttentionCard
             label="Заявки на зачисление"
-            count={data.enrollmentRequests}
+            count={preview.count}
             icon={Inbox}
             accent="bg-blue-500/15 text-blue-600 dark:text-blue-400"
-            onClick={toggleEnrollment}
-            active={expanded === "enrollment"}
+            onClick={() => setExpandedFor(expanded ? null : scope)}
+            active={expanded}
           />
         )}
-        {data.homeworkPending > 0 && (
+        {otherCounts.homeworkPending > 0 && (
           <AttentionCard
             label="Домашние на проверку"
-            count={data.homeworkPending}
+            count={otherCounts.homeworkPending}
             icon={FileCheck2}
             accent="bg-amber-500/15 text-amber-600 dark:text-amber-400"
             onClick={() => d.tabNavigation.setActiveTab("homework-review" as never)}
           />
         )}
-        {data.billingUnpaid > 0 && (
+        {otherCounts.billingUnpaid > 0 && (
           <AttentionCard
             label="Счета без оплаты >7 дн."
-            count={data.billingUnpaid}
+            count={otherCounts.billingUnpaid}
             icon={Receipt}
             accent="bg-rose-500/15 text-rose-600 dark:text-rose-400"
             onClick={() => d.tabNavigation.setActiveTab("documents" as never)}
           />
         )}
-        {data.signaturesExpiring > 0 && (
+        {otherCounts.signaturesExpiring > 0 && (
           <AttentionCard
             label="Подписи, ≤3 дн. до истечения"
-            count={data.signaturesExpiring}
+            count={otherCounts.signaturesExpiring}
             icon={PenTool}
             accent="bg-violet-500/15 text-violet-600 dark:text-violet-400"
             onClick={() => navigate("/organization/signatures")}
           />
         )}
       </div>
-
-      {/* Inline-разворот для заявок на зачисление */}
-      {expanded === "enrollment" && (
+      {expanded && preview && preview.count > 0 && (
         <div className="mt-3 pt-3 border-t border-border/60 space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
-          <p className="text-xs text-muted-foreground px-1 pb-1">
-            Откройте курс и подтвердите заявку во вкладке «Заявки». Виджет не меняет статус и не зачисляет ученика.
-          </p>
-          {isEnrollmentPreviewLoading ? (
-            <div className="text-xs text-muted-foreground text-center py-3">
-              Загружаем заявки...
-            </div>
-          ) : isEnrollmentPreviewError ? (
-            <div className="text-xs text-destructive text-center py-3">
-              Не удалось загрузить заявки. Перейдите в «Курсы» и откройте вкладку «Заявки» нужного курса.
-            </div>
-          ) : enrollmentPreview.length === 0 ? (
-            <div className="text-xs text-muted-foreground text-center py-3">
-              Новых заявок в превью нет. Обновите страницу или проверьте заявки внутри курса.
-            </div>
-          ) : (
-            enrollmentPreview.map((req) => (
-              <div
-                key={req.id}
-                className="flex items-center gap-3 p-2.5 rounded-lg bg-card border border-border"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate text-foreground">
-                    {req.full_name || req.email || "Студент"}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {req.course_title ?? "Курс"} •{" "}
-                    {format(new Date(req.created_at), "d MMM, HH:mm", { locale: ru })}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 shrink-0 gap-1"
-                  onClick={() => openRequestFlow(req)}
-                >
-                  {req.course_id ? "Открыть заявку" : "Выбрать курс"}
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            ))
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Решение принимается в разделе «Заявки» курса. Виджет не меняет статус и не зачисляет ученика.
+            </p>
+            <Button size="sm" variant="ghost" onClick={() => void enrollment.refetch()} disabled={enrollment.isFetching}>
+              Обновить заявки
+            </Button>
+          </div>
+          {names.isError && (
+            <p className="text-xs text-muted-foreground" role="status">
+              Имена загрузить не удалось. Заявки можно открыть по курсу и дате.
+              <Button size="sm" variant="link" onClick={() => void names.refetch()}>Повторить</Button>
+            </p>
           )}
-          {data.enrollmentRequests > 3 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full text-xs h-7 mt-1"
-              onClick={() => {
-                d.tabNavigation.setActiveTab("courses" as never);
-                toast.info("Откройте нужный курс и перейдите во вкладку «Заявки».");
-              }}
+          {preview.requests.map(req => (
+            <div
+              key={req.id}
+              className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-2.5 rounded-lg bg-card border border-border"
             >
-              Открыть курсы — всего заявок {data.enrollmentRequests}
+              <div className="flex-1 min-w-0 basis-48">
+                <p className="text-sm font-medium truncate text-foreground">
+                  {(!names.isError && names.data?.get(req.user_id)) || "Заявка на зачисление"}
+                </p>
+                <p className="text-xs text-muted-foreground break-words">
+                  {req.courses.title} •{" "}
+                  {format(new Date(req.created_at), "d MMM yyyy, HH:mm", { locale: ru })}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 shrink-0 gap-1"
+                onClick={() => openCourseRequests(req.course_id)}
+              >
+                Заявки курса
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          ))}
+          {canOpenInbox && (
+            <Button variant="ghost" size="sm" className="w-full text-xs h-7 mt-1" onClick={openInbox}>
+              Заявки в чатах
             </Button>
           )}
         </div>

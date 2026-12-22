@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { qk } from "@/lib/queryKeys";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -51,75 +53,126 @@ interface EnrollmentRequestsTabProps {
   onRefreshStudents?: () => void;
 }
 
-export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshStudents }: EnrollmentRequestsTabProps) {
+async function readGroups(courseId: string): Promise<CourseGroup[]> {
+  const { data: links, error } = await supabase
+    .from("registration_links")
+    .select("student_group_id")
+    .eq("course_id", courseId)
+    .not("student_group_id", "is", null);
+  if (error || !links) throw error ?? new Error("Нет ответа при загрузке ссылок");
+  const groupIds = [...new Set(links.flatMap(link => link.student_group_id ? [link.student_group_id] : []))];
+  if (!groupIds.length) return [];
+  const { data, error: groupsError } = await supabase
+    .from("student_groups")
+    .select("id, name, start_date")
+    .in("id", groupIds)
+    .order("name");
+  if (groupsError || !data) throw groupsError ?? new Error("Нет ответа при загрузке групп");
+  return data;
+}
+
+async function readRequests(courseId: string) {
+  // Read every page in stable order. A failed page must not produce a partial count.
+  const pageSize = 500;
+  const requests: EnrollmentRequest[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("enrollment_requests")
+      .select("id, course_id, user_id, status, created_at, extra_fields")
+      .eq("course_id", courseId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error || !data) throw error ?? new Error("Нет ответа при загрузке заявок");
+    for (const row of data) requests.push({ ...row, user_name: "Без имени", user_email: "" });
+    if (data.length < pageSize) break;
+  }
+
+  const ids = [...new Set(requests.map(row => row.user_id))];
+  const profiles = new Map<string, { full_name: string | null; email: string | null }>();
+  let profileWarning = false;
+  try {
+    for (let i = 0; i < ids.length; i += 80) {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("user_id, full_name, email")
+        .in("user_id", ids.slice(i, i + 80));
+      if (error || !data) throw error ?? new Error("Нет ответа при загрузке имён");
+      for (const profile of data) profiles.set(profile.user_id, profile);
+    }
+  } catch {
+    profileWarning = true;
+  }
+  for (const row of requests) {
+    const profile = profiles.get(row.user_id);
+    row.user_name = profile?.full_name || "Без имени";
+    row.user_email = profile?.email || "";
+  }
+  return { requests, profileWarning };
+}
+
+export function EnrollmentRequestsTab(props: EnrollmentRequestsTabProps) {
+  return <CourseRequests key={props.courseId} {...props} />;
+}
+
+function CourseRequests({ courseId, defaultAccessDays, onRefreshStudents }: EnrollmentRequestsTabProps) {
+  const queryClient = useQueryClient();
   const [requests, setRequests] = useState<EnrollmentRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [reload, setReload] = useState(0);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [groups, setGroups] = useState<CourseGroup[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<Record<string, string>>({});
 
+  const loadRequests = () => setReload(n => n + 1);
+
   useEffect(() => {
-    loadRequests();
-    loadGroups();
-  }, [courseId]);
-
-  const loadGroups = async () => {
-    try {
-      // Find groups linked to this course via registration_links
-      const { data: links } = await supabase
-        .from("registration_links")
-        .select("student_group_id")
-        .eq("course_id", courseId)
-        .not("student_group_id", "is", null);
-
-      if (links && links.length > 0) {
-        const groupIds = [...new Set(links.map(l => l.student_group_id).filter(Boolean))];
-        if (groupIds.length > 0) {
-          const { data: groupsData } = await supabase
-            .from("student_groups")
-            .select("id, name, start_date")
-            .in("id", groupIds as string[])
-            .order("name");
-          setGroups((groupsData as any[] || []) as CourseGroup[]);
-        }
-      }
-    } catch (e) {
-      console.error("Failed to load groups", e);
-    }
-  };
-
-  const loadRequests = async () => {
+    let active = true;
     setLoading(true);
-    try {
-      const { data } = await supabase
-        .from("enrollment_requests")
-        .select("id, course_id, user_id, status, created_at, extra_fields")
-        .eq("course_id", courseId)
-        .order("created_at", { ascending: false });
-
-      if (data && data.length > 0) {
-        const userIds = data.map(r => r.user_id);
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("user_id, full_name, email")
-          .in("user_id", userIds);
-        
-        const profileMap = new Map((profiles || []).map(p => [p.user_id, p]));
-        
-        setRequests(data.map(r => {
-          const profile = profileMap.get(r.user_id);
-          return {
-            ...r,
-            user_name: profile?.full_name || "Без имени",
-            user_email: profile?.email || "" };
-        }));
-      } else {
-        setRequests([]);
+    void Promise.allSettled([readRequests(courseId), readGroups(courseId)]).then(([result, groupsResult]) => {
+      if (!active) return;
+      const problems: string[] = [];
+      setLoadError(result.status === "rejected");
+      if (result.status === "fulfilled") {
+        setRequests(result.value.requests);
+        if (result.value.profileWarning) problems.push("Не удалось загрузить данные учеников.");
       }
-    } catch (e) {
-      console.error(e);
-    } finally {
+      if (groupsResult.status === "fulfilled") setGroups(groupsResult.value);
+      else {
+        setGroups([]);
+        setSelectedGroupId({});
+        problems.push("Не удалось загрузить группы.");
+      }
+      setWarnings(problems);
       setLoading(false);
+    });
+    return () => { active = false; };
+  }, [courseId, reload]);
+
+  const notifyResolution = async (request: EnrollmentRequest, approved: boolean) => {
+    // Status is already saved. A chat failure must not prompt another approval.
+    try {
+      const { data: courseInfo, error } = await supabase
+        .from("courses")
+        .select("title, organization_id")
+        .eq("id", request.course_id)
+        .maybeSingle();
+      if (error || !courseInfo?.organization_id) throw error ?? new Error("Не найден учебный центр");
+      const orgId = courseInfo.organization_id;
+      void queryClient.invalidateQueries({ queryKey: qk.org.enrollmentRequests(orgId) });
+      void queryClient.invalidateQueries({ queryKey: qk.org.attentionWidget(orgId) });
+      const { error: chatError } = await supabase.from("org_general_messages").insert({
+        organization_id: orgId,
+        sender_user_id: (await supabase.auth.getUser()).data.user?.id || "",
+        content: approved
+          ? `✅ Заявка одобрена: ${request.user_name} зачислен(а) на курс «${courseInfo.title}»`
+          : `❌ Заявка отклонена: ${request.user_name} — курс «${courseInfo.title}»`,
+      });
+      if (chatError) throw chatError;
+    } catch {
+      toast.warning("Статус заявки сохранён. Доставку сообщения в чат не удалось подтвердить.");
     }
   };
 
@@ -165,21 +218,7 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
         .eq("id", request.id);
       if (updateError) throw updateError;
 
-      // Get course info for chat message
-      const { data: courseInfo } = await supabase
-        .from("courses")
-        .select("title, organization_id")
-        .eq("id", request.course_id)
-        .maybeSingle();
-
-      // Send approval message to org general chat
-      if (courseInfo?.organization_id) {
-        await supabase.from("org_general_messages").insert({
-          organization_id: courseInfo.organization_id,
-          sender_user_id: (await supabase.auth.getUser()).data.user?.id || "",
-          content: `✅ Заявка одобрена: ${request.user_name} зачислен(а) на курс «${courseInfo.title}»`,
-        });
-      }
+      await notifyResolution(request, true);
 
       toast.success(`Заявка одобрена: ${request.user_name}`);
       loadRequests();
@@ -204,21 +243,7 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
         .eq("id", request.id);
       if (error) throw error;
 
-      // Get course info for chat message
-      const { data: courseInfo } = await supabase
-        .from("courses")
-        .select("title, organization_id")
-        .eq("id", request.course_id)
-        .maybeSingle();
-
-      // Send rejection message to org general chat
-      if (courseInfo?.organization_id) {
-        await supabase.from("org_general_messages").insert({
-          organization_id: courseInfo.organization_id,
-          sender_user_id: (await supabase.auth.getUser()).data.user?.id || "",
-          content: `❌ Заявка отклонена: ${request.user_name} — курс «${courseInfo.title}»`,
-        });
-      }
+      await notifyResolution(request, false);
 
       toast.success(`Заявка отклонена: ${request.user_name}`);
       loadRequests();
@@ -240,8 +265,23 @@ export function EnrollmentRequestsTab({ courseId, defaultAccessDays, onRefreshSt
     );
   }
 
+  if (loadError) {
+    return (
+      <div role="alert" className="space-y-2 py-8 text-center">
+        <p className="text-sm text-destructive">Не удалось загрузить заявки на курс.</p>
+        <Button type="button" variant="outline" onClick={loadRequests}>Повторить</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {warnings.length > 0 && (
+        <div role="alert" className="text-sm text-destructive">
+          {warnings.join(" ")}{" "}
+          <button type="button" className="underline" onClick={loadRequests}>Повторить</button>
+        </div>
+      )}
       <div>
         <h3 className="font-semibold mb-3">Ожидают одобрения ({pendingRequests.length})</h3>
         {pendingRequests.length === 0 ? (

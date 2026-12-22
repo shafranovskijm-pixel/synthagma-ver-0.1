@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
+import { getCourseDetailsPath } from "@/lib/utils";
+import { useStaffPermissions } from "@/hooks/useStaffPermissions";
+import { isCurrentOrganizationAccess } from "@/hooks/useDocumentActionPermissions";
 import { ChatAvatar } from "./ChatAvatar";
 
 interface RequestItem {
@@ -17,6 +20,7 @@ interface RequestItem {
   createdAt: string;
   userName?: string;
   courseName?: string;
+  courseId?: string;
 }
 
 interface ChatRequestsPanelProps {
@@ -25,110 +29,112 @@ interface ChatRequestsPanelProps {
   userId?: string;
 }
 
-export function ChatRequestsPanel({ role, organizationId, userId }: ChatRequestsPanelProps) {
+async function readEnrollments({ role, organizationId, userId }: ChatRequestsPanelProps) {
+  const base = supabase.from("enrollment_requests");
+  // Use an inner relation only when filtering by owner. Other roles may still
+  // see a request under RLS even if the course title is no longer available.
+  const query = role === "organization"
+    ? base.select("id, course_id, status, created_at, user_id, courses!inner(title)").eq("courses.organization_id", organizationId!)
+    : base.select("id, course_id, status, created_at, user_id, courses(title)");
+  if (role === "student") query.eq("user_id", userId!);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
+  if (error || !data) throw error ?? new Error("Нет ответа при загрузке заявок");
+
+  const names = new Map<string, string>();
+  let profileWarning = false;
+  if (data.length) {
+    try {
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select("user_id, full_name")
+        .in("user_id", [...new Set(data.map(row => row.user_id))]);
+      if (error || !profiles) throw error ?? new Error("Нет ответа при загрузке имён");
+      for (const profile of profiles) {
+        if (profile.full_name) names.set(profile.user_id, profile.full_name);
+      }
+    } catch {
+      // Profile lookup is optional. A failed lookup must not hide the request.
+      profileWarning = true;
+    }
+  }
+  const items = data.map<RequestItem>(row => ({
+    id: row.id,
+    type: "enrollment",
+    title: "Заявка на запись",
+    description: row.courses?.title || "",
+    status: row.status,
+    createdAt: row.created_at,
+    userName: names.get(row.user_id) || "Без имени",
+    courseName: row.courses?.title,
+    courseId: row.course_id,
+  }));
+  return { items, profileWarning };
+}
+
+async function readCompanyRequests(organizationId?: string) {
+  const query = supabase
+    .from("company_requests")
+    .select("id, title, description, status, created_at, company_id")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (organizationId) query.eq("organization_id", organizationId);
+  const { data, error } = await query;
+  if (error || !data) throw error ?? new Error("Нет ответа при загрузке заявок компаний");
+  return data.map<RequestItem>(row => ({
+    id: row.id,
+    type: "company",
+    title: row.title,
+    description: row.description || "",
+    status: row.status,
+    createdAt: row.created_at,
+  }));
+}
+
+export function ChatRequestsPanel(props: ChatRequestsPanelProps) {
+  // Never show the previous account's requests while changing context.
+  return <ScopedRequestsPanel key={JSON.stringify([props.role, props.organizationId, props.userId])} {...props} />;
+}
+
+function ScopedRequestsPanel({ role, organizationId, userId }: ChatRequestsPanelProps) {
+  const permissions = useStaffPermissions();
+  const canOpenCourse = role === "organization" && organizationId && isCurrentOrganizationAccess(permissions, organizationId)
+    && permissions.canSeeOrgTab("courses") && permissions.can("courses.read");
   const [requests, setRequests] = useState<RequestItem[]>([]);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
 
   useEffect(() => {
-    loadRequests();
-  }, [role, organizationId, userId]);
-
-  const loadRequests = async () => {
+    if ((role === "organization" && !organizationId) || (role === "student" && !userId)) {
+      setWarnings(["Не удалось определить кабинет для загрузки заявок."]);
+      setLoading(false);
+      return;
+    }
+    let active = true;
     setLoading(true);
-    const items: RequestItem[] = [];
-
-    // Load enrollment requests
-    try {
-      // First get course IDs belonging to this organization
-      let courseIds: string[] = [];
-      if (role === "organization" && organizationId) {
-        const { data: courses } = await supabase
-          .from("courses")
-          .select("id")
-          .eq("organization_id", organizationId);
-        courseIds = (courses || []).map(c => c.id);
+    void Promise.allSettled([
+      readEnrollments({ role, organizationId, userId }),
+      readCompanyRequests(organizationId),
+    ]).then(([enrollments, companies]) => {
+      if (!active) return;
+      const items: RequestItem[] = [];
+      const problems: string[] = [];
+      if (enrollments.status === "fulfilled") {
+        items.push(...enrollments.value.items);
+        if (enrollments.value.profileWarning) problems.push("Не удалось загрузить имена учеников.");
+      } else {
+        problems.push("Не удалось загрузить заявки на запись.");
       }
-
-      if (role !== "organization" || courseIds.length > 0) {
-        let enrollQuery = supabase
-          .from("enrollment_requests")
-          .select("id, course_id, status, created_at, user_id")
-          .order("created_at", { ascending: false })
-          .limit(100);
-
-        if (role === "organization" && courseIds.length > 0) {
-          enrollQuery = enrollQuery.in("course_id", courseIds);
-        }
-
-        if (role === "student" && userId) {
-          enrollQuery = enrollQuery.eq("user_id", userId);
-        }
-
-        const { data: enrollments } = await enrollQuery;
-
-        for (const er of enrollments || []) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("full_name")
-            .eq("user_id", er.user_id)
-            .maybeSingle();
-
-          const { data: course } = await supabase
-            .from("courses")
-            .select("title")
-            .eq("id", er.course_id)
-            .maybeSingle();
-
-          items.push({
-            id: er.id,
-            type: "enrollment",
-            title: `Заявка на запись`,
-            description: course?.title || "",
-            status: er.status,
-            createdAt: er.created_at,
-            userName: profile?.full_name || "Без имени",
-            courseName: course?.title,
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Error loading enrollment requests:", err);
-    }
-
-    // Load company requests
-    try {
-      let companyQuery = supabase
-        .from("company_requests")
-        .select("id, title, description, status, created_at, company_id")
-        .order("created_at", { ascending: false })
-        .limit(100);
-
-      if (organizationId) {
-        companyQuery = companyQuery.eq("organization_id", organizationId);
-      }
-
-      const { data: companyReqs } = await companyQuery;
-
-      for (const cr of companyReqs || []) {
-        items.push({
-          id: cr.id,
-          type: "company",
-          title: cr.title,
-          description: cr.description || "",
-          status: cr.status,
-          createdAt: cr.created_at,
-        });
-      }
-    } catch (err) {
-      console.error("Error loading company requests:", err);
-    }
-
-    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    setRequests(items);
-    setLoading(false);
-  };
+      if (companies.status === "fulfilled") items.push(...companies.value);
+      else problems.push("Не удалось загрузить заявки компаний.");
+      setWarnings(problems);
+      setRequests(items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [role, organizationId, userId, reload]);
 
   const filtered = requests.filter(r => {
     if (filter !== "all" && r.status !== filter) return false;
@@ -193,7 +199,13 @@ export function ChatRequestsPanel({ role, organizationId, userId }: ChatRequests
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {filtered.length === 0 ? (
+        {warnings.length > 0 && (
+          <div role="alert" className="px-4 py-3 text-sm text-destructive">
+            {warnings.join(" ")}{" "}
+            <button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Повторить</button>
+          </div>
+        )}
+        {filtered.length === 0 && warnings.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-50" />
             <p className="text-sm">Нет заявок</p>
@@ -201,7 +213,7 @@ export function ChatRequestsPanel({ role, organizationId, userId }: ChatRequests
         ) : (
           filtered.map(req => (
             <div
-              key={req.id}
+              key={`${req.type}:${req.id}`}
               className="px-4 py-3 border-b border-border/50 hover:bg-secondary/30 transition-colors"
             >
               <div className="flex items-start gap-3">
@@ -215,6 +227,12 @@ export function ChatRequestsPanel({ role, organizationId, userId }: ChatRequests
                   </div>
                   {req.description && (
                     <p className="text-xs text-muted-foreground truncate mt-0.5">{req.description}</p>
+                  )}
+                  {canOpenCourse && req.type === "enrollment" && req.courseId && (
+                    <a href={getCourseDetailsPath(encodeURIComponent(req.courseId)) + "&courseSection=requests"}
+                      className="inline-flex text-xs text-primary underline underline-offset-2 py-1">
+                      Открыть заявки курса
+                    </a>
                   )}
                   <div className="flex items-center gap-2 mt-1">
                     {statusIcon(req.status)}

@@ -23,7 +23,11 @@ serve(createEnrollmentRequestHandler({
     const { data, error } = await caller.auth.getUser();
     if (error || !data.user) return deny(401);
     const held = await billingHoldResponse(caller, data.user.id, enrollmentNotificationCors);
-    return held ?? { id: data.user.id, email: data.user.email };
+    return held ?? { id: data.user.id, email: data.user.email,
+      canManage: async (id: string) => value(await caller.rpc("can_access_organization", {
+        _organization_id: id, _permission: "settings.write",
+      })) === true,
+    };
   },
   connect: (): EnrollmentNotificationStore => {
     // This factory is reached only after auth and billing verification.
@@ -39,6 +43,24 @@ serve(createEnrollmentRequestHandler({
       course: async courseId => value(await admin.from("courses").select("id,title,price,organization_id,landing_content,is_published").eq("id", courseId).maybeSingle()),
       profile: async actorId => value(await admin.from("profiles").select("full_name,email,contact_email,phone").eq("user_id", actorId).maybeSingle()),
       organization: async organizationId => value(await admin.from("organizations").select("id,email,telegram_notify_enabled,telegram_notify_chat_id").eq("id", organizationId).maybeSingle()),
+      settings: async id => value(await admin.from("org_enrollment_delivery_settings")
+        .select("organization_id,platform_enabled,email_enabled,recipient_email").eq("organization_id", id).maybeSingle()),
+      saveSettings: async row => {
+        const saved = value(await admin.from("org_enrollment_delivery_settings")
+          .upsert(row, { onConflict: "organization_id" }).select("organization_id,platform_enabled,email_enabled,recipient_email").single());
+        if (!saved) throw new Error("settings_unconfirmed");
+        return saved;
+      },
+      reserve: async id => {
+        // Existing v1 dispatches may have used a different email or Telegram chat.
+        const prior = value(await admin.from("notification_dedup_log").select("key")
+          .like("key", `enrollment-request-notify:v1:${id}:%`).limit(1));
+        if (!prior) throw new Error("dispatch_history_unavailable");
+        if (prior.length) return false;
+        const claimed = value(await admin.rpc("claim_notification_dedup", { _key: `enrollment-request-notify:v2:${id}` }));
+        if (typeof claimed !== "boolean") throw new Error("invalid_claim");
+        return claimed;
+      },
       claim: async key => value(await admin.rpc("claim_notification_dedup", { _key: key })),
       chat: async values => { value(await admin.from("org_general_messages").insert(values)); },
       platform: async values => { value(await admin.from("org_notifications").insert(values)); },

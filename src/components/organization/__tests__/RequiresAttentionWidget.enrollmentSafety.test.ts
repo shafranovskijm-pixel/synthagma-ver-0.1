@@ -22,11 +22,11 @@ describe("RequiresAttentionWidget enrollment safety contract", () => {
   it("routes a scoped request to its course and explains the verified flow", () => {
     const source = fs.readFileSync(WIDGET_SOURCE, "utf8");
 
-    expect(source).toContain(
-      '.select("id, course_id, full_name, email, created_at, courses(title)")',
-    );
-    expect(source).toContain("d.tabNavigation.openCourseDetails(request.course_id)");
-    expect(source).toContain("Только там подтверждение создаёт и проверяет зачисление");
+    expect(source).not.toContain("course_id, full_name, email");
+    expect(source).toContain('courses!inner(id, organization_id, title)');
+    expect(source).toContain('.eq("courses.organization_id", orgId)');
+    expect(source).toContain('openCourseRequests(req.course_id)');
+    expect(source).toContain('next.set("courseSection", "requests")');
     expect(source).toContain("Виджет не меняет статус и не зачисляет ученика");
   });
 });

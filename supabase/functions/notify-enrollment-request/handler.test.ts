@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createEnrollmentRequestHandler, enrollmentDeliveryClaimKey, type EnrollmentNotificationDeps, type EnrollmentNotificationStore, type PendingEnrollmentRequest, type NotificationCourse } from "./handler.ts";
+import { createEnrollmentRequestHandler, enrollmentDeliveryClaimKey, type EnrollmentNotificationDeps, type DeliverySettings, type EnrollmentNotificationStore, type PendingEnrollmentRequest, type NotificationCourse } from "./handler.ts";
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";
 const COURSE = "22222222-2222-4222-8222-222222222222";
@@ -17,7 +17,12 @@ function setup() {
   const profile = { full_name: "Имя из профиля", email: "student@example.ru", contact_email: null, phone: "+79990000000" };
   const events: Array<{ kind: string; value: unknown }> = [];
   const claims = new Set<string>();
+  const dispatches = new Set<string>();
+  let config: DeliverySettings | null = null;
   const store: EnrollmentNotificationStore = {
+    settings: async () => config,
+    saveSettings: async row => { config = row; return row; },
+    reserve: async id => { if (dispatches.has(id)) return false; dispatches.add(id); return true; },
     pendingRequest: async (actor, courseId, requestId) => { events.push({ kind: "read_request", value: { actor, courseId, requestId } }); return requests.value; },
     course: async () => course, profile: async () => profile, organization: async () => organization,
     claim: async key => { events.push({ kind: "claim", value: key }); if (claims.has(key)) return false; claims.add(key); return true; },
@@ -185,4 +190,78 @@ test("claim key is channel-specific and hashes recipients rather than storing co
   const a = await enrollmentDeliveryClaimKey(REQUEST, "email", "owner@example.ru");
   assert.match(a, new RegExp(`^enrollment-request-notify:v1:${REQUEST}:email:[0-9a-f]{64}$`)); assert.doesNotMatch(a, /owner|@/);
   assert.notEqual(a, await enrollmentDeliveryClaimKey(REQUEST, "telegram", "owner@example.ru"));
+});
+
+const preferences = { action: "settings_set", organization_id: ORG, platform_enabled: true, email_enabled: true, recipient_email: "qa@example.org" };
+function manager() {
+  const f = setup();
+  f.deps.authorize = async () => ({ id: ACTOR, canManage: async id => id === ORG });
+  return f;
+}
+test("unauthorized settings read and write, foreign organization, mixed delivery payload", async () => {
+  for (const action of ["settings_get", "settings_set"]) {
+    const f = setup();
+    const payload = action === "settings_get" ? { action, organization_id: ORG } : preferences;
+    assert.equal((await f.invoke(payload)).status, 403);
+    assert.equal(f.connections(), 0);
+    const g = manager();
+    assert.equal((await g.invoke({ ...payload, organization_id: FOREIGN })).status, 403);
+    assert.equal((await g.invoke({ ...payload, course_id: COURSE })).status, 400);
+    assert.equal(g.connections(), 0);
+  }
+});
+test("old defaults survive, read/write does not dispatch or change the login", async () => {
+  const f = manager();
+  const get = { action: "settings_get", organization_id: ORG };
+  const first = (await (await f.invoke(get)).json()).settings;
+  assert.deepEqual(first, { organization_id: ORG, platform_enabled: true, email_enabled: true, default_email: f.organization.email, recipient_email: null });
+  const saved = (await (await f.invoke(preferences)).json()).settings;
+  assert.equal(saved.recipient_email, "qa@example.org");
+  assert.deepEqual((await (await f.invoke(get)).json()).settings, saved);
+  assert.equal(f.organization.email, "owner@example.ru");
+  assert.equal(f.events.length, 0);
+});
+test("settings reject injection, missing mailbox, synthetic mailbox, multiple addresses and malformed switches", async () => {
+  const f = manager(); f.organization.email = "";
+  for (const recipient_email of ["test@student.local", "a@b.ru\r\nBcc: extra@b.ru", "a@b.ru,c@d.ru", null, 12, {}, ""]) {
+    assert.equal((await f.invoke({ ...preferences, recipient_email })).status, 400);
+  }
+  assert.equal((await f.invoke({ ...preferences, email_enabled: "false" })).status, 400);
+  assert.equal((await f.invoke({ ...preferences, email_enabled: false, recipient_email: null })).status, 200);
+  assert.equal(f.events.length, 0);
+});
+test("channel choices apply independently, chat and Telegram survive and a replay after editing settings is inert", async () => {
+  for (const email_enabled of [false, true]) for (const platform_enabled of [false, true]) {
+    const f = manager();
+    assert.equal((await f.invoke({ ...preferences, email_enabled, platform_enabled })).status, 200);
+    const result = await (await f.invoke({ course_id: COURSE, recipient_email: "attacker@example.org" })).json();
+    assert.equal(result.notification_warning, false);
+    assert.equal(result.channels.email.status, email_enabled ? "sent" : "disabled");
+    assert.equal(result.channels.platform.status, platform_enabled ? "sent" : "disabled");
+    assert.doesNotMatch(JSON.stringify(result), /@/);
+    assert.equal((await f.invoke({ ...preferences, recipient_email: "second@example.org" })).status, 200);
+    await f.invoke();
+    assert.equal(f.written("platform").length, Number(platform_enabled));
+    assert.equal(f.written("email").length, Number(email_enabled));
+    assert.equal(f.written("chat").length, 1); assert.equal(f.written("telegram").length, 1);
+    if (email_enabled) {
+      const mail = f.written("email")[0].value as { to: string; html: string };
+      assert.equal(mail.to, "qa@example.org");
+      assert.match(mail.html, new RegExp("courseId=" + COURSE + "&amp;courseSection=requests"));
+    }
+  }
+});
+test("cannot route to a fallback when preferences could not be verified", async () => {
+  const f = setup(); f.store.settings = async () => { throw new Error("unavailable"); };
+  const result = await (await f.invoke()).json();
+  assert.equal(result.notification_warning, true);
+  assert.equal(f.written("email").length + f.written("platform").length, 0);
+  assert.equal(f.written("chat").length, 1); assert.equal(f.written("telegram").length, 1);
+});
+test("pre-existing dispatch and ambiguous reservations do not produce a new delivery", async () => {
+  const f = setup(); f.store.reserve = async () => false;
+  assert.equal((await (await f.invoke()).json()).channels.email.status, "already_attempted");
+  f.store.reserve = async () => { throw new Error("secret"); };
+  assert.equal((await f.invoke()).status, 503);
+  assert.equal(f.written("claim").length, 0); assert.equal(f.written("email").length, 0);
 });

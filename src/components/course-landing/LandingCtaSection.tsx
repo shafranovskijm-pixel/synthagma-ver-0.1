@@ -28,6 +28,7 @@ interface Props {
   submitted?: boolean;
   requestPending?: boolean;
   requestJustSubmitted?: boolean;
+  requestDate?: string | null;
   requestNotificationWarning?: boolean;
   selectedPricingLabel?: string;
 }
@@ -47,7 +48,11 @@ export function LandingCtaSection(props: Props) {
         <CheckCircle2 aria-hidden="true" className="w-10 h-10 mx-auto text-primary" />
         <h3 className="text-xl font-bold">{props.requestJustSubmitted ? "Заявка принята" : "Заявка уже отправлена"}</h3>
         {props.requestJustSubmitted && props.selectedPricingLabel && <p className="font-medium">Тариф в заявке: {props.selectedPricingLabel}</p>}
-        <p className="text-sm text-muted-foreground">{props.requestJustSubmitted ? "Учебный центр рассмотрит заявку. Повторно отправлять форму не нужно." : "Заявка по этому курсу уже сохранена. Повторно отправлять форму не нужно."}</p>
+        <p className="text-sm text-muted-foreground">{props.requestJustSubmitted
+          ? "Учебный центр рассмотрит заявку. Повторно отправлять форму не нужно."
+          : props.requestDate
+            ? `Заявка от ${props.requestDate} ожидает рассмотрения. Новая заявка не создавалась.`
+            : "Заявка по этому курсу уже сохранена. Повторно отправлять форму не нужно."}</p>
         {props.requestNotificationWarning && <p role="alert" className="text-sm text-muted-foreground">Заявка сохранена. Доставка уведомления учебному центру требует проверки; повторно отправлять заявку не нужно.</p>}
         {!props.requestJustSubmitted && <p className="text-sm text-muted-foreground">Чтобы уточнить тариф или контактные данные в существующей заявке, свяжитесь с учебным центром.</p>}
       </div>
