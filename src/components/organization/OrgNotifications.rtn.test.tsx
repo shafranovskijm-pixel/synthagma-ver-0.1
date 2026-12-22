@@ -3,6 +3,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrgNotifications } from "./OrgNotifications";
 import { StrictMode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const client = new QueryClient();
+const Providers = ({ children }: { children: React.ReactNode }) =>
+  <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
 import { RtnApiError } from "@/api/rostechnadzor";
 const mocks = vi.hoisted(() => ({ get: vi.fn(), mark: vi.fn(), notify: vi.fn(), updateEq: vi.fn(), updateIn: vi.fn(), rows: [] as unknown[], actor: "22222222-2222-4222-8222-222222222222", readable: true }));
 vi.mock("@/api/rtn-personal-notifications", () => ({ getMyRtnNotifications: mocks.get, markMyRtnNotificationsRead: mocks.mark, notifyRtnPersonalRefresh: mocks.notify, RTN_PERSONAL_REFRESH: "rtn-personal-refresh" }));
@@ -19,11 +23,20 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 const page = () => ({ organization_id: org, actor_id: mocks.actor, items: [{ id: delivery, event: { id, title: "Своя публикация Ростехнадзора", own_summary: "Кратко", bank_id: null }, delivered_at: "2026-11-20T10:00:00Z", read_at: null, subscription_generation: 1 }], unread_count: 1, has_more: false, next_before_sequence: null, materialization_pending: false, materialized_count: 0, subscription_generation: 1, subscription_enabled: true, delivery_mode: "own_pull" });
 const oldNotification = () => ({ id: "shared-invoice", type: "subscription_expiry", title: "Счёт ожидает оплаты", message: "Подписка", is_read: false, created_at: "2026-11-20T10:00:00Z", related_id: "invoice-one" });
 function Probe() { const location = useLocation(); return <output data-testid="location">{location.pathname + location.search}</output>; }
-const mount = () => render(<MemoryRouter><Probe /><OrgNotifications organizationId={org} /></MemoryRouter>);
+const mount = () => render(<Providers><Probe /><OrgNotifications organizationId={org} /></Providers>);
 beforeEach(() => { vi.clearAllMocks(); mocks.actor = "22222222-2222-4222-8222-222222222222"; mocks.readable = true; mocks.rows = []; mocks.get.mockResolvedValue(page()); mocks.mark.mockResolvedValue({ read_event_ids: [id], matched_count: 1 }); mocks.updateEq.mockResolvedValue({ error: null }); mocks.updateIn.mockResolvedValue({ error: null }); Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); });
 afterEach(cleanup);
 async function open() { await waitFor(() => expect(mocks.get).toHaveBeenCalled()); fireEvent.click(screen.getByRole("button", { name: /^Уведомления об обучении/ })); await screen.findByText("Своя публикация Ростехнадзора"); }
 describe("single existing organization bell with own RTN source", () => {
+  it("opens the exact course request list from the bell and marks only the clicked alert", async () => {
+    mocks.rows = [{ ...oldNotification(), type: "enrollment_request", related_id: id, title: "Новая заявка на запись" }];
+    mount();
+    await open();
+    fireEvent.click(await screen.findByText("Открыть заявки на курс"));
+    expect(screen.getByTestId("location")).toHaveTextContent(`/organization?tab=course-details&courseId=${id}&courseSection=requests`);
+    expect(mocks.updateEq).toHaveBeenCalledWith("id", "shared-invoice");
+    expect(mocks.updateIn).not.toHaveBeenCalled();
+  });
   it("hides a server-denied RTN source without an unknown badge and keeps old billing usable", async () => {
     mocks.get.mockRejectedValue(new RtnApiError("forbidden", "Нет доступа")); mocks.rows = [oldNotification()]; mount();
     const trigger = await screen.findByRole("button", { name: "Уведомления об обучении" }); fireEvent.click(trigger);
@@ -52,7 +65,7 @@ describe("single existing organization bell with own RTN source", () => {
   });
   it("keeps organization rows and loading completion after StrictMode effect replay", async () => {
     mocks.rows = [oldNotification()];
-    render(<StrictMode><MemoryRouter><Probe /><OrgNotifications organizationId={org} /></MemoryRouter></StrictMode>);
+    render(<StrictMode><Providers><Probe /><OrgNotifications organizationId={org} /></Providers></StrictMode>);
     await open();
     expect(await screen.findByText("Счёт ожидает оплаты")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Счёт ожидает оплаты/ })).toBeInTheDocument();
@@ -104,7 +117,7 @@ describe("single existing organization bell with own RTN source", () => {
     expect(screen.getByText("Счёт ожидает оплаты")).toBeInTheDocument();
     mocks.actor = "55555555-5555-4555-8555-555555555555"; mocks.rows = [];
     mocks.get.mockReturnValue(new Promise(() => {}));
-    view.rerender(<MemoryRouter><Probe /><OrgNotifications organizationId={org} /></MemoryRouter>);
+    view.rerender(<Providers><Probe /><OrgNotifications organizationId={org} /></Providers>);
     expect(screen.queryByText("Счёт ожидает оплаты")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Уведомления об обучении/ }));
     await screen.findByText("Проверяем личные уведомления…");

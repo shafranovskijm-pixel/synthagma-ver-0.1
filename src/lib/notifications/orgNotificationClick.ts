@@ -33,6 +33,11 @@ export function resolveNotificationPath(
     deps.setSessionItem?.("openSignatureId", n.related_id);
     return `/organization?tab=org-documents`;
   }
+  if (n.type === "enrollment_request") {
+    return n.related_id
+      ? `${deps.courseFallbackPath(encodeURIComponent(n.related_id))}&courseSection=requests`
+      : "/organization?tab=chats&chatSection=requests";
+  }
   if (n.type === "course_completed") {
     return courseCompletedNotificationPath(n, deps.courseFallbackPath);
   }

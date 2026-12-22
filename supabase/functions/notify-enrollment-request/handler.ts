@@ -4,7 +4,13 @@ export const enrollmentNotificationCors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-export interface NotificationActor { id: string; email?: string | null }
+export interface NotificationActor {
+  id: string; email?: string | null;
+  canManage?: (organizationId: string) => Promise<boolean>;
+}
+export interface DeliverySettings {
+  organization_id: string; platform_enabled: boolean; email_enabled: boolean; recipient_email: string | null;
+}
 export interface PendingEnrollmentRequest { id: string; user_id: string; course_id: string; status: string; extra_fields: unknown }
 export interface NotificationCourse { id: string; organization_id: string; title: string; price: unknown; landing_content: unknown; is_published: boolean }
 export interface NotificationProfile { full_name?: string | null; email?: string | null; contact_email?: string | null; phone?: string | null }
@@ -14,6 +20,9 @@ export interface EnrollmentNotificationStore {
   course(courseId: string): Promise<NotificationCourse | null>;
   profile(actorId: string): Promise<NotificationProfile | null>;
   organization(organizationId: string): Promise<NotificationOrganization | null>;
+  settings(organizationId: string): Promise<DeliverySettings | null>;
+  saveSettings(settings: DeliverySettings): Promise<DeliverySettings>;
+  reserve(requestId: string): Promise<boolean>;
   claim(key: string): Promise<unknown>;
   chat(values: { organization_id: string; sender_user_id: string; content: string }): Promise<void>;
   platform(values: { organization_id: string; user_id: string; type: string; title: string; message: string; related_id: string; is_read: boolean }): Promise<void>;
@@ -27,7 +36,7 @@ export interface EnrollmentNotificationDeps {
   organizationUrl: string;
 }
 type Channel = "chat" | "platform" | "email" | "telegram";
-export type NotificationStatus = "sent" | "already_attempted" | "not_configured" | "failed" | "unknown";
+export type NotificationStatus = "disabled" | "sent" | "already_attempted" | "not_configured" | "failed" | "unknown";
 interface ChannelResult { status: NotificationStatus; code?: string }
 const PRICING = "_sintagma_course_pricing";
 const CONTACT = "_sintagma_course_contact";
@@ -107,6 +116,36 @@ async function attempt(store: EnrollmentNotificationStore, requestId: string, ch
   } catch { return { status: "unknown", code: "delivery_outcome_unknown" }; }
 }
 
+const validSettings = (row: DeliverySettings, id: string) =>
+  row.organization_id === id && typeof row.email_enabled === "boolean" && typeof row.platform_enabled === "boolean"
+  && (row.recipient_email === null || mailbox(row.recipient_email) === row.recipient_email && row.recipient_email !== "");
+
+async function manageSettings(actor: NotificationActor, body: Record<string, unknown>, deps: EnrollmentNotificationDeps) {
+  const save = body.action === "settings_set";
+  const keys = ["action", "organization_id", ...(save ? ["platform_enabled", "email_enabled", "recipient_email"] : [])];
+  if (!uuid(body.organization_id) || Object.keys(body).some(key => !keys.includes(key))) return json({ success: false, error: "invalid_request" }, 400);
+  const id = body.organization_id.toLowerCase();
+  if (await actor.canManage?.(id) !== true) return json({ success: false, error: "forbidden" }, 403);
+  const store = deps.connect();
+  const org = await store.organization(id);
+  if (!org || org.id !== id) return json({ success: false, error: "organization_unavailable" }, 404);
+  const default_email = mailbox(org.email);
+  let row: DeliverySettings | null;
+  if (save) {
+    if (typeof body.platform_enabled !== "boolean" || typeof body.email_enabled !== "boolean"
+      || (body.recipient_email !== null && (typeof body.recipient_email !== "string"
+        || /[\u0000-\u001f\u007f]/.test(body.recipient_email) || !mailbox(body.recipient_email)))
+      || (body.email_enabled && !body.recipient_email && !default_email)) return json({ success: false, error: "invalid_settings" }, 400);
+    row = await store.saveSettings({ organization_id: id, platform_enabled: body.platform_enabled,
+      email_enabled: body.email_enabled, recipient_email: mailbox(body.recipient_email) });
+  } else {
+    row = await store.settings(id) ?? { organization_id: id, platform_enabled: true, email_enabled: true, recipient_email: null };
+  }
+  if (!validSettings(row, id)) throw new Error("invalid_config");
+  const { platform_enabled, email_enabled, recipient_email } = row;
+  return json({ success: true, settings: { organization_id: id, platform_enabled, email_enabled, recipient_email, default_email } });
+}
+
 export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps) {
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return new Response(null, { headers: enrollmentNotificationCors });
@@ -120,6 +159,10 @@ export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps)
       if (new TextEncoder().encode(text).byteLength > 16_384) return json({ success: false, error: "payload_too_large" }, 413);
       let body: unknown;
       try { body = JSON.parse(text); } catch { return json({ success: false, error: "invalid_json" }, 400); }
+      if (record(body) && body.action !== undefined) {
+        if (body.action !== "settings_get" && body.action !== "settings_set") return json({ success: false, error: "invalid_request" }, 400);
+        return await manageSettings(actor, body, deps);
+      }
       if (!record(body) || !uuid(body.course_id) || (body.request_id !== undefined && !uuid(body.request_id))) return json({ success: false, error: "invalid_request" }, 400);
       const courseId = body.course_id.toLowerCase();
       const requestId = typeof body.request_id === "string" ? body.request_id.toLowerCase() : undefined;
@@ -138,23 +181,35 @@ export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps)
       let inquiry: Inquiry;
       try { inquiry = readEnrollmentInquiry(request, course, profile, actor); }
       catch (error) { return json({ success: false, request_saved: true, request_id: request.id, error: error instanceof Error ? error.message : "invalid_inquiry" }, 400); }
+      // A change of recipient or channel must not resurrect an earlier inquiry.
+      if (!await store.reserve(request.id)) {
+        const prior = { status: "already_attempted" };
+        return json({ success: true, request_saved: true, request_id: request.id, notification_warning: true,
+          channels: { chat: prior, platform: prior, email: prior, telegram: prior } });
+      }
+      let settings: DeliverySettings | null = null;
+      let settingsError = false;
+      try {
+        settings = await store.settings(organization.id);
+        if (settings !== null && !validSettings(settings, organization.id)) settingsError = true;
+      } catch { settingsError = true; }
       const details = `${inquiry.name} хочет записаться на курс «${course.title}». Выбранный вариант: ${inquiry.quote}.`;
       const contact = [inquiry.email && `Email для связи: ${inquiry.email}`, inquiry.phone && `Телефон: ${inquiry.phone}`].filter(Boolean).join(". ");
       const channels: Record<Channel, ChannelResult> = {
         chat: await attempt(store, request.id, "chat", organization.id, async () => {
           await store.chat({ organization_id: organization.id, sender_user_id: actor.id, content: `📋 Заявка на запись: ${details}${contact ? ` ${contact}` : ""}` }); return true;
         }),
-        platform: await attempt(store, request.id, "platform", organization.id, async () => {
+        platform: settingsError ? { status: "failed" } : settings?.platform_enabled === false ? { status: "disabled" } : await attempt(store, request.id, "platform", organization.id, async () => {
           await store.platform({ organization_id: organization.id, user_id: actor.id, type: "enrollment_request", title: "Новая заявка на запись", message: details, related_id: course.id, is_read: false }); return true;
         }),
-        email: { status: "not_configured" },
+        email: settingsError ? { status: "failed" } : settings?.email_enabled === false ? { status: "disabled" } : { status: "not_configured" },
         telegram: { status: "not_configured" },
       };
       // Destinations come only from the server-owned organization record.
       // Form email/contact and any body recipient fields never route messages.
-      const recipient = mailbox(organization.email);
+      const recipient = channels.email.status === "not_configured" ? mailbox(settings?.recipient_email ?? organization.email) : null;
       if (recipient) {
-        const html = `<h1>Новая заявка на запись</h1><p>Курс: ${escapeEnrollmentText(course.title)}</p><p>Ученик: ${escapeEnrollmentText(inquiry.name)}</p><p>Выбранный вариант: ${escapeEnrollmentText(inquiry.quote)}</p><p>Email для связи: ${escapeEnrollmentText(inquiry.email || "не указан")}</p><p>Телефон: ${escapeEnrollmentText(inquiry.phone || "не указан")}</p><p>Это заявка для согласования условий. Выбор тарифа не подтверждает оплату и не открывает доступ к занятиям.</p><p><a href="${escapeEnrollmentText(deps.organizationUrl)}">Открыть кабинет организации</a></p>`;
+        const html = `<h1>Новая заявка на запись</h1><p>Курс: ${escapeEnrollmentText(course.title)}</p><p>Ученик: ${escapeEnrollmentText(inquiry.name)}</p><p>Выбранный вариант: ${escapeEnrollmentText(inquiry.quote)}</p><p>Email для связи: ${escapeEnrollmentText(inquiry.email || "не указан")}</p><p>Телефон: ${escapeEnrollmentText(inquiry.phone || "не указан")}</p><p>Это заявка для согласования условий. Выбор тарифа не подтверждает оплату и не открывает доступ к занятиям.</p><p><a href="${escapeEnrollmentText(deps.organizationUrl)}?tab=course-details&amp;courseId=${course.id}&amp;courseSection=requests">Открыть заявки на курс</a></p>`;
         channels.email = await attempt(store, request.id, "email", recipient.toLowerCase(), async () => (await store.email({ to: recipient, subject: `Новая заявка: ${course.title.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 180)}`, html })).ok === true);
       }
       const chatId = organization.telegram_notify_enabled === true && cleanText(organization.telegram_notify_chat_id, 100) ? organization.telegram_notify_chat_id.trim() : "";
@@ -162,7 +217,7 @@ export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps)
         const message = `<b>Новая заявка на запись</b>\n<b>Курс:</b> ${escapeEnrollmentText(course.title)}\n<b>Ученик:</b> ${escapeEnrollmentText(inquiry.name)}\n<b>Выбранный вариант:</b> ${escapeEnrollmentText(inquiry.quote)}\n<b>Email:</b> ${escapeEnrollmentText(inquiry.email || "не указан")}\n<b>Телефон:</b> ${escapeEnrollmentText(inquiry.phone || "не указан")}`;
         channels.telegram = await attempt(store, request.id, "telegram", chatId, async () => (await store.telegram({ chat_id: chatId, message })).success === true);
       }
-      const notificationWarning = [channels.chat, channels.platform, channels.email].some(result => result.status !== "sent")
+      const notificationWarning = [channels.chat, channels.platform, channels.email].some(result => result.status !== "sent" && result.status !== "disabled")
         || (chatId !== "" && channels.telegram.status !== "sent");
       return json({ success: true, request_saved: true, request_id: request.id, channels, notification_warning: notificationWarning });
     } catch {

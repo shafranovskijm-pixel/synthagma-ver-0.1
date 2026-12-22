@@ -60,6 +60,13 @@ describe("handleNotificationClick", () => {
     expect(d.markAsRead).toBeDefined();
   });
 
+  it("opens the general requests list if the old alert lacks a course ID", () => {
+    const d = deps(vi.fn());
+    const target = handleNotificationClick({ id: "old", type: "enrollment_request", user_id: "student" }, d);
+    expect(target).toBe("/organization?tab=chats&chatSection=requests");
+    expect(d.navigate).toHaveBeenCalledWith(target);
+  });
+
   it("signature кладёт openSignatureId и открывает документы", () => {
     const d = deps(vi.fn());
     const target = handleNotificationClick({ id: "n6", type: "signature", related_id: "s-1" }, d);

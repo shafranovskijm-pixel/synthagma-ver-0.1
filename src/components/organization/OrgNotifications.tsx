@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { useOrgUnreadChats } from "@/hooks/useOrgUnreadChats";
 import { StudentTelegramInvite } from "./StudentTelegramInvite";
+import { useQueryClient } from "@tanstack/react-query";
+import { qk } from "@/lib/queryKeys";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -50,7 +52,7 @@ interface OrgNotificationsProps {
 
 type TabKey = "all" | "tasks" | "payments" | "rtn";
 
-const TASK_TYPES = ["video_identification", "consent_signed", "document_issued", "assignment", "task", "course_completed"];
+const TASK_TYPES = ["enrollment_request", "video_identification", "consent_signed", "document_issued", "assignment", "task", "course_completed"];
 const PAYMENT_TYPES = ["payment", "course_payment", "subscription", "subscription_expiry", "order"];
 
 function getFilteredNotifications(notifications: Notification[], tab: TabKey) {
@@ -93,6 +95,7 @@ export function OrgNotifications({ organizationId, orgChats }: OrgNotificationsP
 
 function OrgNotificationsContent({ organizationId, actorId, personalEnabled, orgChats }: OrgNotificationsProps & { actorId: string | null; personalEnabled: boolean }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -154,6 +157,9 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled, org
           filter: `organization_id=eq.${organizationId}` }, (payload) => {
           const incoming = payload.new as Notification;
           if (!mounted.current) return;
+          if (incoming.type === "enrollment_request") {
+            void queryClient.invalidateQueries({ queryKey: qk.org.enrollmentRequests(organizationId) });
+          }
           setNotifications(prev => {
             if (prev.some(n => n.id === incoming.id)) return prev;
             return [incoming, ...prev];
@@ -163,7 +169,7 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled, org
         .subscribe();
       return () => { try { supabase.removeChannel(channel); } catch { /* ignore */ } };
     }
-  }, [organizationId, actorId, soundEnabled]);
+  }, [organizationId, actorId, soundEnabled, queryClient]);
 
   const loadNotifications = async () => {
     setIsLoading(true);
@@ -367,6 +373,9 @@ function OrgNotificationsContent({ organizationId, actorId, personalEnabled, org
                         {!n.is_read && <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />}
                       </div>
                       <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">{n.message}</p>
+                      {n.type === "enrollment_request" && (
+                        <p className="text-xs text-primary font-medium mt-1">Открыть заявки на курс</p>
+                      )}
                       {n.type === "course_completed" && (
                         <p className="text-xs text-primary font-medium mt-1">Открыть карточку ученика</p>
                       )}

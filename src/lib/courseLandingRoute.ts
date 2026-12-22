@@ -1,6 +1,7 @@
 import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
 import { supabase } from "@/integrations/supabase/client";
 import { currentCatalogEditions } from "./platformCatalogEditions";
+import { getEnrollmentConfig } from "./landing-enrollment";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const columns = "id, title, description, duration, price, cover_image_url, landing_content, organization_id, accent_color, slug, require_enrollment_approval";
@@ -25,15 +26,28 @@ async function lookup(courseId?: string, slug?: string) {
 }
 type Landing = NonNullable<Awaited<ReturnType<typeof lookup>>>;
 
+export class LandingRequestReadError extends Error {
+  constructor() {
+    super("Не удалось проверить статус заявки. Попробуйте ещё раз.");
+  }
+}
+
+export function pendingLandingRequest(courseId: string, userId: string) {
+  return supabase.from("enrollment_requests").select("id, created_at")
+    .eq("user_id", userId).eq("course_id", courseId).eq("status", "pending").maybeSingle();
+}
+
 async function learnerState(course: Landing, userId?: string) {
-  if (!userId) return { course, enrolled: false, pending: false };
+  if (!userId) return { course, enrolled: false, pending: false, pendingCreatedAt: null };
   const [enrollment, request] = await Promise.all([
     supabase.from("enrollments").select("id").eq("user_id", userId).eq("course_id", course.id).maybeSingle(),
-    supabase.from("enrollment_requests").select("id").eq("user_id", userId).eq("course_id", course.id).eq("status", "pending").maybeSingle(),
+    pendingLandingRequest(course.id, userId),
   ]);
-  if (course.organization_id === MARKETPLACE_ORG_ID && (enrollment.error || request.error))
-    throw enrollment.error || request.error;
-  return { course, enrolled: !!enrollment.data, pending: !!request.data };
+  if (course.organization_id === MARKETPLACE_ORG_ID || getEnrollmentConfig(course.landing_content).mode === "request") {
+    if (enrollment.error) throw enrollment.error;
+    if (request.error && !enrollment.data) throw new LandingRequestReadError();
+  }
+  return { course, enrolled: !!enrollment.data, pending: !!request.data, pendingCreatedAt: request.data?.created_at ?? null };
 }
 
 /** Public aliases follow explicit edition links only. Never migrate an enrollment or edit an order. */

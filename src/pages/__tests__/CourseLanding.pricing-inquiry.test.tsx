@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invo
     landing_content: { sections_order: ["pricing", "cta"], pricing: { title: "Тарифы", tiers: [{ name: "Тариф", price: 6000 }, { name: "Тариф", price: 0 }, { name: "Тариф", price: 60000 }] }, enrollment: null } };
   const value = () => ({ data: table === "courses" ? (m.loads++, course) : table === "organizations" ? { name: "QA Centre" } : table === "profiles" ? { full_name: "Current Profile", email: "profile@example.invalid" } : table === "enrollment_requests" ? m.pending ? { id: "old-request" } : null : table === "enrollments" ? null : [], error: null });
   const chain: any = { select: () => chain, eq: () => chain, order: () => chain, maybeSingle: async () => value(), then: (resolve: any) => Promise.resolve(value()).then(resolve),
-    insert: async (data: unknown) => { m.insert(table, data); return m.insertResult ?? { error: m.duplicate ? { code: "23505" } : null }; } };
+    insert: async (data: unknown) => { m.insert(table, data); if (m.duplicate) m.pending = true; return m.insertResult ?? { error: m.duplicate ? { code: "23505" } : null }; } };
   return chain;
 } } }));
 beforeEach(() => { vi.clearAllMocks(); m.route = "11111111-1111-4111-8111-111111111111"; m.actor = "22222222-2222-4222-8222-222222222222"; m.coursePrice = 6000; m.pending = false; m.duplicate = false; m.insertResult = null; m.loads = 0; m.invoke.mockResolvedValue({ data: { success: true }, error: null }); });
