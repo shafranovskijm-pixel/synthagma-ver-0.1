@@ -6,6 +6,7 @@ import type { ContentBlock } from "../block-editor/types";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(), blockEditor: vi.fn(), replacement: vi.fn(),
+  questionEditor: vi.fn(), answers: vi.fn(),
   speak: vi.fn(), changeVoice: vi.fn(), stopTTS: vi.fn(), stopSpeech: vi.fn(),
   generate: vi.fn(), videoUpload: vi.fn(), kinescopeUpload: vi.fn(), cancelUpload: vi.fn(), upload: vi.fn(),
 }));
@@ -43,7 +44,9 @@ vi.mock("@/components/course-builder/block-editor/BlockEditorMain", () => ({
 vi.mock("@/components/course-builder/ReplaceTextLessonContent", () => ({
   ReplaceTextLessonContent: (props: unknown) => { mocks.replacement(props); return <button data-testid="replace-content">Заменить содержание из MD/HTML</button>; },
 }));
-vi.mock("@/components/course-builder/TestQuestionEditor", () => ({ TestQuestionEditor: () => <div data-testid="test-editor" /> }));
+vi.mock("@/components/course-builder/TestQuestionEditor", () => ({
+  TestQuestionEditor: (props: unknown) => { mocks.questionEditor(props); return <div data-testid="test-editor" />; },
+}));
 vi.mock("@/components/course-builder/SliderLessonEditor", () => ({ SliderLessonEditor: () => <div data-testid="slider-editor" /> }));
 vi.mock("@/components/course-builder/MediaLibraryDialog", () => ({ MediaLibraryDialog: () => <div data-testid="media-library" /> }));
 vi.mock("@/components/course-builder/VideoPreviewInline", () => ({ VideoPreviewInline: () => <div data-testid="video-preview" /> }));
@@ -51,7 +54,9 @@ vi.mock("@/components/video/HlsVideoPlayer", () => ({ HlsVideoPlayer: () => <div
 vi.mock("@/components/course-builder/LazyMediaPreview", () => ({ LazyMediaPreview: ({ children }: { children?: ReactNode }) => <div data-testid="lazy-media">{children}</div> }));
 vi.mock("@/components/course-builder/UploadProgressBlock", () => ({ UploadProgressBlock: () => <div data-testid="upload-progress" /> }));
 vi.mock("@/components/course-builder/TestImportDialog", () => ({ TestImportDialog: ({ children }: { children?: ReactNode }) => <div data-testid="test-import">{children}</div> }));
-vi.mock("@/components/course-builder/TestAnswersDialog", () => ({ TestAnswersDialog: ({ children }: { children?: ReactNode }) => <div data-testid="test-answers">{children}</div> }));
+vi.mock("@/components/course-builder/TestAnswersDialog", () => ({
+  TestAnswersDialog: (props: { children?: ReactNode }) => { mocks.answers(props); return <div data-testid="test-answers">{props.children}</div>; },
+}));
 
 import { SortableLessonItem } from "../SortableLessonItem";
 
@@ -188,6 +193,84 @@ describe("confirmed empty or locally created content remains editable", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Поздняя загрузка не заменила текущее содержимое урока.");
     expect(screen.getByTestId("block-editor")).toHaveAttribute("data-block-count", "1");
     expect(screen.queryByRole("button", { name: "Повторить загрузку" })).toBeNull();
+    expect(input.onUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("draft generation in a loaded lesson", () => {
+  it.each([
+    ["text", "Только текст", "text"],
+    ["lesson", "Текст + картинка", "image"],
+    ["practice", "Полная генерация", "full"],
+  ] as const)("opens a %s draft without replacing anything", async (type, label, mode) => {
+    const input = props({
+      lesson: lesson({ type, __contentLoaded: true, content: "Моя редакция" }),
+      onDraft: vi.fn(), contentStatus: undefined,
+    });
+    render(<SortableLessonItem {...input} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Написать с AI" }), { key: "Enter" });
+    fireEvent.click(await screen.findByText(label));
+    expect(input.onDraft).toHaveBeenCalledExactlyOnceWith(mode);
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(input.onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back to destructive generation without a draft handler", () => {
+    const input = props({ lesson: lesson({ __contentLoaded: true, content: "Моя редакция" }) });
+    render(<SortableLessonItem {...input} />);
+    expect(screen.getByRole("button", { name: "Написать с AI" })).toBeDisabled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(input.onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a new bank from an attempt size and delegates the save", () => {
+    const input = props({
+      lesson: lesson({ type: "test", __contentLoaded: true, testQuestionsToShow: 5 }),
+      onDraft: vi.fn(), onSaveQuestionBank: vi.fn(), contentStatus: undefined,
+    });
+    render(<SortableLessonItem {...input} />);
+    expect(screen.getByLabelText("Вопросов за попытку")).toHaveValue(5);
+    fireEvent.click(screen.getByRole("button", { name: "Сгенерировать вопросы с AI" }));
+    expect(input.onDraft).toHaveBeenCalledExactlyOnceWith("text");
+    expect(mocks.questionEditor.mock.lastCall?.[0]).toMatchObject({
+      initialQuestions: [], onSaveQuestionBank: input.onSaveQuestionBank,
+    });
+    expect(input.onUpdate).not.toHaveBeenCalled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it("maps displayed numbers to active IDs and keeps newer questions and deletions", () => {
+    const make = (id: string) => ({
+      id, question: id, options: [{ text: "А" }, { text: "Б" }], order_index: 1, correct_answer: 0,
+    });
+    const removed = { ...make("удалён"), isDeleted: true };
+    const first = make("первый"), second = make("второй"), added = make("новый");
+    const questions = [first, removed, second];
+    const input = props({
+      lesson: lesson({ type: "test", __contentLoaded: true, questions }),
+      onDraft: vi.fn(), contentStatus: undefined,
+    });
+    const view = render(<SortableLessonItem {...input} />);
+    fireEvent.click(screen.getByRole("button", { name: "Дополнить банк" }));
+    expect(input.onDraft).toHaveBeenCalledExactlyOnceWith("text");
+    expect(input.onUpdate).not.toHaveBeenCalled();
+    const dialog = mocks.answers.mock.lastCall?.[0];
+    expect(dialog.questions.map((q: { question: string }) => q.question)).toEqual(["первый", "второй"]);
+    view.rerender(<SortableLessonItem {...input} lesson={{ ...input.lesson, questions: [added, ...questions] }} />);
+    dialog.onApplyAnswers([{ questionNumber: 2, answerIndex: 1 }]);
+    expect(input.onUpdate).toHaveBeenCalledExactlyOnceWith({
+      questions: [added, first, removed, { ...second, correct_answer: 1 }],
+    });
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it("ignores a stale answer after a manual edit to that same question", () => {
+    const original = { id: "q1", question: "Q", options: [{ text: "A" }, { text: "B" }], order_index: 1, correct_answer: 0 };
+    const input = props({ lesson: lesson({ type: "test", __contentLoaded: true, questions: [original] }) });
+    const view = render(<SortableLessonItem {...input} />);
+    const apply = mocks.answers.mock.lastCall?.[0].onApplyAnswers;
+    view.rerender(<SortableLessonItem {...input} lesson={{ ...input.lesson, questions: [{ ...original, question: "Q2" }] }} />);
+    apply([{ questionNumber: 1, answerIndex: 1 }]);
     expect(input.onUpdate).not.toHaveBeenCalled();
   });
 });

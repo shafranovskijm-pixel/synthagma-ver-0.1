@@ -21,6 +21,7 @@ interface Props {
   canPlan: boolean;
   courseId?: string | null;
   onGenerateStructure: (customPrompt?: string) => void | Promise<void>;
+  onGenerateMaterials?: () => void;
   onStartReview: () => void | Promise<void>;
   onGenerateLessonWithPrompt: (customPrompt: string, lessonTitle: string) => void | Promise<void>;
 }
@@ -39,7 +40,7 @@ interface Template {
 
 export function AIActionsMenu({
   isGenerating, isReviewing, reviewDisabled, courseId, canPlan,
-  onGenerateStructure, onStartReview, onGenerateLessonWithPrompt,
+  onGenerateStructure, onStartReview, onGenerateLessonWithPrompt, onGenerateMaterials,
 }: Props) {
   const [mode, setMode] = useState<PromptMode>(null);
   const [prompt, setPrompt] = useState("");
@@ -157,6 +158,13 @@ export function AIActionsMenu({
               <span>Составить план</span>
               <span className="text-[11px] text-muted-foreground">Предпросмотр тем без учебных материалов</span>
             </div>
+          </DropdownMenuItem>}
+          {onGenerateMaterials && <DropdownMenuItem onClick={onGenerateMaterials} disabled={isGenerating}>
+            <Sparkles className="mr-2 size-4" />
+            <span className="flex flex-col">
+              <span>Сформировать материалы</span>
+              <span className="text-xs text-muted-foreground">Подробность уроков и размер банков</span>
+            </span>
           </DropdownMenuItem>}
           <DropdownMenuItem onClick={() => onStartReview()} disabled={isReviewing || reviewDisabled}>
             <SearchCheck className="w-4 h-4 mr-2 text-primary" />
