@@ -51,15 +51,17 @@ async function resolveLegacyId(db: CredentialsDb, body: any): Promise<string> {
   return ids[0] as string;
 }
 
-async function authorizeTarget(db: CredentialsDb, actor: string, userId: string, requestedOrg: unknown, now: Date) {
+export async function authorizeTarget(db: CredentialsDb, actor: string, userId: string, requestedOrg: unknown, now: Date, linkOnly = false) {
+  const fields = linkOnly ? "user_id,organization_id,full_name,email" : profileColumns;
   const revocations = confirmed(await db.from("account_deletion_revocations").select("user_id")
     .in("user_id", [actor, userId]).limit(1));
   if (!Array.isArray(revocations)) throw new CredentialsError(503, "Не удалось проверить доступ");
   if (revocations.length) throw new CredentialsError(403, "Доступ к аккаунту отозван");
-  const profile = confirmed(await db.from("profiles").select(profileColumns + ",archived_at")
+  const profile = confirmed(await db.from("profiles").select(fields + ",archived_at")
     .eq("user_id", userId).maybeSingle());
-  const labor = confirmed(await db.from("labor_safety_profiles").select(profileColumns)
+  const labor = confirmed(await db.from("labor_safety_profiles").select(fields)
     .eq("user_id", userId).maybeSingle());
+  if (linkOnly && (!profile?.organization_id || profile.user_id !== userId || (requestedOrg != null && requestedOrg !== profile.organization_id))) throw new CredentialsError(403, "Проверьте организацию и доступ к ученику");
   if (profile?.archived_at) throw new CredentialsError(403, "Учётная запись ученика находится в архиве");
   const orgIds = [...new Set([profile?.organization_id, labor?.organization_id].filter(Boolean))];
   if (orgIds.length !== 1) throw new CredentialsError(409, "Не удалось однозначно подтвердить организацию ученика");

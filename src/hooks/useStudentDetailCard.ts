@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { safeInvoke } from "@/utils/safeInvoke";
+import { missingLoginEmail, sendStudentLoginLink } from "./studentLoginLinkDelivery";
 import { toast } from "sonner";
 import { getBaseUrl } from "@/utils/getBaseUrl";
 import { studentCredentialsText } from "@/utils/credentialPrivacy";
@@ -199,6 +200,16 @@ export function useStudentDetailCardLogic({
   } | null>(null);
   const [isLoginLinkBusy, setIsLoginLinkBusy] = useState(false);
   const loginLinkActionRef = useRef<object | null>(null);
+  const [mailPause, setMailPause] = useState<{ identityKey: string; message: string } | null>(null);
+  const mailPauseKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!mailPause) return;
+    const timer = window.setTimeout(() => {
+      mailPauseKey.current = null;
+      setMailPause(null);
+    }, 60_000);
+    return () => window.clearTimeout(timer);
+  }, [mailPause]);
   const tokenRequestRef = useRef<{ identityKey: string; promise: Promise<string | null> } | null>(null);
   const [copyLinkFallback, setCopyLinkFallback] = useState<{ identityKey: string; url: string } | null>(null);
   const [loadedIdentityKey, setLoadedIdentityKey] = useState<string | null>(null);
@@ -490,23 +501,39 @@ export function useStudentDetailCardLogic({
     toast.success("Данные входа скопированы. Передавайте их только лично ученику.");
   }, [student, decryptedPassword]);
 
+  const mailAddress = student?.email?.trim() ?? "";
+  const loginEmailUnavailable = !identityKey || !canManageLoginLinks
+    ? "Недостаточно прав для отправки ссылки этому ученику."
+    : blockedAt ? "Нельзя отправить ссылку заблокированному ученику."
+    : !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(mailAddress) || /@student\.local$|\.(?:local|invalid)$/i.test(mailAddress)
+    ? missingLoginEmail : null;
   const sendLoginLinkEmail = useCallback(async () => {
-    const requestIdentityKey = identityKey;
-    const requestStudent = student;
-    if (!requestIdentityKey || !requestStudent) return;
-    if (!requestStudent.email) { toast.error("У ученика не указан email"); return; }
+    if (!identityKey || !student?.user_id || activeIdentityKeyRef.current !== identityKey
+      || loginLinkActionRef.current || mailPauseKey.current === identityKey) return;
+    if (loginEmailUnavailable) { toast.error(loginEmailUnavailable); return; }
+    const action = {};
+    const sequence = tokenLoadSequenceRef.current;
+    loginLinkActionRef.current = action;
     setIsLoginLinkBusy(true);
     try {
-      const { data, error } = await safeInvoke<any>("send-student-login-link", { body: { user_id: requestStudent.user_id } });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      toast.success(`Ссылка отправлена на ${requestStudent.email}`);
-      // Refresh token if newly created
-      if (activeIdentityKeyRef.current === requestIdentityKey) await requestLoginToken("get").catch(() => {});
-    } catch (e: any) {
-      toast.error(e?.message || "Ошибка отправки");
-    } finally { setIsLoginLinkBusy(false); }
-  }, [identityKey, requestLoginToken, student]);
+      const result = await sendStudentLoginLink(student.user_id, organizationId);
+      if (activeIdentityKeyRef.current !== identityKey || tokenLoadSequenceRef.current !== sequence
+        || loginLinkActionRef.current !== action) return;
+      if (result.state === "denied") { toast.error(result.message); return; }
+      mailPauseKey.current = identityKey;
+      setMailPause({ identityKey, message: result.state === "sent"
+        ? "Ссылка отправлена. Повторить можно через минуту." : result.message });
+      if (result.state === "sent") toast.success("Ссылка отправлена на почту ученика.");
+      else toast.error(result.message);
+      // Even a lost response can leave a live link. Refresh the revoke control
+      // without sending again, ignoring any earlier in-flight read.
+      ++tokenLoadSequenceRef.current;
+      tokenRequestRef.current = null;
+      await requestLoginToken("get").catch(() => {});
+    } finally {
+      if (loginLinkActionRef.current === action) { loginLinkActionRef.current = null; setIsLoginLinkBusy(false); }
+    }
+  }, [identityKey, loginEmailUnavailable, organizationId, requestLoginToken, student?.user_id]);
 
   const revokeAutoLoginToken = useCallback(async () => {
     const requestIdentityKey = identityKey;
@@ -911,6 +938,7 @@ export function useStudentDetailCardLogic({
     autoLoginToken: hasCurrentIdentityData ? autoLoginToken : null,
     autoLoginCopyFallback: hasCurrentIdentityData && copyLinkFallback?.identityKey === identityKey ? copyLinkFallback.url : null,
     isLoginLinkBusy,
+    loginEmailNotice: loginEmailUnavailable || (mailPause?.identityKey === identityKey ? mailPause?.message : null),
     copyAutoLoginLink, copyCredentialsLink, sendLoginLinkEmail, revokeAutoLoginToken,
     blockedAt: hasCurrentIdentityData ? blockedAt : null,
     blockedReason: hasCurrentIdentityData ? blockedReason : null,
