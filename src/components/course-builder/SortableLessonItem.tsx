@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import type { DraftMode } from "@/lib/courseGeneration";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { uploadToStorage } from "@/utils/courseBuilderHelpers";
 import {
-  type LessonType, type TestQuestionLocal, type Lesson, type GeneratedQuestion,
+  type LessonType, type Lesson, type GeneratedQuestion,
   lessonIcons, lessonColors } from "@/components/course-builder/LessonTypeConfig";
 import { VideoPreviewInline } from "@/components/course-builder/VideoPreviewInline";
 import { HlsVideoPlayer } from "@/components/video/HlsVideoPlayer";
@@ -52,10 +53,16 @@ interface SortableLessonProps {
   courseTitle: string;
   courseDescription: string;
   organizationId?: string;
+  onDraft?: (mode: DraftMode) => void;
+  onSaveQuestionBank?: () => Promise<boolean>;
   generatedQuestions?: GeneratedQuestion[];
   onQuestionsProcessed?: () => void;
   contentStatus?: "loading" | "error" | "missing" | "conflict";
   onRetryContent?: () => void;
+}
+
+function optionText(option: string | { text?: string; label?: string } | null): string {
+  return typeof option === "string" ? option : String(option?.text ?? option?.label ?? "");
 }
 
 function questionsInContent(content: string): GeneratedQuestion[] | undefined {
@@ -70,9 +77,8 @@ function questionsInContent(content: string): GeneratedQuestion[] | undefined {
 
 export function SortableLessonItem({
   lesson, index, onToggle, onUpdate, onDelete,
-  courseId, courseTitle, courseDescription,
-  organizationId,
-  generatedQuestions, onQuestionsProcessed, contentStatus, onRetryContent }: SortableLessonProps) {
+  courseId, courseTitle, organizationId,
+  onDraft, onSaveQuestionBank, contentStatus, onRetryContent }: SortableLessonProps) {
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showMediaLibrary, setShowMediaLibrary] = useState(false);
   const [skipCompression, setSkipCompression] = useState(false);
@@ -84,13 +90,10 @@ export function SortableLessonItem({
   const [pendingQuestions, setPendingQuestions] = useState<GeneratedQuestion[]>();
   const savedQuestions = useMemo(() => lesson.type === "test" ? questionsInContent(lesson.content) : undefined, [lesson.type, lesson.content]);
 
-  // Question keys in transit must not overwrite the material visible to learners.
-  const updateMedia = (updates: Partial<Lesson>) => {
-    const generated = hasTestGuide && updates.content ? questionsInContent(updates.content) : undefined;
-    if (generated) setPendingQuestions(generated);
-    else onUpdate(updates);
-  };
-  const media = useLessonMedia(lesson.id, courseId, updateMedia, {
+  const activeQuestions = useMemo(() => (lesson.questions ?? []).filter(q => !q.isDeleted), [lesson.questions]);
+  const latestLesson = useRef(lesson);
+  latestLesson.current = lesson;
+  const media = useLessonMedia(lesson.id, courseId, onUpdate, {
     courseTitle,
     lessonTitle: lesson.title || "Урок",
     organizationId,
@@ -104,8 +107,6 @@ export function SortableLessonItem({
   const Icon = lessonIcons[lesson.type] || FileText;
 
   useEffect(() => { if (!isPreviewMode) media.handleStopSpeech(); }, [isPreviewMode]);
-
-  const onGenerate = (mode: "text" | "image" | "full" = "full") => media.handleGenerateContent(lesson.title, lesson.type, courseTitle, courseDescription, lesson.blocks, mode);
 
   return (
     <div ref={setNodeRef} style={style} data-lesson-id={lesson.id} className="border border-border rounded-xl overflow-hidden bg-card scroll-mt-24">
@@ -170,28 +171,28 @@ export function SortableLessonItem({
                   </DropdownMenu>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="rounded-lg text-xs gap-1 border-primary text-primary hover:bg-primary/10" disabled={media.isGeneratingContent}>
-                        {media.isGeneratingContent ? <SigmaSpinner size="xs" /> : <Sparkles className="w-3 h-3" />}
-                        {media.isGeneratingContent ? "Генерация..." : "Написать с AI"}
+                      <Button type="button" variant="outline" size="sm" className="rounded-lg text-xs gap-1 border-primary text-primary hover:bg-primary/10" disabled={!onDraft}>
+                        <Sparkles className="w-3 h-3" />
+                        Написать с AI
                         <ChevronDown className="w-3 h-3 ml-0.5" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-64">
-                      <DropdownMenuItem onClick={() => onGenerate("text")} className="gap-2">
+                      <DropdownMenuItem onSelect={() => onDraft?.("text")} className="gap-2">
                         <span className="text-base">⚡</span>
                         <div>
                           <div className="font-medium text-sm">Только текст</div>
                           <div className="text-xs text-muted-foreground">Быстрая генерация</div>
                         </div>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onGenerate("image")} className="gap-2">
+                      <DropdownMenuItem onSelect={() => onDraft?.("image")} className="gap-2">
                         <span className="text-base">🖼</span>
                         <div>
                           <div className="font-medium text-sm">Текст + картинка</div>
                           <div className="text-xs text-muted-foreground">Средняя скорость</div>
                         </div>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onGenerate("full")} className="gap-2">
+                      <DropdownMenuItem onSelect={() => onDraft?.("full")} className="gap-2">
                         <span className="text-base">🎵</span>
                         <div>
                           <div className="font-medium text-sm">Полная генерация</div>
@@ -417,9 +418,9 @@ export function SortableLessonItem({
                     <p className="text-xs text-muted-foreground">Минимальный % правильных ответов для прохождения теста</p>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm">Показывать вопросов</Label>
-                    <Input type="number" min={1} value={lesson.testQuestionsToShow ?? ''} onChange={(e) => { const val = e.target.value; onUpdate({ testQuestionsToShow: val ? parseInt(val) : null }); }} placeholder="Все" className="rounded-lg" />
-                    <p className="text-xs text-muted-foreground">Оставьте пустым, чтобы показать все вопросы.</p>
+                    <Label htmlFor={`per-attempt-${lesson.id}`} className="text-sm">Вопросов за попытку</Label>
+                    <Input id={`per-attempt-${lesson.id}`} type="number" min={1} value={lesson.testQuestionsToShow ?? ''} onChange={(e) => { const val = e.target.value; onUpdate({ testQuestionsToShow: val ? parseInt(val) : null }); }} placeholder="Все" className="rounded-lg" />
+                    <p className="text-xs text-muted-foreground">В банке вопросов — {activeQuestions.length}. Оставьте поле пустым, чтобы показать все.</p>
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm">Количество попыток за всё время</Label>
@@ -458,37 +459,46 @@ export function SortableLessonItem({
                   </Button>
                 </TestImportDialog>
                 <TestAnswersDialog
-                  questions={(lesson.questions as any[] || []).map((q: any) => ({ question: q.question, options: (q.options || []).map((o: any) => typeof o === 'string' ? o : (o?.text || o?.label || String(o))), correctAnswer: q.correct_answer }))}
+                  key={activeQuestions.map(q => q.id).join(",")}
+                  questions={activeQuestions.map(q => ({ question: q.question, options: (q.options ?? []).map(optionText), correctAnswer: q.correct_answer }))}
                   courseTitle={courseTitle}
                   lessonTitle={lesson.title}
                   onApplyAnswers={(answers: ParsedAnswer[]) => {
-                    const updated = [...(lesson.questions as any[] || [])];
-                    answers.forEach(a => {
-                      if (updated[a.questionNumber - 1]) {
-                        updated[a.questionNumber - 1] = { ...updated[a.questionNumber - 1], correct_answer: a.answerIndex };
+                    // Dialog numbering excludes deleted rows. Never use its
+                    // indices to patch the complete bank or a newer question.
+                    const latest = latestLesson.current;
+                    if (latest.id !== lesson.id || !latest.questions) return;
+                    const selected = new Map<string, number>();
+                    const byId = new Map(latest.questions.map(q => [q.id, q]));
+                    for (const answer of answers) {
+                      const q = activeQuestions[answer.questionNumber - 1];
+                      if (q && byId.get(q.id) === q && Number.isInteger(answer.answerIndex) && optionText(q.options?.[answer.answerIndex]).trim()) {
+                        selected.set(q.id, answer.answerIndex);
                       }
-                    });
-                    onUpdate({ questions: updated as TestQuestionLocal[] });
+                    }
+                    if (selected.size) onUpdate({ questions: latest.questions.map(q => selected.has(q.id)
+                      ? { ...q, correct_answer: selected.get(q.id)! } : q) });
                   }}
                 >
                   <Button variant="outline" size="sm" className="rounded-lg text-xs gap-1 border-primary/50 text-primary hover:bg-primary/10">
                     <Bot className="w-3 h-3" />Ответы через AI
                   </Button>
                 </TestAnswersDialog>
-                <Button variant="outline" size="sm" className="rounded-lg text-xs gap-1 border-primary text-primary hover:bg-primary/10" onClick={() => onGenerate("full")} disabled={media.isGeneratingContent}>
-                  {media.isGeneratingContent ? <SigmaSpinner size="xs" /> : <Sparkles className="w-3 h-3" />}
-                  {media.isGeneratingContent ? "Генерация..." : "Сгенерировать вопросы с AI"}
+                <Button type="button" variant="outline" size="sm" className="rounded-lg text-xs gap-1 border-primary text-primary hover:bg-primary/10" onClick={() => onDraft?.("text")} disabled={!onDraft}>
+                  <Sparkles className="w-3 h-3" />
+                  {activeQuestions.length ? "Дополнить банк" : "Сгенерировать вопросы с AI"}
                 </Button>
               </div>
               <TestQuestionEditor
                 lessonId={lesson.id} courseId={courseId}
-                initialQuestions={lesson.questions as any}
+                initialQuestions={lesson.questions ?? []}
+                onSaveQuestionBank={onSaveQuestionBank}
                 generatedQuestions={pendingQuestions ?? savedQuestions}
                 onQuestionsProcessed={() => {
                   if (pendingQuestions) setPendingQuestions(undefined);
                   else onUpdate({ content: preserveStudyGuide(lesson.content, "") });
                 }}
-                onQuestionsChange={(questions) => onUpdate({ questions: questions as TestQuestionLocal[] })}
+                onQuestionsChange={(questions) => onUpdate({ questions })}
               />
             </div>
           )}

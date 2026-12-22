@@ -27,13 +27,14 @@ interface TestQuestionEditorProps {
   }>;
   onQuestionsProcessed?: () => void;
   onQuestionsChange?: (questions: TestQuestion[]) => void;
+  onSaveQuestionBank?: () => Promise<boolean>;
   initialQuestions?: TestQuestion[];
 }
 
 export const TestQuestionEditor = forwardRef<TestQuestionEditorRef, TestQuestionEditorProps>(({
-  lessonId, courseId, generatedQuestions, onQuestionsProcessed, onQuestionsChange, initialQuestions
+  lessonId, courseId, generatedQuestions, onQuestionsProcessed, onQuestionsChange, initialQuestions, onSaveQuestionBank
 }, ref) => {
-  const h = useTestQuestionEditor({ lessonId, courseId, generatedQuestions, onQuestionsProcessed, onQuestionsChange, initialQuestions });
+  const h = useTestQuestionEditor({ lessonId, courseId, generatedQuestions, onQuestionsProcessed, onQuestionsChange, initialQuestions, onSaveQuestionBank });
 
   useImperativeHandle(ref, () => ({
     getQuestions: () => h.visibleQuestions,
@@ -43,6 +44,7 @@ export const TestQuestionEditor = forwardRef<TestQuestionEditorRef, TestQuestion
   if (h.isLoading) {
     return <div className="flex items-center justify-center py-8"><SigmaSpinner /></div>;
   }
+  if (h.loadError) return <p role="alert" className="text-sm text-destructive">{h.loadError}</p>;
 
   return (
     <div className="space-y-4">

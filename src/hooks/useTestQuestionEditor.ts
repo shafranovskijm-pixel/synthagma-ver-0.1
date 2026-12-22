@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeInvoke } from "@/utils/safeInvoke";
 import { toast } from "sonner";
-import type { Json } from "@/integrations/supabase/types";
+import { loadQuestionBanks, toQuestionRow } from "./course-builder/questionBank";
 import { useExternalStorage } from "@/hooks/useExternalStorage";
 
 export interface QuestionOption {
@@ -33,6 +33,7 @@ interface UseTestQuestionEditorProps {
   onQuestionsProcessed?: () => void;
   onQuestionsChange?: (questions: TestQuestion[]) => void;
   initialQuestions?: TestQuestion[];
+  onSaveQuestionBank?: () => Promise<boolean>;
 }
 
 export function useTestQuestionEditor({
@@ -42,107 +43,100 @@ export function useTestQuestionEditor({
   onQuestionsProcessed,
   onQuestionsChange,
   initialQuestions,
+  onSaveQuestionBank,
 }: UseTestQuestionEditorProps) {
-  const [questions, setQuestions] = useState<TestQuestion[]>(initialQuestions || []);
-  const [isLoading, setIsLoading] = useState(!initialQuestions || initialQuestions.length === 0);
+  // In the builder the lesson is the source of truth. An empty array is an
+  // already loaded bank, not a reason to refetch or write back on mount.
+  const controlled = initialQuestions !== undefined && !!onQuestionsChange;
+  const [local, setLocal] = useState<TestQuestion[]>(initialQuestions ?? []);
+  const questions = controlled ? initialQuestions : local;
+  const [loading, setLoading] = useState(initialQuestions === undefined);
+  const [error, setError] = useState("");
+  const isLoading = initialQuestions === undefined && loading;
+  const loadError = initialQuestions === undefined ? error : "";
   const [isSaving, setIsSaving] = useState(false);
   const [generatingExplanationId, setGeneratingExplanationId] = useState<string | null>(null);
   const [uploadingImageId, setUploadingImageId] = useState<string | null>(null);
-  const [hasFetched, setHasFetched] = useState(false);
   const { uploadFile } = useExternalStorage();
+  const latest = useRef({ questions, lessonId, courseId, onQuestionsChange });
+  latest.current = { questions, lessonId, courseId, onQuestionsChange };
 
-  const onQuestionsChangeRef = useRef(onQuestionsChange);
-  onQuestionsChangeRef.current = onQuestionsChange;
+  function setQuestions(update: (prev: TestQuestion[]) => TestQuestion[]) {
+    const state = latest.current;
+    if (state.lessonId !== lessonId || state.courseId !== courseId) return;
+    const next = update(state.questions);
+    state.questions = next;
+    if (!controlled) setLocal(next);
+    state.onQuestionsChange?.(next);
+  }
 
+  const hasInitial = initialQuestions !== undefined;
   useEffect(() => {
-    onQuestionsChangeRef.current?.(questions.filter(q => !q.isDeleted));
-  }, [questions]);
-
-  // Handle generated questions from AI
-  useEffect(() => {
-    if (generatedQuestions && generatedQuestions.length > 0) {
-      const newQuestions: TestQuestion[] = generatedQuestions.map((q, index) => ({
-        id: crypto.randomUUID(),
-        question: q.question,
-        options: q.options.map(text => ({ text })),
-        correct_answer: q.correctAnswer,
-        order_index: questions.length + index,
-        explanation: q.explanation || undefined,
-        isNew: true,
-      }));
-      setQuestions(prev => [...prev, ...newQuestions]);
-      onQuestionsProcessed?.();
-      toast.success(`Добавлено ${newQuestions.length} вопросов`);
+    if (hasInitial) {
+      if (!controlled) setLocal(initialQuestions);
+      return;
     }
-  }, [generatedQuestions]);
-
-  // Sync correct_answer from parent
-  useEffect(() => {
-    if (!initialQuestions || initialQuestions.length === 0) return;
-    setQuestions(prev => {
-      let changed = false;
-      const updated = prev.map(q => {
-        const match = initialQuestions.find((iq: TestQuestion) => iq.id === q.id);
-        if (match && match.correct_answer !== q.correct_answer) {
-          changed = true;
-          return { ...q, correct_answer: match.correct_answer };
-        }
-        return q;
-      });
-      return changed ? updated : prev;
-    });
-  }, [initialQuestions]);
-
-  // Fetch questions on mount
-  useEffect(() => {
-    if (hasFetched) return;
+    let cancelled = false;
+    setLocal([]);
+    setError("");
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(lessonId)) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     const fetchQuestions = async () => {
-      if ((initialQuestions && initialQuestions.length > 0) || !lessonId) {
-        setIsLoading(false);
-        setHasFetched(true);
-        return;
-      }
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (!uuidRegex.test(lessonId)) {
-        setIsLoading(false);
-        setHasFetched(true);
-        return;
-      }
       try {
-        const { data: lessonData, error: lessonError } = await supabase.from("lessons").select("id").eq("id", lessonId).maybeSingle();
-        if (lessonError || !lessonData) { setIsLoading(false); setHasFetched(true); return; }
-        const { data, error } = await supabase.from("test_questions").select("*").eq("lesson_id", lessonId).order("order_index");
-        if (error) console.error("Error fetching questions:", error);
-        else if (data && data.length > 0) {
-          setQuestions(data.map(q => ({
-            id: q.id, question: q.question,
-            options: (q.options as unknown as QuestionOption[]) || [],
-            correct_answer: q.correct_answer, order_index: q.order_index,
-            explanation: (q as any).explanation || '', image_url: q.image_url || null,
-          })));
-        }
-      } catch (err) { console.error("Error in fetchQuestions:", err); }
-      setIsLoading(false);
-      setHasFetched(true);
+        const query = supabase.from("lessons").select("id").eq("id", lessonId);
+        if (courseId) query.eq("course_id", courseId);
+        const { data, error } = await query.maybeSingle();
+        if (cancelled) return;
+        if (error || data?.id !== lessonId) throw new Error("Урок не подтверждён");
+        const banks = await loadQuestionBanks([lessonId], () => !cancelled);
+        if (!cancelled) setLocal(banks[lessonId] ?? []);
+      } catch {
+        if (!cancelled) setError("Не удалось загрузить все вопросы теста. Откройте курс повторно.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     };
-    fetchQuestions();
-  }, [lessonId, hasFetched]);
+    void fetchQuestions();
+    return () => { cancelled = true; };
+  }, [lessonId, courseId, hasInitial, controlled]);
+
+  const processed = useRef<typeof generatedQuestions>();
+  useEffect(() => {
+    if (!generatedQuestions?.length) { processed.current = undefined; return; }
+    if (isLoading || loadError || generatedQuestions === processed.current) return;
+    processed.current = generatedQuestions;
+    setQuestions(prev => {
+      const start = prev.reduce((next, q) => Math.max(next, q.order_index + 1), 0);
+      const added = generatedQuestions.map((q, index) => ({
+        id: crypto.randomUUID(), question: q.question,
+        options: q.options.map(text => ({ text })),
+        correct_answer: q.correctAnswer, order_index: start + index,
+        explanation: q.explanation || undefined, isNew: true,
+      }));
+      return [...prev, ...added];
+    });
+    onQuestionsProcessed?.();
+    toast.success(`Добавлено ${generatedQuestions.length} вопросов`);
+  }, [generatedQuestions, isLoading, loadError]);
 
   const addQuestion = () => {
-    setQuestions([...questions, {
+    setQuestions(prev => [...prev, {
       id: crypto.randomUUID(), question: "",
       options: [{ text: "" }, { text: "" }, { text: "" }, { text: "" }],
-      correct_answer: 0, order_index: questions.length,
+      correct_answer: 0, order_index: prev.reduce((next, q) => Math.max(next, q.order_index + 1), 0),
       explanation: "", image_url: null, isNew: true,
     }]);
   };
 
   const updateQuestion = (id: string, updates: Partial<TestQuestion>) => {
-    setQuestions(questions.map(q => q.id === id ? { ...q, ...updates } : q));
+    setQuestions(prev => prev.map(q => q.id === id ? { ...q, ...updates } : q));
   };
 
   const updateOption = (questionId: string, optionIndex: number, text: string) => {
-    setQuestions(questions.map(q => {
+    setQuestions(prev => prev.map(q => {
       if (q.id === questionId) {
         const newOptions = [...q.options];
         newOptions[optionIndex] = { text };
@@ -153,14 +147,14 @@ export function useTestQuestionEditor({
   };
 
   const addOption = (questionId: string) => {
-    setQuestions(questions.map(q => {
+    setQuestions(prev => prev.map(q => {
       if (q.id === questionId && q.options.length < 10) return { ...q, options: [...q.options, { text: "" }] };
       return q;
     }));
   };
 
   const removeOption = (questionId: string, optionIndex: number) => {
-    setQuestions(questions.map(q => {
+    setQuestions(prev => prev.map(q => {
       if (q.id === questionId && q.options.length > 2) {
         const newOptions = q.options.filter((_, i) => i !== optionIndex);
         let newCorrect = q.correct_answer;
@@ -173,9 +167,7 @@ export function useTestQuestionEditor({
   };
 
   const deleteQuestion = (id: string) => {
-    const question = questions.find(q => q.id === id);
-    if (question?.isNew) setQuestions(questions.filter(q => q.id !== id));
-    else setQuestions(questions.map(q => q.id === id ? { ...q, isDeleted: true } : q));
+    setQuestions(prev => prev.map(q => q.id === id ? { ...q, isDeleted: true } : q));
   };
 
   const handleImageUpload = async (questionId: string, file: File) => {
@@ -208,6 +200,10 @@ export function useTestQuestionEditor({
         body: { question: question.question, options: question.options.map(o => o.text), correctAnswer: question.correct_answer },
       });
       if (error) throw error;
+      if (latest.current.questions.find(q => q.id === questionId) !== question) {
+        toast.error("Вопрос изменился. Проверьте его перед повторной генерацией.");
+        return;
+      }
       if (data.explanation) { updateQuestion(questionId, { explanation: data.explanation }); toast.success("Пояснение сгенерировано"); }
     } catch (error: any) {
       console.error("Error generating explanation:", error);
@@ -216,6 +212,16 @@ export function useTestQuestionEditor({
   };
 
   const saveQuestions = async (): Promise<boolean> => {
+    if (isLoading || loadError || isSaving) return false;
+    if (onSaveQuestionBank) {
+      setIsSaving(true);
+      try {
+        const ok = await onSaveQuestionBank();
+        if (ok) toast.success("Вопросы сохранены");
+        else toast.error("Вопросы не сохранены. Проверьте курс и повторите сохранение.");
+        return ok;
+      } finally { setIsSaving(false); }
+    }
     if (!courseId) { toast.error("Сначала сохраните курс"); return false; }
     const activeQuestions = questions.filter(q => !q.isDeleted);
     for (const q of activeQuestions) {
@@ -230,22 +236,20 @@ export function useTestQuestionEditor({
         toast.error("Не удалось подтвердить урок. Сначала сохраните курс.");
         return false;
       }
+      const rows = activeQuestions.map(q => toQuestionRow(lessonId, q));
       for (const q of questions.filter(q => q.isDeleted && !q.isNew)) {
         const { error } = await supabase.from("test_questions").delete().eq("id", q.id).eq("lesson_id", lessonId);
         if (error) throw error;
       }
       for (let i = 0; i < activeQuestions.length; i++) {
         const q = activeQuestions[i];
-        const { data: saved, error } = await supabase.from("test_questions").upsert([{
-          id: q.id, lesson_id: lessonId, question: q.question.trim(),
-          options: q.options.filter(o => o.text.trim()) as unknown as Json,
-          correct_answer: q.correct_answer, order_index: i,
-          explanation: q.explanation || null, image_url: q.image_url || null,
-        }], { onConflict: "id" }).select("id, lesson_id").single();
+        const { data: saved, error } = await supabase.from("test_questions").upsert([rows[i]], { onConflict: "id" }).select("id, lesson_id").single();
         if (error) throw error;
         if (saved?.id !== q.id || saved.lesson_id !== lessonId) throw new Error("Запись вопроса не подтверждена");
       }
-      setQuestions(activeQuestions.map((q, i) => ({ ...q, order_index: i, isNew: false })));
+      if (latest.current.questions === questions) setQuestions(() => activeQuestions.map((q, i) => ({
+        ...q, options: rows[i].options, correct_answer: rows[i].correct_answer, isNew: false,
+      })));
       toast.success("Вопросы сохранены");
       return true;
     } catch (error: any) {
@@ -258,7 +262,7 @@ export function useTestQuestionEditor({
   const visibleQuestions = questions.filter(q => !q.isDeleted);
 
   return {
-    questions, visibleQuestions, isLoading, isSaving,
+    questions, visibleQuestions, isLoading, loadError, isSaving,
     generatingExplanationId, uploadingImageId,
     addQuestion, updateQuestion, updateOption, addOption, removeOption,
     deleteQuestion, handleImageUpload, removeImage, generateExplanation, saveQuestions,

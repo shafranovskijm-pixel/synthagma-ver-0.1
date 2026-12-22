@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from "react";
+import { loadQuestionBanks, persistQuestionChanges, type BankSnapshot } from "./course-builder/questionBank";
 import { useBuilderContext, useBuilderState } from "./course-builder/useBuilderContext";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +11,7 @@ import { resolveCourseWriteScope } from "@/lib/courseImportScope";
 import { ContentBlock, blocksToJson, markdownToBlocks, jsonToBlocks } from "@/components/course-builder/block-editor";
 import { closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { type LessonType, type TestQuestionLocal, type Lesson, type LessonAttachmentLocal, type CourseModule } from "@/components/course-builder/LessonTypeConfig";
+import { type LessonType, type Lesson, type LessonAttachmentLocal, type CourseModule } from "@/components/course-builder/LessonTypeConfig";
 import { AIGenerateType } from "@/components/course-builder/AIGenerateDialog";
 import {
   readScopedBuilderDraft, saveScopedBuilderDraft, clearScopedBuilderDraft, hasLegacyBuilderDraft,
@@ -83,7 +84,7 @@ export function useCourseBuilder(propCourseId?: string) {
   const creationRef = useRef<{ context: typeof builderContext; promise: Promise<string | null> } | null>(null);
   const savingRef = useRef<typeof builderContext | null>(null);
   const failedSaveRef = useRef<{ context: typeof builderContext; revision: number } | null>(null);
-  const persistedLessonIdsRef = useRef<{ context: typeof builderContext; courseId: string; ids: Set<string> } | null>(null);
+  const persistedLessonIdsRef = useRef<{ context: typeof builderContext; courseId: string; ids: Set<string>; banks: Map<string, BankSnapshot> } | null>(null);
   const confirmedSaveRef = useRef<{ context: typeof builderContext; courseId: string; revision: number } | null>(null);
   const uncertainLessonIdsRef = useRef<{ context: typeof builderContext; courseId: string; ids: Set<string> } | null>(null);
   const uncertainIdsFor = (id: string) => {
@@ -260,30 +261,17 @@ export function useCourseBuilder(propCourseId?: string) {
         const testLessonIds = lessonsData.filter((l: any) => l.type === 'test').map((l: any) => l.id);
         const allLessonIds = lessonsData.map((l: any) => l.id);
 
-        const questionsPromise = testLessonIds.length > 0
-          ? supabase.from("test_questions").select("*").in("lesson_id", testLessonIds).order("order_index")
-          : Promise.resolve({ data: [], error: null } as any);
+        const questionsPromise = loadQuestionBanks(testLessonIds, current);
 
         const attachmentsPromise = allLessonIds.length > 0
           ? supabase.from("lesson_attachments").select("*").in("lesson_id", allLessonIds).order("order_index")
           : Promise.resolve({ data: [], error: null } as any);
 
-        const [{ data: questionsData, error: questionsError }, { data: attachmentsData, error: attachmentsError }] = await Promise.all([
+        const [questionsMap, { data: attachmentsData, error: attachmentsError }] = await Promise.all([
           questionsPromise, attachmentsPromise,
         ]);
         if (!current()) return;
-        if (questionsError || attachmentsError) throw new Error("Не удалось загрузить вопросы или вложения курса");
-
-        const questionsMap: Record<string, TestQuestionLocal[]> = {};
-        if (questionsData) {
-          for (const q of questionsData as any[]) {
-            if (!questionsMap[q.lesson_id]) questionsMap[q.lesson_id] = [];
-            let rawOpts = q.options as unknown;
-            if (typeof rawOpts === 'string') { try { rawOpts = JSON.parse(rawOpts); } catch { rawOpts = []; } }
-            const normalizedOptions = Array.isArray(rawOpts) ? (rawOpts as any[]).map(o => typeof o === 'string' ? { text: o } : o) : [];
-            questionsMap[q.lesson_id].push({ id: q.id, question: q.question, options: normalizedOptions, correct_answer: q.correct_answer, order_index: q.order_index, explanation: (q as any).explanation || '', image_url: q.image_url || null, isNew: false, isDeleted: false });
-          }
-        }
+        if (attachmentsError) throw new Error("Не удалось загрузить вложения курса");
 
         const attachmentsMap: Record<string, LessonAttachmentLocal[]> = {};
         if (attachmentsData) {
@@ -294,7 +282,10 @@ export function useCourseBuilder(propCourseId?: string) {
         }
 
         const normalized = normalizeLessonsFromDB(lessonsData, questionsMap, attachmentsMap);
-        if (courseId) persistedLessonIdsRef.current = { context: builderContext, courseId, ids: new Set(normalized.map(lesson => lesson.id)) };
+        if (courseId) persistedLessonIdsRef.current = {
+          context: builderContext, courseId, ids: new Set(normalized.map(lesson => lesson.id)),
+          banks: new Map(Object.entries(questionsMap).map(([id, questions]) => [id, new Map(questions.map(q => [q.id, q]))])),
+        };
         setLessons(normalized);
         if (normalized.length > 0) {
           setActiveLessonId(prev => prev ?? normalized[0].id);
@@ -479,7 +470,7 @@ export function useCourseBuilder(propCourseId?: string) {
       if (error) throw error;
       if (!data || typeof data.id !== "string" || data.organization_id !== organizationId) throw new Error("Не удалось подтвердить созданный курс");
       createdCourseRef.current = { context: builderContext, id: data.id };
-      persistedLessonIdsRef.current = { context: builderContext, courseId: data.id, ids: new Set() };
+      persistedLessonIdsRef.current = { context: builderContext, courseId: data.id, ids: new Set(), banks: new Map() };
       setSavedCourseIdState(data.id);
       return data.id;
     })();
@@ -889,16 +880,10 @@ export function useCourseBuilder(propCourseId?: string) {
         const attachOps: Promise<unknown>[] = [];
 
         for (const lesson of lessons) {
-          if (lesson.type === "test" && lesson.questions && lesson.questions.length > 0) {
-            const activeQuestions = lesson.questions.filter(q => !q.isDeleted);
-            const toDelete = lesson.questions.filter(q => q.isDeleted && !q.isNew);
-            for (const q of toDelete) {
-              testOps.push(Promise.resolve(supabase.from("test_questions").delete().eq("id", q.id)));
-            }
-            if (activeQuestions.length > 0) {
-              const rows = activeQuestions.map((q, i) => ({ id: q.id, lesson_id: lesson.id, question: q.question.trim(), options: q.options.filter(o => o.text.trim()), correct_answer: q.correct_answer, order_index: i, explanation: q.explanation || null, image_url: q.image_url || null }));
-              testOps.push(Promise.resolve(supabase.from("test_questions").upsert(rows, { onConflict: "id" })));
-            }
+          if (lesson.type === "test" && lesson.questions?.length) {
+            const bank = baseline.banks.get(lesson.id) ?? new Map();
+            baseline.banks.set(lesson.id, bank);
+            testOps.push(persistQuestionChanges(lesson.id, lesson.questions, bank, current));
           }
           if (lesson.attachments && lesson.attachments.length > 0) {
             const toDelete = lesson.attachments.filter(a => a.isDeleted && !a.isNew);
@@ -914,12 +899,14 @@ export function useCourseBuilder(propCourseId?: string) {
         }
         const results = await Promise.allSettled([...testOps, ...attachOps]);
         if (!current()) return false;
+        const failedBank = results.slice(0, testOps.length).find(result => result.status === 'rejected');
+        if (failedBank?.status === 'rejected') throw failedBank.reason;
         const failed = results.some(result => result.status === 'rejected' || (result.value as { error?: unknown } | null)?.error);
         if (failed) throw new Error("Не все вопросы или вложения сохранены. Повторите сохранение.");
       }
       if (!current()) return false;
       if (planning) pendingOutline.current = null;
-      persistedLessonIdsRef.current = { context: builderContext, courseId: savedCourseId, ids: currentLessonIds };
+      persistedLessonIdsRef.current = { context: builderContext, courseId: savedCourseId, ids: currentLessonIds, banks: baseline.banks };
       if (revision !== localRevisionRef.current) {
         failedSaveRef.current = { context: builderContext, revision: localRevisionRef.current };
         setAutoSaveStatus('newer-edits');
@@ -1000,7 +987,7 @@ export function useCourseBuilder(propCourseId?: string) {
     fileInputRef, markAsChanged, updateLessons, autoSaveStatus,
     handleBackClick, handleSaveAndExit, handleExitWithoutSave, handleFileImport,
     addLesson, handleGenerateStructure, handleAIGenerate,
-    canPlan, outline, acceptOutline, cancelOutline: () => setOutline(null),
+    isDraft, canPlan, outline, acceptOutline, cancelOutline: () => setOutline(null),
     updateLesson, deleteLesson, toggleLesson,
     sensors, handleDragEnd, saveCourse, saveSingleLesson, organizationId, scopeError,
     activeLessonId, setActiveLessonId, scrollToLesson, expandLesson, loadLessonContent, lessonContentStatus, draftStatus,

@@ -18,6 +18,11 @@ export function setAiLimitContext(organizationId: string | null, plan: string) {
   sessionStorage.setItem(SESSION_PLAN_KEY, plan);
 }
 
+/** Guard against stale editor context only. Does not grant access or waive generation limits. */
+export function matchesAiLimitContext(organizationId: string): boolean {
+  return !!organizationId?.trim() && sessionStorage.getItem(SESSION_ORG_KEY) === organizationId;
+}
+
 /** Standalone check using stored context — for use outside React hooks */
 export async function checkAiLimitGlobal(): Promise<boolean> {
   const plan = sessionStorage.getItem(SESSION_PLAN_KEY) || "free";

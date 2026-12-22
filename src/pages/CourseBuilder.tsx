@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,10 @@ import { SortableLessonItem } from "@/components/course-builder/SortableLessonIt
 import { CourseBuilderLessonsNav } from "@/components/course-builder/CourseBuilderLessonsNav";
 import { AIGenerateDialog } from "@/components/course-builder/AIGenerateDialog";
 import { AIActionsMenu } from "@/components/course-builder/AIActionsMenu";
-import { safeInvoke } from "@/utils/safeInvoke";
+import { QueryClientContext } from "@tanstack/react-query";
+import { CourseGenerationDialog } from "@/components/course-builder/CourseGenerationDialog";
+import { canGenerateFor, type Scope } from "@/components/course-builder/generationPreview";
+import { orderCourseLessons } from "@/lib/courseLessonOrder";
 import { SavedCourseCheckDialog } from "@/components/course-builder/SavedCourseCheckDialog";
 import { CourseReviewDialog } from "@/components/course-builder/CourseReviewDialog";
 import { CourseSnapshotsDialog } from "@/components/course-builder/CourseSnapshotsDialog";
@@ -42,7 +45,7 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
     courseTitle, setCourseTitle, courseDescription, setCourseDescription,
     lessons, isLoading, isGenerating, isSaving, isImporting, hasUnsavedChanges,
     showExitDialog, setShowExitDialog, showAIGenerateDialog, setShowAIGenerateDialog,
-    addLesson, updateLesson, deleteLesson, toggleLesson, markAsChanged,
+    addLesson, updateLessons, updateLesson, isDraft, deleteLesson, toggleLesson, markAsChanged,
     handleAIGenerate, handleGenerateStructure, handleFileImport,
     canPlan, outline, acceptOutline, cancelOutline,
     handleSaveAndExit, handleExitWithoutSave, handleBackClick,
@@ -117,37 +120,26 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
     await startReview(resolvedCourseId);
   };
 
-  // Generate a new text lesson using a user-provided system prompt.
-  const handleGenerateLessonWithPrompt = async (customSystemPrompt: string, lessonTitle: string) => {
-    try {
-      toast.info("Генерация урока по вашему промпту...");
-      const { data, error } = await safeInvoke<any>("generate-lesson-content", {
-        body: {
-          lessonTitle,
-          lessonType: "text",
-          courseTitle,
-          courseDescription,
-          customSystemPrompt,
-        },
-      });
-      if (error) throw new Error(error.message || "Ошибка генерации");
-      if (!data?.success) throw new Error(data?.error || "AI не вернул контент");
-      if (!isCurrentContext()) return;
-      const blocks = Array.isArray(data.blocks) ? data.blocks : [];
-      if (!blocks.some(block => block && (typeof block.content === "string" ? block.content.trim() : block.content))) {
-        throw new Error("ИИ не вернул материал. Урок не добавлен.");
-      }
-      addLesson("text", modules[0]?.id, { title: lessonTitle, content: JSON.stringify(blocks), blocks });
-      toast.success("Урок создан");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Ошибка генерации урока");
-    }
+  const [generation, setGeneration] = useState<Scope | null>(null);
+  const previewCache = useContext(QueryClientContext);
+  useEffect(() => { setGeneration(null); }, [isCurrentContext, organizationId]);
+  const handleGenerateLessonWithPrompt = (instructions: string, title: string) => {
+    setGeneration({ kind: "new", instructions, lesson: {
+      id: crypto.randomUUID(), title, content: "", type: "text", module_id: modules[0]?.id, expanded: true,
+    } });
+  };
+  const openPreview = (id: string) => {
+    const ids = new Set(lessons.map(l => l.id));
+    previewCache?.removeQueries({ type: "inactive", predicate: ({ queryKey: [key, value] }) =>
+      (key === "coursePreview" && value === id)
+      || ((key === "lesson-content" || key === "testQuestions") && ids.has(String(value))) });
+    navigate(`/course-preview/${id}`);
   };
 
   const handlePreview = async () => {
     if (!isCurrentContext()) return;
     if (resolvedCourseId && !hasUnsavedChanges) {
-      navigate(`/course-preview/${resolvedCourseId}`);
+      openPreview(resolvedCourseId);
       return;
     }
     setIsSavingForPreview(true);
@@ -160,7 +152,7 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
         if (!isCurrentContext()) return;
         if (committedId && getCommittedCourseId() === committedId) {
           toast.success("Курс сохранён");
-          navigate(`/course-preview/${committedId}`);
+          openPreview(committedId);
         } else {
           toast.error("Не удалось определить ID курса");
         }
@@ -300,6 +292,8 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                     reviewDisabled={!resolvedCourseId || !organizationId || !lessons.length || isSaving || isImporting}
                     courseId={resolvedCourseId}
                     onGenerateStructure={(p) => handleGenerateStructure(p)}
+                    onGenerateMaterials={lessons.some(canGenerateFor) && !isSaving && !isImporting
+                      ? () => setGeneration({ kind: "course" }) : undefined}
                     onStartReview={handleStartReview}
                     onGenerateLessonWithPrompt={handleGenerateLessonWithPrompt}
                   />
@@ -366,6 +360,8 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
                     organizationId={organizationId}
                     contentStatus={lessonContentStatus[activeLesson.id]}
                     onRetryContent={() => { void loadLessonContent(activeLesson.id); }}
+                    onDraft={mode => setGeneration({ kind: "lesson", id: activeLesson.id, mode })}
+                    onSaveQuestionBank={() => saveCourse(true)}
                   />
                 );
               })()}
@@ -405,7 +401,29 @@ export default function CourseBuilder({ embedded, embeddedCourseId, onExitEditor
         </AlertDialogContent>
       </AlertDialog>
 
-      <AIGenerateDialog open={showAIGenerateDialog} onOpenChange={setShowAIGenerateDialog} onGenerate={handleAIGenerate} courseTitle={courseTitle} courseDescription={courseDescription} courseId={resolvedCourseId} />
+      {generation && organizationId && <CourseGenerationDialog
+        scope={generation} organizationId={organizationId} courseTitle={courseTitle} courseDescription={courseDescription}
+        lessons={orderCourseLessons(lessons.map((lesson, order_index) => ({ lesson, order_index, module_id: lesson.module_id })), modules).map(r => r.lesson)}
+        isCurrent={isCurrentContext} load={loadLessonContent} busy={isSaving || isImporting || isGenerating}
+        onApply={changes => {
+          if (!isCurrentContext()) return;
+          if (generation.kind === "new") {
+            const [next] = changes;
+            addLesson(next.type, next.module_id, next);
+            setActiveLessonId(next.id);
+          } else {
+            const byId = new Map(changes.map(l => [l.id, l]));
+            updateLessons(prev => prev.map(l => byId.get(l.id) ?? l));
+          }
+        }}
+        onClose={() => setGeneration(null)}
+      />}
+      <AIGenerateDialog open={showAIGenerateDialog} onOpenChange={setShowAIGenerateDialog} onGenerate={async (type, prompt) => {
+          if (type !== "test" || !isDraft) return handleAIGenerate(type, prompt);
+          setGeneration({ kind: "new", instructions: prompt, lesson: {
+            id: crypto.randomUUID(), title: "Итоговый тест", type: "test", content: "", expanded: true, questions: [],
+          } });
+        }} courseTitle={courseTitle} courseDescription={courseDescription} courseId={resolvedCourseId} />
 
       {outline && (
         <AlertDialog open onOpenChange={open => { if (!open) cancelOutline(); }}>
