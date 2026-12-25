@@ -239,6 +239,17 @@ export default function StudentDashboard() {
   return <CourseReviewDashboardGate><LearnerDashboard /></CourseReviewDashboardGate>;
 }
 
+async function endDemoSession() {
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    return true;
+  } catch {
+    toast.error("Не удалось выйти из демо-кабинета. Проверьте соединение и повторите.");
+    return false;
+  }
+}
+
 function LearnerDashboard() {
   const isNativeLearner = Capacitor.isNativePlatform();
   const { userRole } = useAuth();
@@ -434,12 +445,12 @@ function LearnerDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" className="gap-1" onClick={async () => {
+              if (!(await endDemoSession())) return;
               try {
                 const raw = localStorage.getItem('demoStudentReturn');
                 const data = raw ? JSON.parse(raw) : null;
                 localStorage.removeItem('demoStudentReturn');
                 if (data?.access_token && data?.refresh_token) {
-                  await supabase.auth.signOut();
                   const { error } = await supabase.auth.setSession({
                     access_token: data.access_token,
                     refresh_token: data.refresh_token,
@@ -456,8 +467,8 @@ function LearnerDashboard() {
               }
             }}>← Назад в организацию</Button>
             <Button variant="secondary" size="sm" className="gap-1" onClick={async () => {
+              if (!(await endDemoSession())) return;
               localStorage.removeItem('demoStudentReturn');
-              await supabase.auth.signOut();
               navigate('/auth');
             }}>
               <X className="w-3 h-3" />Выйти

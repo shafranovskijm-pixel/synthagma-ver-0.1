@@ -348,6 +348,16 @@ export function OrgProfileTab({ organizationId, initialSubTab }: ProfileTabProps
     } catch (e: any) { toast.error(e.message); }
   };
 
+  const signOutAfterCredentialChange = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "global" });
+      if (error) throw error;
+      window.location.href = "/auth";
+    } catch {
+      toast.error("Данные для входа изменены. Не удалось завершить все сеансы. Повторите выход на всех устройствах в настройках аккаунта.");
+    }
+  };
+
   const handleChangeOrgEmail = async () => {
     if (!newOrgEmail || newOrgEmail === orgLoginEmail) return;
     setSavingOrgEmail(true);
@@ -358,10 +368,7 @@ export function OrgProfileTab({ organizationId, initialSubTab }: ProfileTabProps
       if (error) throw error;
       if ((data as any)?.error) throw new Error((data as any).error);
       toast.success("Email для входа обновлён. Сейчас вы будете перенаправлены на страницу входа.");
-      setTimeout(async () => {
-        await supabase.auth.signOut();
-        window.location.href = "/auth";
-      }, 1500);
+      setTimeout(signOutAfterCredentialChange, 1500);
     } catch (e: any) {
       toast.error(e.message || "Ошибка обновления email");
     } finally {
@@ -381,10 +388,7 @@ export function OrgProfileTab({ organizationId, initialSubTab }: ProfileTabProps
       if ((data as any)?.error) throw new Error((data as any).error);
       toast.success("Пароль для входа обновлён. Сейчас вы будете перенаправлены на страницу входа.");
       setNewOrgPassword(""); setConfirmOrgPassword("");
-      setTimeout(async () => {
-        await supabase.auth.signOut();
-        window.location.href = "/auth";
-      }, 1500);
+      setTimeout(signOutAfterCredentialChange, 1500);
     } catch (e: any) {
       toast.error(e.message || "Ошибка обновления пароля");
     } finally {

@@ -17,6 +17,7 @@ export function TwoFactorChallenge() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const checkAAL = async () => {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -43,39 +44,51 @@ export function TwoFactorChallenge() {
       }
       if (event === "SIGNED_OUT") {
         setOpen(false);
+        setCode("");
+        setFactorId(null);
       }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
 
   const verify = async () => {
-    if (!factorId || code.length !== 6) return;
+    if (verifying || signingOut || !factorId || code.length !== 6) return;
     setVerifying(true);
-    const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({ factorId });
-    if (chErr) {
-      toast.error("Ошибка проверки", { description: getErrorMessage(chErr) });
-      setVerifying(false);
-      return;
-    }
-    const { error: vErr } = await supabase.auth.mfa.verify({
-      factorId,
-      challengeId: ch.id,
-      code,
-    });
-    setVerifying(false);
-    if (vErr) {
-      toast.error("Неверный код");
+    try {
+      const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({ factorId });
+      if (chErr) throw chErr;
+      const { error: vErr } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: ch.id,
+        code,
+      });
+      if (vErr) {
+        toast.error("Неверный код");
+        setCode("");
+        return;
+      }
+      toast.success("Проверка пройдена");
+      setOpen(false);
       setCode("");
-      return;
+    } catch (error) {
+      toast.error("Ошибка проверки", { description: getErrorMessage(error) });
+    } finally {
+      setVerifying(false);
     }
-    toast.success("Проверка пройдена");
-    setOpen(false);
-    setCode("");
   };
 
   const cancel = async () => {
-    await supabase.auth.signOut();
-    setOpen(false);
+    if (verifying || signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      // Only the SIGNED_OUT event may dismiss this challenge on cancellation.
+    } catch {
+      toast.error("Не удалось выйти. Проверьте соединение и повторите.");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -103,11 +116,11 @@ export function TwoFactorChallenge() {
               onKeyDown={(e) => { if (e.key === "Enter" && code.length === 6) verify(); }}
             />
           </div>
-          <Button className="w-full" disabled={verifying || code.length !== 6} onClick={verify}>
+          <Button className="w-full" disabled={verifying || signingOut || code.length !== 6} onClick={verify}>
             {verifying ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             Подтвердить
           </Button>
-          <Button variant="ghost" className="w-full" onClick={cancel}>
+          <Button variant="ghost" className="w-full" onClick={cancel} disabled={verifying || signingOut}>
             Выйти
           </Button>
         </div>

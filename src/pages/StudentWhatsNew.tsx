@@ -20,7 +20,7 @@ interface PlatformUpdate {
 }
 
 export default function StudentWhatsNew() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [updates, setUpdates] = useState<PlatformUpdate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +67,7 @@ export default function StudentWhatsNew() {
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     navigate("/login");
   };
 

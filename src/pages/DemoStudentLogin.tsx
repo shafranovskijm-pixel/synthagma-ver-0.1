@@ -39,7 +39,14 @@ export default function DemoStudentLogin() {
         } catch (e) { console.warn('Failed to capture return session', e); }
 
         // Always sign out first so we don't keep an admin/org session.
-        await supabase.auth.signOut();
+        try {
+          const { error } = await supabase.auth.signOut({ scope: "local" });
+          if (error) throw error;
+        } catch {
+          localStorage.removeItem("demoStudentReturn");
+          setError("Не удалось выйти из текущего аккаунта. Проверьте соединение и повторите.");
+          return;
+        }
 
         const { data, error: invokeErr } = await supabase.functions.invoke("demo-student-login");
         if (invokeErr) throw invokeErr;
