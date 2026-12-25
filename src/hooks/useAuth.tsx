@@ -16,6 +16,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  signOutEverywhere: () => Promise<void>;
   refreshUserRole: (userId?: string) => Promise<AuthContextType['userRole']>;
 }
 
@@ -23,6 +24,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_REQUEST_TIMEOUT_MS = 12000;
 const ROLE_FOCUS_REFRESH_INTERVAL_MS = 5000;
+const LOCAL_LOGOUT_PENDING = 'sintagma_pending_local_logout';
+
+function pendingLocalLogout(): string | null {
+  try { return sessionStorage.getItem(LOCAL_LOGOUT_PENDING); }
+  catch { return null; }
+}
+
+function clearGuestChat() {
+  for (const key of ['sintagma_support_guest_token', 'sintagma_support_conv_id']) {
+    try { localStorage.removeItem(key); } catch { /* Still sign out through the SDK. */ }
+  }
+}
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -58,9 +71,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const authUserId = useRef<string | null>(null);
   const authRevision = useRef(0);
   const mounted = useRef(false);
+  const [initialPendingActor] = useState(pendingLocalLogout);
+  const [logoutFailed, setLogoutFailed] = useState(!!initialPendingActor);
+  const [retryingLogout, setRetryingLogout] = useState(false);
+  const pendingActor = useRef(initialPendingActor);
+
+  const finishPendingLogout = useCallback(() => {
+    pendingActor.current = null;
+    try { sessionStorage.removeItem(LOCAL_LOGOUT_PENDING); } catch { /* Storage is optional. */ }
+    setLogoutFailed(false);
+  }, []);
 
   const applySession = useCallback((nextSession: Session | null) => {
     const nextUserId = nextSession?.user.id ?? null;
+    // An SDK refresh after a failed local logout must not reopen the old account.
+    if (pendingActor.current && nextUserId === pendingActor.current) return;
+    if (pendingActor.current && nextUserId) finishPendingLogout();
     resetAdminPreviewForAuth(authUserId.current, nextUserId, authInitialized.current);
     setOfflineAuthActor(nextUserId);
     if (authUserId.current !== nextUserId) {
@@ -83,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUserRole(null);
       localStorage.removeItem('user_role');
     }
-  }, []);
+  }, [finishPendingLogout]);
 
   const fetchUserRole = useCallback((userId: string): Promise<AuthContextType['userRole']> => {
     if (!mounted.current || authUserId.current !== userId) return Promise.resolve(null);
@@ -155,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       if (!mounted.current || attempt !== initializationAttempt.current || revision !== authRevision.current) return;
       if (error) throw error;
+      if (!nextSession && pendingActor.current) finishPendingLogout();
       applySession(nextSession);
       authInitialized.current = true;
       if (nextSession?.user) await fetchUserRole(nextSession.user.id);
@@ -163,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       if (mounted.current && attempt === initializationAttempt.current) { authInitialized.current = true; setLoading(false); }
     }
-  }, [applySession, fetchUserRole]);
+  }, [applySession, fetchUserRole, finishPendingLogout]);
 
   useEffect(() => {
     mounted.current = true;
@@ -235,6 +262,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         
         if (event === 'SIGNED_OUT') {
           authRevision.current += 1;
+          finishPendingLogout();
+          clearGuestChat();
           applySession(null);
           setAuthError(null);
           setLoading(false);
@@ -272,7 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', refreshRoleOnReturn);
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [applySession, fetchUserRole, retryAuth]);
+  }, [applySession, fetchUserRole, finishPendingLogout, retryAuth]);
 
   const signIn = async (email: string, password: string) => {
     const { data, error } = await withTimeout(
@@ -289,7 +318,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const { data: blocked } = await supabase.rpc('is_user_blocked', { _user_id: data.user.id });
         if (blocked === true) {
-          await supabase.auth.signOut();
+          // An account block still revokes all sessions, even on the local logout UI.
+          applySession(null);
+          try { await supabase.auth.signOut({ scope: 'global' }); }
+          catch { /* A failed revocation must never turn a blocked login into success. */ }
           return { error: new Error('Учётная запись заблокирована. Обратитесь к администратору организации.') };
         }
       } catch (e) {
@@ -338,16 +370,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    // Invalidate already-running role/session lookups before the SDK emits logout.
+    // Hide private data before awaiting the network. Keep a per-tab retry
+    // marker if the request fails or the browser reloads during logout.
+    const actor = authUserId.current;
+    if (actor) {
+      pendingActor.current = actor;
+      try { sessionStorage.setItem(LOCAL_LOGOUT_PENDING, actor); } catch { /* In-memory marker still applies. */ }
+    }
     authRevision.current += 1;
-    roleFetchInFlight.current = null;
     applySession(null);
-    try { await supabase.auth.signOut(); }
-    finally { await clearPrivateRuntimeCaches(); }
-    // Сбрасываем гостевую сессию виджета поддержки, чтобы после logout
-    // не «наследовалась» переписка предыдущего гостя в этом браузере.
-    localStorage.removeItem('sintagma_support_guest_token');
-    localStorage.removeItem('sintagma_support_conv_id');
+    clearGuestChat();
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+      finishPendingLogout();
+    } catch {
+      if (pendingActor.current) setLogoutFailed(true);
+    } finally {
+      await clearPrivateRuntimeCaches();
+    }
+  };
+
+  const retryLocalLogout = async () => {
+    if (retryingLogout || !pendingActor.current) return;
+    setRetryingLogout(true);
+    try {
+      // A different account may have signed in from another tab.
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !pendingActor.current) return;
+      if (data.session?.user.id !== pendingActor.current) {
+        finishPendingLogout();
+        await retryAuth();
+        return;
+      }
+      await signOut();
+    } catch {
+      // Leave the account hidden and the retry action available.
+    } finally {
+      setRetryingLogout(false);
+    }
+  };
+
+  const signOutEverywhere = async () => {
+    // Only an explicit action for the currently displayed account can
+    // terminate other devices and OAuth clients. Preserve the UI on failure.
+    const actor = user?.id;
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !actor || actor !== authUserId.current || data.session?.user.id !== actor) {
+      throw new Error('Не удалось подтвердить текущую учётную запись.');
+    }
+    const { error } = await supabase.auth.signOut({ scope: 'global' });
+    if (error) throw error;
+    if (authUserId.current && authUserId.current !== actor) return;
+    authRevision.current += 1;
+    applySession(null);
+    clearGuestChat();
+    await clearPrivateRuntimeCaches();
   };
 
   const refreshUserRole = async (userId?: string): Promise<AuthContextType['userRole']> => {
@@ -357,6 +435,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return null;
   };
+
+  if (logoutFailed) return (
+    <main className="mx-auto max-w-md space-y-4 px-5 py-12">
+      <h1 className="text-xl font-semibold">Не удалось завершить выход</h1>
+      <p role="alert">Кабинет скрыт. Проверьте соединение и повторите выход из этого браузера.</p>
+      <button type="button" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
+        disabled={retryingLogout || loading} onClick={retryLocalLogout}>
+        {retryingLogout ? 'Выходим…' : 'Повторить выход'}
+      </button>
+    </main>
+  );
 
   return (
     <AuthContext.Provider value={{ 
@@ -369,6 +458,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn, 
       signUp, 
       signOut,
+      signOutEverywhere,
       refreshUserRole
     }}>
       {children}

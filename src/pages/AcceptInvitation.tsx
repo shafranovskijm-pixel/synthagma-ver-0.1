@@ -146,7 +146,13 @@ export default function AcceptInvitation() {
   }, [token]);
 
   const switchAccount = async () => {
-    await supabase.auth.signOut();
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      toast.error("Не удалось выйти из текущего аккаунта. Проверьте соединение и повторите.");
+      return;
+    }
     navigate(`/login?next=${encodeURIComponent(nextPath)}`);
   };
 
