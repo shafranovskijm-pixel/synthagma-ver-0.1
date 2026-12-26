@@ -85,6 +85,10 @@ describe('manual recovery survives the outer ErrorBoundary unmounting Sonner', (
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
     expect(load).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('heading').textContent).toBe('Не удалось загрузить раздел');
+    const fresh = screen.getByRole('link', {name:'Открыть главную в новой вкладке'});
+    expect(fresh.getAttribute('href')).toBe('/?__sintagma_home=1');
+    expect(fresh.getAttribute('target')).toBe('_blank');
+    expect(fresh.getAttribute('rel')).toBe('noopener noreferrer');
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText('Попробовать снова')).toBeNull();
     expect(screen.getByText(/Проверьте интернет/).textContent).not.toContain('StudentDashboard');
@@ -127,5 +131,6 @@ describe('manual recovery survives the outer ErrorBoundary unmounting Sonner', (
     render(<ErrorBoundary><Broken /></ErrorBoundary>);
     expect(screen.getByText('Произошла ошибка')).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Попробовать снова'})).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { presentApplicationRecoveryUpdates } from "@/utils/applicationUpdatePrompt";
 import { isModuleLoadFailure } from "@/utils/lazyWithRetry";
+import { Capacitor } from "@capacitor/core";
 
 interface Props {
   children: ReactNode;
@@ -102,12 +103,18 @@ export class ErrorBoundary extends Component<Props, State> {
                 Перезагрузить
               </button>
             </div>
+            {missingModule && !Capacitor.isNativePlatform() && (
+              <a href="/?__sintagma_home=1" target="_blank" rel="noopener noreferrer"
+                className="block text-sm underline underline-offset-4">
+                Открыть главную в новой вкладке
+              </a>
+            )}
             {this.state.error && (
               <details className="text-left mt-4">
                 <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
                   Технические детали
                 </summary>
-                <pre className="mt-2 p-3 rounded-lg bg-secondary text-xs font-mono overflow-auto max-h-32 text-muted-foreground">
+                <pre className="mt-2 p-3 rounded-lg bg-secondary text-xs font-mono whitespace-pre-wrap [overflow-wrap:anywhere] overflow-auto max-h-32 text-muted-foreground">
                   {this.state.error.stack}
                 </pre>
               </details>

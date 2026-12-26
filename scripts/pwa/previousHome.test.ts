@@ -19,4 +19,10 @@ describe('previous public home', () => {
     const read = async () => new Response('export default 0;', { headers: { 'Content-Type': 'application/javascript' } });
     await expect(collectPreviousHome([file], signal, read)).rejects.toThrow('contents');
   });
+  it('does not trust an HTML fallback or JavaScript for a pinned stylesheet', async () => {
+    for (const type of ['text/html','text/javascript']) {
+      const read = async () => new Response('body {}', {headers:{'Content-Type':type}});
+      await expect(collectPreviousHome(['Index-C1WgMctc.css'], signal, read)).rejects.toThrow('MIME');
+    }
+  });
 });
