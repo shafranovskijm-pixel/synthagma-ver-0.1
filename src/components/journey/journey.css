@@ -167,6 +167,9 @@ html:has(.sj-home) { scroll-behavior: smooth; scroll-padding-top: 72px; backgrou
 .sj-home .footer-panel h3 { margin-top: 30px }
 .sj-home .footer-panel-head button { width: 44px; height: 44px; border-radius: 50%; background: #f1f3f5; font-size: 20px }
 .sj-home .footer-panel a { padding-block: 15px; border-bottom: 1px solid #e6e9eb }
+/* The public phone may be split into per-digit elements after hydration. */
+.sj-home footer a[href^="tel:"] small { opacity: 1 !important }
+.sj-home footer a[href^="tel:"] span { white-space: nowrap }
 .sj-home .footer-panel :is(a,button):hover { color: var(--teal) }
 @media (max-width:1280px) {
   .sj-home .footer,.sj-home .footer-legal { padding-right: max(0px,84px - 6vw); column-gap: 19px }

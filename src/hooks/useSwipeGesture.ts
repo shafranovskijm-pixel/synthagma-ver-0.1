@@ -25,6 +25,12 @@ export function useSwipeGesture<T extends HTMLElement = HTMLElement>(
   const touchStartTime = useRef<number>(0);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
+    // The workspace cover owns its own swipe, including when its theme is locked.
+    if (e.target instanceof Element && e.target.closest("[data-workspace-hero]")) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
     touchEndX.current = null;

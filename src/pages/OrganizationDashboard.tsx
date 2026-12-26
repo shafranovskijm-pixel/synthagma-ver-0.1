@@ -1,4 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
+import { useWorkspaceMode, WorkspaceSwitch } from "@/components/workspace/WorkspaceMode";
+import "@/components/workspace/navigation.css";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { AnimatedTabContent } from "@/components/ui/AnimatedTabContent";
@@ -29,6 +31,7 @@ export default function OrganizationDashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const d = useOrgDashboard();
+  const mode = useWorkspaceMode("organization", d.user?.id, d.organizationId);
 
   // В кабинете разделы переключаются query-параметрами без полной навигации,
   // поэтому браузер сохраняет старую прокрутку. Сбрасываем её только при
@@ -70,7 +73,7 @@ export default function OrganizationDashboard() {
       return localStorage.getItem("org-sidebar-expanded") === "1" ? 220 : 88;
     } catch { return 88; }
   });
-  const sidebarExpanded = sidebarWidth === 220;
+  const sidebarExpanded = mode.modern || sidebarWidth === 220;
   useEffect(() => {
     const handler = (e: Event) => setSidebarWidth(Number((e as CustomEvent).detail) || 88);
     window.addEventListener("org-sidebar-width-change", handler);
@@ -109,7 +112,7 @@ export default function OrganizationDashboard() {
   }, [d.tabNavigation]);
 
   return (
-    <div className={`min-h-screen bg-background flex relative ${activeTheme?.bgClass || ''}`}
+    <div data-workspace-dock="organization" className={`min-h-screen bg-background flex relative ${activeTheme?.bgClass || ''}`}
       style={activeTheme?.id === 'turquoise' ? {
         background: 'linear-gradient(to bottom, #d4f5ef 0%, #8fd8ca 12%, #4db8a8 25%, #2a8a80 40%, #1a5a58 55%, #0f3a3e 70%, #0c2a30 85%, #050e12 100%)',
       } : undefined}
@@ -125,10 +128,10 @@ export default function OrganizationDashboard() {
       )}
       {/* Admin View Banner */}
       {d.isAdminView && (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-primary text-primary-foreground py-2 px-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="fixed top-0 left-0 right-0 z-50 bg-primary text-primary-foreground h-12 px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Eye className="w-4 h-4" />
-            <span className="text-sm font-medium">Режим просмотра: {d.organizationName}</span>
+            <span className="text-sm font-medium truncate">Режим просмотра: {d.organizationName}</span>
           </div>
           <Button variant="secondary" size="sm" onClick={exitAdminView} className="gap-1">
             <X className="w-3 h-3" />
@@ -138,21 +141,21 @@ export default function OrganizationDashboard() {
       )}
       
       {/* Single sidebar - always visible */}
-      <OrgSidebar />
+      <OrgSidebar modern={mode.modern} workspaceControls={<WorkspaceSwitch mode={mode} />} />
 
       {/* Main content */}
       <main 
         ref={d.swipeRef} 
         className={cn(
-          "flex-1 flex flex-col min-w-0 transition-all duration-300 pb-14 lg:pb-0",
-          d.isAdminView ? "mt-10" : ""
+          "flex-1 flex flex-col min-w-0 transition-all duration-300 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0",
+          d.isAdminView ? "mt-12" : ""
         )}
-        style={{ marginLeft: isLg ? sidebarWidth : undefined }}
+        style={{ marginLeft: isLg ? (mode.modern ? 220 : sidebarWidth) : undefined }}
       >
         {/* Header with hero banner */}
-        <OrgDashboardHeader />
+        <OrgDashboardHeader mode={mode} />
 
-        <div className="flex-1 p-4 lg:p-8 overflow-x-clip">
+        <div className={cn("flex-1 overflow-x-clip", mode.modern && d.tabNavigation.activeTab === "home" ? "px-5 py-6 lg:px-12 lg:py-9" : "p-4 lg:p-8")}>
           <div className={cn("mx-auto", sidebarExpanded ? "max-w-[1400px]" : "max-w-none")}>
             <PlatformAnnouncementsBanner />
             <OrganizationPaymentNoticeBanner organizationId={d.organizationId} />
@@ -160,14 +163,14 @@ export default function OrganizationDashboard() {
 
             <AnimatedTabContent tabKey={d.tabNavigation.activeTab} direction={d.tabNavigation.swipeDirection} isMobile={d.isMobile}>
               <RouteErrorBoundary section={String(d.tabNavigation.activeTab ?? "Раздел")}>
-                <TabContentRenderer />
+                <TabContentRenderer modern={mode.modern} workspaceKey={mode.workspaceKey} />
               </RouteErrorBoundary>
             </AnimatedTabContent>
           </div>
         </div>
 
         {/* Footer */}
-        <OrgDashboardFooter />
+        <OrgDashboardFooter modern={mode.modern} />
       </main>
 
 
@@ -186,7 +189,7 @@ export default function OrganizationDashboard() {
       <GlobalCommandPalette scope="organization" organizationId={d.organizationId} />
 
       {/* Mobile bottom navigation */}
-      <OrgMobileBottomNav />
+      <OrgMobileBottomNav modern={mode.modern} />
     </div>
   );
 }

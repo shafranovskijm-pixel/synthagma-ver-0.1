@@ -41,13 +41,7 @@ export function Footer() {
                 <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center group-hover:bg-white/15 transition-colors">
                   <Phone className="w-4 h-4" />
                 </div>
-                <span className="text-sm">{PLATFORM_CONTACTS.primaryPhone.display}</span>
-              </a>
-              <a href={PLATFORM_CONTACTS.secondaryPhone.href} className="flex items-center gap-3 text-white/60 hover:text-white transition-colors group">
-                <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center group-hover:bg-white/15 transition-colors">
-                  <Phone className="w-4 h-4" />
-                </div>
-                <span className="text-sm">{PLATFORM_CONTACTS.secondaryPhone.display}</span>
+                <span className="text-sm whitespace-nowrap [&_small]:!opacity-100">{PLATFORM_CONTACTS.primaryPhone.display}</span>
               </a>
             </div>
           </div>

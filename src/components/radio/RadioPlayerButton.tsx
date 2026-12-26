@@ -1,5 +1,6 @@
 import { Radio, Pause, Play, Volume2, ChevronDown, EyeOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -12,9 +13,36 @@ const HIDE_KEY = "radio.userHidden";
 const HIDE_EVENT = "radio:visibility-changed";
 
 export function setRadioButtonHidden(hidden: boolean) {
-  if (hidden) localStorage.setItem(HIDE_KEY, "1");
-  else localStorage.removeItem(HIDE_KEY);
+  try {
+    if (hidden) localStorage.setItem(HIDE_KEY, "1");
+    else localStorage.removeItem(HIDE_KEY);
+  } catch { return; }
   window.dispatchEvent(new Event(HIDE_EVENT));
+}
+
+function subscribeVisibility(sync: () => void) {
+  window.addEventListener(HIDE_EVENT, sync);
+  window.addEventListener("storage", sync);
+  return () => {
+    window.removeEventListener(HIDE_EVENT, sync);
+    window.removeEventListener("storage", sync);
+  };
+}
+function readHidden() {
+  try { return localStorage.getItem(HIDE_KEY) === "1"; }
+  catch { return false; }
+}
+function useHiddenRadio() {
+  return useSyncExternalStore(subscribeVisibility, readHidden, () => false);
+}
+// Only mount in menus where the player itself is allowed. No second player or request.
+export function RestoreRadio({ menu = false }: { menu?: boolean }) {
+  const hidden = useHiddenRadio();
+  if (!hidden) return null;
+  const content = <><Radio className="size-4" aria-hidden />Показать радио</>;
+  return menu
+    ? <DropdownMenuItem className="gap-2 py-2.5" onSelect={() => setRadioButtonHidden(false)}>{content}</DropdownMenuItem>
+    : <button type="button" className="flex items-center gap-2 w-full text-sm p-2 rounded-lg hover:bg-muted" onClick={() => setRadioButtonHidden(false)}>{content}</button>;
 }
 
 export function RadioPlayerButton() {
@@ -23,20 +51,7 @@ export function RadioPlayerButton() {
     volume, setVolume, nowPlaying, toggle, selectStation,
   } = useRadioPlayer();
 
-  const [hidden, setHidden] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem(HIDE_KEY) === "1";
-  });
-
-  useEffect(() => {
-    const sync = () => setHidden(localStorage.getItem(HIDE_KEY) === "1");
-    window.addEventListener(HIDE_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(HIDE_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+  const hidden = useHiddenRadio();
 
   if (hidden) return null;
 
@@ -101,7 +116,7 @@ export function RadioPlayerButton() {
                   onClick={() => {
                     setRadioButtonHidden(true);
                     toast.success("Радио скрыто", {
-                      description: "Вернуть можно в настройках кабинета.",
+                      description: "В меню кабинета выберите «Показать радио».",
                       action: {
                         label: "Отменить",
                         onClick: () => setRadioButtonHidden(false),

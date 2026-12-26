@@ -1,0 +1,149 @@
+@font-face {
+  font-family: WorkspaceHeroManrope;
+  src: url('/journey/Manrope.ttf') format('truetype');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: WorkspaceHeroDisplay;
+  src: url('/journey/playfair-cyrillic.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
+  font-family: WorkspaceHeroDisplay;
+  src: url('/journey/playfair-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+2000-206F;
+}
+
+.ws-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #080b0f;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 200px;
+  border-radius: 21px;
+  padding: clamp(23px, 2.7vw, 43px);
+  overflow-wrap: anywhere;
+  font-family: WorkspaceHeroManrope, sans-serif;
+  touch-action: pan-y pinch-zoom;
+}
+.ws-hero .ws-hero-wave, .ws-hero .ws-hero-photo {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  height: 100%;
+}
+.ws-hero .ws-hero-wave {
+  width: 54%;
+  mask-image: linear-gradient(to right, transparent 1%, black 60%);
+}
+.ws-hero .ws-hero-photo, .ws-hero-photo img { width: 100%; }
+.ws-hero-photo img { height: 100%; }
+.ws-hero-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #080b0ff0, #080b0fb3 62%, #080b0f55);
+}
+.ws-hero-text { width: 82%; }
+.ws-hero-eyebrow { font-weight: 650; font-size: 13px; line-height: 1.4; color: #75eff5; }
+.ws-hero .ws-hero-text h2 {
+  font-family: WorkspaceHeroDisplay, Georgia, serif;
+  font-weight: 500;
+  line-height: 1.09;
+  letter-spacing: -.038em;
+  font-size: clamp(28px, 2.6vw, 43px);
+  margin: 9px 0 10px;
+  color: #fff;
+}
+.ws-hero .ws-hero-text p {
+  color: #c3cbd2;
+  font-size: 14px;
+  line-height: 1.62;
+  max-width: 485px;
+  text-wrap: pretty;
+  margin: 0;
+}
+.ws-hero-footer, .ws-hero-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ws-hero-footer { margin-top: 23px; }
+.ws-hero .ws-hero-action > :is(button, a), .ws-hero [data-hero-action] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 41px;
+  height: auto;
+  max-width: 100%;
+  padding: 8px 19px;
+  background: #56f1fc;
+  color: #071216;
+  white-space: normal;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 725;
+  border-radius: 32px;
+}
+.ws-hero .ws-hero-action > :is(button, a):hover, .ws-hero [data-hero-action]:hover { background: #92f8ff; }
+.ws-hero-controls {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  background: #080b0fb3;
+  border-radius: 24px;
+}
+.ws-hero .ws-hero-controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: white;
+  border-radius: 20px;
+}
+.ws-hero-controls svg { width: 18px; height: 18px; }
+.ws-hero .ws-hero-controls button[aria-pressed] { width: 24px; }
+.ws-hero-controls button[aria-pressed]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 8px;
+  background: #c3cbd2;
+}
+.ws-hero-controls button[aria-pressed="true"]::before { width: 17px; background: #56f1fc; }
+.ws-hero-controls button:hover { background: #ffffff2b; }
+.ws-hero :is(button, a):focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
+@media (max-width: 1100px) {
+  .ws-hero .ws-hero-text p { max-width: 83%; }
+  .ws-hero .ws-hero-wave { width: 46%; }
+}
+@media (max-width: 760px) {
+  .ws-hero { padding: 24px 20px; min-height: 0; border-radius: 17px; }
+  .ws-hero-text { width: 100%; }
+  .ws-hero .ws-hero-text h2 { font-size: 28px; max-width: 420px; line-height: 1.13; }
+  .ws-hero .ws-hero-text p { font-size: 13px; max-width: 92%; }
+  .ws-hero .ws-hero-wave {
+    opacity: .43;
+    width: 60%;
+    mask-image: linear-gradient(to right, transparent 30%, black 100%);
+  }
+  .ws-hero-photo::after { background: #080b0fb8; }
+  .ws-hero-footer { margin-top: 19px; }
+  .ws-hero .ws-hero-action > :is(button, a), .ws-hero [data-hero-action] { font-size: 13px; padding: 8px 15px; }
+}

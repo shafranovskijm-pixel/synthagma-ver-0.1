@@ -16,7 +16,8 @@ vi.mock("/images/about/requisites-bg.jpg", () => ({ default: "synthetic-requisit
 it("keeps the exact published footer displays and tel/mailto targets from canonical data", () => {
   render(<MemoryRouter><Footer /></MemoryRouter>);
   expect(screen.getByText("8 (914) 721-34-24").closest("a")).toHaveAttribute("href", contacts.primaryPhone.href);
-  expect(screen.getByText("8 (924) 721-34-24").closest("a")).toHaveAttribute("href", contacts.secondaryPhone.href);
+  expect(screen.queryByText(contacts.secondaryPhone.display)).not.toBeInTheDocument();
+  expect(document.querySelector(`a[href="${contacts.secondaryPhone.href}"]`)).toBeNull();
   expect(screen.getByText(contacts.supportEmail).closest("a")).toHaveAttribute("href", "mailto:" + contacts.supportEmail);
   expect(screen.getByText("Контакты").closest("a")).toHaveAttribute("href", "mailto:" + contacts.ownerEmail);
 });

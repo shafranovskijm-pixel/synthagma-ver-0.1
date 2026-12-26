@@ -8,6 +8,7 @@ const infoToast = vi.hoisted(() => vi.fn());
 const errorToast = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { info: infoToast, error: errorToast, success: vi.fn() } }));
 const setActiveTab = vi.fn();
+const setIsMobileSidebarOpen = vi.fn();
 const setTheme = vi.fn();
 let pinnedIds: string[] = [];
 let allowedTabs = new Set<string>();
@@ -58,7 +59,7 @@ vi.mock("@/contexts/OrgDashboardContext", () => ({
     featureAccess,
     isEnabled: () => featuresEnabled,
     isMobileSidebarOpen,
-    setIsMobileSidebarOpen: vi.fn(),
+    setIsMobileSidebarOpen,
     handleLogout: vi.fn(),
   }),
 }));
@@ -111,6 +112,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("org-sidebar-mode", "expanded");
   setActiveTab.mockClear();
+  setIsMobileSidebarOpen.mockClear();
   infoToast.mockClear(); errorToast.mockClear(); retryFeatureAccess.mockClear();
   featureAccess = { ready: true, loading: false, error: null, refetch: retryFeatureAccess }; featuresEnabled = true;
   setTheme.mockClear();
@@ -166,6 +168,112 @@ beforeEach(() => {
     showLinks: true,
     showSubscription: true,
   };
+});
+
+describe("Modern organization navigation", () => {
+  const sidebar = (modern = true) => (
+    <MemoryRouter initialEntries={["/organization"]}>
+      <TooltipProvider>
+        <OrgSidebar modern={modern} workspaceControls={<button>Сменить вид</button>} />
+      </TooltipProvider>
+    </MemoryRouter>
+  );
+  const primary = () => within(screen.getByRole("navigation", { name: "Основные разделы" }));
+
+  it("uses four direct destinations, preserves the old tree under More and restores the previous rail", () => {
+    localStorage.setItem("org-sidebar-mode", "icons");
+    localStorage.setItem("org-sidebar-expanded", "0");
+    const view = render(sidebar());
+    const rail = screen.getByRole("navigation", { name: "Основная навигация" });
+    expect(rail).toHaveStyle({ width: "220px" });
+    expect(screen.queryByRole("button", { name: "Сменить вид" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Переключить режим меню/ })).not.toBeInTheDocument();
+    expect(primary().getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
+      "/organization", "/organization?tab=courses", "/organization?tab=students", "/organization?tab=documents",
+    ]);
+    fireEvent.click(primary().getByRole("link", { name: "Курсы" }));
+    expect(setActiveTab).toHaveBeenCalledWith("courses");
+    const more = primary().getByRole("button", { name: "Ещё" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(more).toHaveTextContent("2");
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(primary().getByRole("link", { name: "Отчёты" })).toHaveAttribute("href", "/organization?tab=stats");
+    fireEvent.click(primary().getByRole("button", { name: "Коммуникации" }));
+    expect(primary().getByRole("link", { name: "Чаты" })).toHaveAttribute("href", "/organization?tab=chats");
+    expect(screen.getByRole("button", { name: "Настройки" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
+    fireEvent.keyDown(more, { key: "Escape" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem("org-sidebar-mode")).toBe("icons");
+    expect(localStorage.getItem("org-sidebar-expanded")).toBe("0");
+    view.rerender(sidebar(false));
+    expect(rail).toHaveStyle({ width: "64px" });
+    expect(screen.getByRole("button", { name: /Переключить режим меню/ })).toBeInTheDocument();
+    expect(primary().queryByRole("button", { name: "Ещё" })).not.toBeInTheDocument();
+  });
+
+  it("does not grant a group shortcut from sibling rights, expose chat counts or replace hidden items", () => {
+    menuSettings.showCourses = false;
+    allowedTabs = new Set(["home", "journals", "links", "mailing", "services", "organizations"]);
+    render(sidebar());
+    expect(primary().getAllByRole("link")).toHaveLength(1);
+    const more = primary().getByRole("button", { name: "Ещё" });
+    expect(more).not.toHaveTextContent("2");
+    fireEvent.click(more);
+    fireEvent.click(primary().getByRole("button", { name: "Документы" }));
+    expect(primary().getByRole("link", { name: "Журналы" })).toBeInTheDocument();
+    expect(primary().queryByRole("link", { name: "Сводка" })).not.toBeInTheDocument();
+    fireEvent.click(primary().getByRole("button", { name: "Ученики" }));
+    expect(primary().getByRole("link", { name: "Ссылки регистрации" })).toBeInTheDocument();
+    expect(primary().queryByRole("link", { name: "Ученики и группы" })).not.toBeInTheDocument();
+    render(<OrgMobileBottomNav modern />);
+    const bar = within(screen.getByRole("navigation", { name: "Главное меню" }));
+    expect(bar.getAllByRole("button").map(button => button.textContent)).toEqual(["Главная", "Ещё"]);
+  });
+
+  it("prevents shortcuts while permissions or plan access are unresolved", () => {
+    permissionsLoading = true;
+    const view = render(sidebar());
+    expect(primary().queryByRole("link")).not.toBeInTheDocument();
+    permissionsLoading = false;
+    featureAccess = { ...featureAccess, ready: false, loading: true };
+    view.rerender(sidebar());
+    const course = primary().getByLabelText("Курсы");
+    expect(course).not.toHaveAttribute("href");
+    fireEvent.click(course);
+    expect(setActiveTab).not.toHaveBeenCalled();
+    render(<OrgMobileBottomNav modern />);
+    expect(screen.queryByRole("button", { name: "Курсы" })).not.toBeInTheDocument();
+  });
+
+  it("opens the full mobile drawer and uses the existing groups destination", () => {
+    isMobile = true;
+    const view = render(<OrgMobileBottomNav modern />);
+    const bar = within(screen.getByRole("navigation", { name: "Главное меню" }));
+    expect(bar.getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual([
+      "Главная", "Курсы", "Группы", "Документы", "Ещё",
+    ]);
+    fireEvent.click(bar.getByRole("button", { name: "Группы" }));
+    expect(setActiveTab).toHaveBeenCalledWith("students");
+    fireEvent.click(bar.getByRole("button", { name: "Ещё" }));
+    expect(setIsMobileSidebarOpen).toHaveBeenCalledWith(true);
+    isMobileSidebarOpen = true;
+    view.rerender(<OrgMobileBottomNav modern />);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("preserves workspace controls in a tablet drawer (modern = %s)", modern => {
+    isMobileSidebarOpen = true;
+    render(sidebar(modern));
+    expect(screen.getByRole("navigation", { name: "Основная навигация" })).toHaveClass("overflow-y-auto");
+    expect(screen.getByRole("button", { name: "Сменить вид" })).toBeInTheDocument();
+    expect(primary().queryByRole("button", { name: "Ещё" })).not.toBeInTheDocument();
+    fireEvent.click(primary().getByRole("button", { name: "Курсы" }));
+    expect(primary().getByRole("link", { name: "Готовые курсы" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Закрыть меню" }));
+    expect(setIsMobileSidebarOpen).toHaveBeenCalledWith(false);
+  });
 });
 
 describe("OrgSidebar navigation", () => {

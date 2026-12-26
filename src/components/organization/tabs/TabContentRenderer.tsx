@@ -35,7 +35,7 @@ import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { getDirectDocumentWorkspacePermission } from "@/lib/organization/documentNavigationPermissions";
 
-export function TabContentRenderer() {
+export function TabContentRenderer({ modern = false, workspaceKey }: { modern?: boolean; workspaceKey?: string }) {
   const d = useOrgDashboard();
   const activeTab = d.tabNavigation.activeTab;
   const organizationId = d.organizationId;
@@ -150,7 +150,12 @@ export function TabContentRenderer() {
 
   return (
     <>
-      {activeTab === "home" && <OrganizationHomeTab />}
+      {activeTab === "home" && <OrganizationHomeTab
+        modern={modern}
+        workspaceKey={workspaceKey}
+        coverUrl={modern ? d.branding.brandingSettings.coverUrl : undefined}
+        coverPosition={modern ? d.branding.brandingSettings.coverPosition : undefined}
+      />}
 
       {/* Stats cards */}
       {shouldShowStatsCards && (

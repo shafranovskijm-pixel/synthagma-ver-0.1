@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Menu, CreditCard, HelpCircle, User, LogOut, FileText, Search, PlayCircle, Star } from "lucide-react";
+import { Menu, CreditCard, HelpCircle, User, LogOut, FileText, Search, PlayCircle, Star, MessageCircle } from "lucide-react";
+import { WorkspaceSwitch, type WorkspaceMode } from "@/components/workspace/WorkspaceMode";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useNavigate } from "react-router-dom";
 import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
@@ -18,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { RadioPlayerButton } from "@/components/radio/RadioPlayerButton";
+import { RadioPlayerButton, RestoreRadio } from "@/components/radio/RadioPlayerButton";
 import { SectionBreadcrumbDropdown } from "./SectionBreadcrumbDropdown";
 import { QuickActionChips } from "./QuickActionChips";
 import { useOrgNewIndicators } from "@/hooks/useOrgNewIndicators";
@@ -39,16 +40,18 @@ function getUserInitials(email?: string | null, name?: string | null): string {
   return "?";
 }
 
-export function OrgDashboardHeader() {
+export function OrgDashboardHeader({ mode }: { mode?: WorkspaceMode }) {
   const navigate = useNavigate();
   const d = useOrgDashboard();
-  const { can } = useStaffPermissions();
+  const { can, canSeeOrgTab, loading } = useStaffPermissions();
+  const modern = !!mode?.modern;
   const { theme, setTheme } = useTheme();
   const themeEnforced = useThemeEnforcement();
   const themeControlLabel = themeEnforced ? "Оформление задаётся организацией" : "Сменить тему";
   const toggleTheme = () => { if (!isSharedThemeEnforced()) setTheme(theme === "dark" ? "light" : "dark"); };
 
   const activeTab = d.tabNavigation.activeTab;
+  const modernHome = modern && activeTab === "home";
   const isCoursesFirstRun =
     activeTab === "courses" &&
     !d.isLoadingCourses &&
@@ -78,14 +81,20 @@ export function OrgDashboardHeader() {
   const [showAnnouncements, setShowAnnouncements] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    setShowRadio(false);
+    setShowAnnouncements(false);
+    setPaidUntil(null);
     if (!organizationId) return;
     supabase.from("organizations").select("paid_until, student_dashboard_settings").eq("id", organizationId).single()
       .then(({ data }) => {
+        if (!active) return;
         if (data?.paid_until) setPaidUntil(data.paid_until);
         const s = (data?.student_dashboard_settings ?? null) as Record<string, unknown> | null;
         setShowRadio(s?.showRadio === true);
         setShowAnnouncements(s?.showAnnouncements === true);
       });
+    return () => { active = false; };
   }, [organizationId]);
 
 
@@ -169,19 +178,20 @@ export function OrgDashboardHeader() {
 
   return (
     <>
-    <header data-org-sticky-header className="sticky top-0 z-30 bg-card border-b border-border group/orgheader">
+    <header data-org-sticky-header className="sticky top-0 z-30 bg-card border-b border-border group/orgheader" style={d.isAdminView ? { top: 48 } : undefined}>
       {/* Top bar */}
-      <div className="flex items-center justify-between px-4 lg:px-6 h-14">
+      <div className={modern ? "flex items-center justify-between px-2 sm:px-5 lg:px-12 h-16 lg:h-[76px] gap-1" : "flex items-center justify-between px-4 lg:px-6 h-14"}>
         {/* Left: Mobile menu + Logo + Org name */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
           <button
+            aria-label="Меню учебного центра"
             onClick={() => d.setIsMobileSidebarOpen(true)}
-            className="lg:hidden p-2 rounded-lg hover:bg-secondary"
+            className={modern ? "hidden min-[380px]:block lg:hidden p-2 rounded-lg hover:bg-secondary" : "lg:hidden p-2 rounded-lg hover:bg-secondary"}
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             {logoUrl ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -201,12 +211,12 @@ export function OrgDashboardHeader() {
                 <TooltipContent>{themeControlLabel}</TooltipContent>
               </Tooltip>
             )}
-            <span className="font-display font-bold text-sm hidden sm:inline">{contextPresentation.organizationPlaceholder ?? (customName || organizationName || "СИНТАГМА")}</span>
+            <span className="font-display font-bold text-sm hidden sm:inline truncate">{contextPresentation.organizationPlaceholder ?? (customName || organizationName || "СИНТАГМА")}</span>
           </div>
         </div>
 
         {/* Center: Omnibox-style global search */}
-        <button
+        {!modern && <button
           onClick={openCommandPalette}
           className="hidden md:flex flex-1 max-w-xl mx-6 items-center gap-2.5 px-4 h-9 rounded-xl border border-border/70 bg-muted/30 hover:bg-muted hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all shadow-sm"
           aria-label="Найти раздел, ученика, курс, документ"
@@ -218,21 +228,27 @@ export function OrgDashboardHeader() {
           <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-border bg-card text-[10px] font-mono text-muted-foreground">
             {isMac ? "⌘" : "Ctrl"}+K
           </kbd>
-        </button>
+        </button>}
 
         {/* Right: Tariff + Partner + Notifications + Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex items-center gap-0 sm:gap-2.5 shrink-0">
           {/* Search mobile */}
           <button
             onClick={openCommandPalette}
-            className="md:hidden flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary text-muted-foreground"
-            aria-label="Поиск"
+            className={(modern ? "rounded-full border border-border " : "md:hidden rounded-lg ") + "flex h-9 w-9 items-center justify-center hover:bg-secondary text-muted-foreground"}
+            aria-label={modern ? "Найти раздел, ученика, курс, документ" : "Поиск"}
           >
             <Search className="w-4 h-4" />
           </button>
 
+          {modern && !loading && can("chats.read") && canSeeOrgTab?.("chats") && (
+            <button type="button" aria-label="Чаты" onClick={() => d.tabNavigation.setActiveTab("chats")}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary">
+              <MessageCircle className="size-4" />
+            </button>
+          )}
           {/* Tariff badge with days */}
-          <button
+          {!modernHome && <button
             onClick={() => d.tabNavigation.setActiveTab("subscription" as any)}
             aria-busy={contextPresentation.loading}
             className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-primary/10 rounded-full border border-primary/20 hover:bg-primary/15 transition-colors"
@@ -244,7 +260,7 @@ export function OrgDashboardHeader() {
                 <span className="ml-1 text-primary/70">— {daysRemaining} дн.</span>
               )}
             </span>
-          </button>
+          </button>}
 
           {/* Radio */}
           {showRadio && <RadioPlayerButton />}
@@ -279,7 +295,7 @@ export function OrgDashboardHeader() {
             <Tooltip>
               <TooltipTrigger asChild>
                  <DropdownMenuTrigger asChild>
-                  <button className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary hover:bg-primary/25 hover:scale-105 transition-all font-bold text-sm overflow-hidden">
+                  <button aria-label="Меню профиля" className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary hover:bg-primary/25 hover:scale-105 transition-all font-bold text-sm overflow-hidden">
                     {avatarUrl ? (
                       <img src={avatarUrl} alt="Аватар" className="w-full h-full object-cover" />
                     ) : (
@@ -291,6 +307,8 @@ export function OrgDashboardHeader() {
               <TooltipContent>Профиль</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-52 rounded-xl">
+              {mode && <WorkspaceSwitch mode={mode} menu />}
+              {showRadio && <RestoreRadio menu />}
               <AccountSettingsMenuItem />
               <DropdownMenuItem onClick={() => d.tabNavigation.setActiveTab("profile" as any)} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <User className="w-4 h-4" />
@@ -357,7 +375,7 @@ export function OrgDashboardHeader() {
       )}
 
       {/* Sub-header: breadcrumbs + page title + action buttons */}
-      {activeTab !== "course-details" && (
+      {!modernHome && activeTab !== "course-details" && (
         <div className="flex items-center justify-between px-4 lg:px-6 h-12 border-t border-border/50 bg-card/95 backdrop-blur-sm">
           <div className="flex items-center gap-2 min-w-0">
             {breadcrumb && (
@@ -387,7 +405,7 @@ export function OrgDashboardHeader() {
         </div>
       )}
     </header>
-    {coverUrl && (
+    {coverUrl && !modernHome && (
       <div data-org-branding-cover className="relative w-full h-28 sm:h-36 lg:h-40 overflow-hidden bg-muted border-b border-border">
         <img
           src={coverUrl}

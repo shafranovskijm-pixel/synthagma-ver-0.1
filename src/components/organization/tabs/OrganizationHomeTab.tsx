@@ -17,6 +17,7 @@ import { getOrganizationContextPresentation } from "@/lib/organization/contextPr
 import { organizationMailingPath } from "@/lib/organization/workspaceNavigation";
 import { cn } from "@/lib/utils";
 import { StatsCards } from "./StatsCards";
+import { OrganizationToday } from "./OrganizationToday";
 import { RtnUpdatesHomeCard } from "@/components/organization/rtn/RtnUpdatesHomeCard";
 
 interface WorkspaceCardProps {
@@ -68,24 +69,38 @@ function WorkspaceCard({
   );
 }
 
-export function OrganizationHomeTab() {
+interface OrganizationHomeTabProps {
+  modern?: boolean;
+  workspaceKey?: string;
+  coverUrl?: string | null;
+  coverPosition?: string;
+}
+
+export function OrganizationHomeTab({ modern = false, workspaceKey, coverUrl, coverPosition }: OrganizationHomeTabProps = {}) {
   const d = useOrgDashboard();
   const navigate = useNavigate();
-  const { can, canSeeOrgTab, loading: permissionsLoading } = useStaffPermissions();
+  const { can, canSeeOrgTab, loading: permissionsLoading, organizationId: staffOrgId } = useStaffPermissions();
   const plan = d.subscriptionLimits?.plan;
   const mailingEnabled = isMailingEnabled(
     plan,
     d.subscriptionLimits?.limits.emailCampaignsEnabled,
     d.subscriptionLimits,
   );
-  const canReadCourses = !permissionsLoading && canSeeOrgTab("courses") && can("courses.read");
+  const menu = d.dashboardSettings?.menuSettings;
+  const ready = !!d.organizationId && !!d.user?.id && d.featureAccess?.ready === true && !!menu
+    && (d.isAdminView ? d.confirmedAdminOrgId : staffOrgId) === d.organizationId;
+  const canReadCourses = !permissionsLoading && canSeeOrgTab("courses") && can("courses.read")
+    && (!modern || (ready && menu?.showCourses !== false && d.isEnabled("courses")));
   const contextPresentation = getOrganizationContextPresentation({
     organizationId: d.organizationId, organizationLoading: d.isLoadingCourses, access: d.subscriptionLimits,
   });
   const mailingAccessUnconfirmed = !contextPresentation.ready;
-  const canReadStudents = !permissionsLoading && canSeeOrgTab("students") && can("students.read");
-  const canReadCompanies = !permissionsLoading && canSeeOrgTab("organizations") && can("companies.read");
-  const canReadDocuments = !permissionsLoading && canSeeOrgTab("documents") && can("documents.read");
+  const canReadStudents = !permissionsLoading && canSeeOrgTab("students") && can("students.read")
+    && (!modern || (ready && menu?.showStudents !== false && d.isEnabled("students")));
+  const canReadCompanies = !permissionsLoading && canSeeOrgTab("organizations") && can("companies.read")
+    && (!modern || (ready && menu?.showCompanies !== false && d.isEnabled("companies")));
+  const canReadDocuments = !permissionsLoading && canSeeOrgTab("documents") && can("documents.read")
+    && (!modern || (ready && menu?.showDocuments === true && d.isEnabled("documents")));
   const canReadChats = !permissionsLoading && canSeeOrgTab("chats") && can("chats.read");
   const canReadMailing = !permissionsLoading
     && canSeeOrgTab("mailing")
@@ -93,9 +108,11 @@ export function OrganizationHomeTab() {
     && mailingEnabled;
   const canCreateCourse = canReadCourses
     && can("courses.write")
+    && (!modern || (contextPresentation.ready && d.isEnabled("courses_create")))
     && d.subscriptionLimits?.canCreateCourse === true;
   const canAddStudent = canReadStudents
     && can("students.write")
+    && (!modern || (contextPresentation.ready && d.isEnabled("students_add")))
     && d.subscriptionLimits?.canAddStudent === true;
   const showCommunications = canReadChats || canReadMailing;
   const isMailingLocked = !canReadMailing;
@@ -121,44 +138,68 @@ export function OrganizationHomeTab() {
     );
   };
 
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      {canAddStudent && (
+        <Button variant="outline" className="rounded-xl" onClick={addStudent}>
+          <Users className="mr-2 h-4 w-4" />
+          Добавить ученика
+        </Button>
+      )}
+      {canCreateCourse && (
+        <Button className="rounded-xl" onClick={createCourse}>
+          <BookOpen className="mr-2 h-4 w-4" />
+          Создать курс
+        </Button>
+      )}
+    </div>
+  );
+  const canQuickStart = canReadStudents && canReadCourses && canReadDocuments
+    && can("students.write") && can("courses.write") && can("documents.write")
+    && (!modern || (d.isEnabled("students_add") && d.isEnabled("courses_create")));
+
   return (
     <div className="space-y-6" data-testid="organization-home">
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between lg:p-6">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Рабочий стол</p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight lg:text-3xl">
-            {organizationLabel}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Курсы, ученики, документы и коммуникации — в одном рабочем цикле.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canAddStudent && (
-            <Button variant="outline" className="rounded-xl" onClick={addStudent}>
-              <Users className="mr-2 h-4 w-4" />
-              Добавить ученика
-            </Button>
-          )}
-          {canCreateCourse && (
-            <Button className="rounded-xl" onClick={createCourse}>
-              <BookOpen className="mr-2 h-4 w-4" />
-              Создать курс
-            </Button>
-          )}
-        </div>
-      </section>
+      {modern ? (
+        <OrganizationToday
+          key={workspaceKey}
+          workspaceKey={workspaceKey ?? ""}
+          coverUrl={coverUrl}
+          coverPosition={coverPosition}
+          organizationLabel={organizationLabel}
+          canReadStudents={canReadStudents}
+          canReadCourses={canReadCourses}
+          canReadDocuments={canReadDocuments}
+          canReadChats={canReadChats}
+          addStudent={canAddStudent ? addStudent : undefined}
+          createCourse={canCreateCourse ? createCourse : undefined}
+        />
+      ) : (
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between lg:p-6">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">Рабочий стол</p>
+            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight lg:text-3xl">
+              {organizationLabel}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Курсы, ученики, документы и коммуникации — в одном рабочем цикле.
+            </p>
+          </div>
+          {actions}
+        </section>
+      )}
+      {modern && (canAddStudent || canCreateCourse) && actions}
 
       <RtnUpdatesHomeCard organizationId={d.organizationId} actorId={d.user?.id ?? null} canReadCourses={canReadCourses} />
 
-      {!permissionsLoading && (
+      {!permissionsLoading && (!modern || canQuickStart) && (
         <QuickStartCard courses={d.courses} isLoadingCourses={d.isLoadingCourses} />
       )}
 
       <StatsCards
         stats={d.stats}
         hasData={d.hasSummaryData}
-        isLoading={d.isSummaryLoading}
+        isLoading={d.isSummaryLoading || (modern && !d.hasSummaryData)}
         errorKind={d.summaryErrorKind}
         onRetry={d.retrySummary}
       />

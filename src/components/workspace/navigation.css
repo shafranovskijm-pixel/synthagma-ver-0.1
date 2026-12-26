@@ -1,0 +1,9 @@
+/* The help launcher is mounted next to the route, outside the mobile tab bar. */
+@media (max-width: 1023px) {
+  body:has([data-workspace-dock="organization"]) button.support-chat-scope.fixed {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
+body:has([data-workspace-dock]) button.support-chat-scope.fixed > svg {
+  stroke: #fff;
+}
