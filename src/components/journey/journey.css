@@ -450,3 +450,8 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .limits li { padding-inline-end: 40px }
   .sj-home .limits li span { min-width: 0 }
 }
+
+/* The floating launcher lives outside the home route. The card keeps its own palette. */
+body:has(.sj-home) button.support-chat-scope > svg {
+  color: #fff;
+}
