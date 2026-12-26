@@ -41,7 +41,7 @@ describe('actual entrypoints stop before Auth creation and provider effects',()=
     ['student-chat','actor',{messages:[]}],['suggest-template-variables','actor',{}],['create-company-user','actor',{}],
     ['register-student','actor',{}],['student-auto-login','auto-link',{token:'verified-token'}],
     ['register-student','registration-link',{registration_token:'verified-link',full_name:'Synthetic learner',organization_id:'spoofed-other-org'}],
-    ['landing-self-enroll','landing',{course_id:'course',full_name:'Synthetic learner',email:'fixture@example.invalid',consent:true}],
+    ['landing-self-enroll','landing',{course_id:'course',full_name:'Synthetic learner',email:'fixture@example.test',consent:true}],
   ];
   it.each(cases)('%s denies a held subject/target from %s before mutation',async(endpoint,mode,body)=>{
     const f=fixture(endpoint,mode,false);const result=await f.handler(new Request('https://example.invalid/'+endpoint,{method:'POST',headers:{Authorization:'Bearer synthetic'},body:JSON.stringify(body)}));
@@ -51,5 +51,16 @@ describe('actual entrypoints stop before Auth creation and provider effects',()=
   it.each(cases)('%s fails closed on inaccessible billing check for %s',async(endpoint,mode,body)=>{
     const f=fixture(endpoint,mode,true);const result=await f.handler(new Request('https://example.invalid/'+endpoint,{method:'POST',headers:{Authorization:'Bearer synthetic'},body:JSON.stringify(body)}));
     expect(result.status).toBe(503);expect(await result.text()).not.toContain('private-trace');expect(f.external).not.toHaveBeenCalled();
+    expect(f.rpc).toHaveBeenCalledTimes(1);
+    if(mode==='landing')expect(f.reads).toEqual(['courses']);
+  });
+  it.each([{email:'fixture@example.invalid',consent:true},{email:'fixture@example.test',consent:'true'}])('rejects invalid public form input before any lookup (%o)',async input=>{
+    const f=fixture('landing-self-enroll','landing',false);
+    const result=await f.handler(new Request('https://example.invalid/landing-self-enroll',{method:'POST',
+      body:JSON.stringify({course_id:'course',full_name:'Synthetic learner',...input})}));
+    expect(result.status).toBe(400);
+    expect(f.reads).toEqual([]);
+    expect(f.rpc).not.toHaveBeenCalled();
+    expect(f.external).not.toHaveBeenCalled();
   });
 });

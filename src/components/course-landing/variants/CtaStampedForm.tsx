@@ -14,6 +14,7 @@ interface Props {
   onSubtitleChange?: (v: string) => void;
   onSubmit?: (data: { name: string; email: string; phone: string }) => Promise<void>;
   isEnrolled?: boolean;
+  formSlot?: React.ReactNode;
   price?: number;
 }
 
@@ -22,7 +23,7 @@ interface Props {
  * «УТВЕРДИТЬ» и жёсткой синей рамкой. Для Safety.
  */
 export function CtaStampedForm({
-  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled,
+  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled, formSlot,
 }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -70,7 +71,14 @@ export function CtaStampedForm({
             subtitle && <p className="text-muted-foreground mb-8 text-sm">{subtitle}</p>
           )}
 
-          {!isEditing && !isEnrolled && (
+          {!isEditing && !isEnrolled && (formSlot != null ? (
+            <div className="text-slate-900 [&_label]:text-slate-700 [&_input]:rounded-none [&_input]:border-2
+              [&_input]:border-blue-900/40 [&_input:focus-visible]:ring-blue-300 [&_button[type=submit]]:rounded-none
+              [&_button[type=submit]]:font-bold [&_button[type=submit]]:h-auto [&_button[type=submit]]:min-h-11
+              [&_button[type=submit]]:whitespace-normal [&_button[type=submit]]:px-3">
+              {formSlot}
+            </div>
+          ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="text-[10px] font-mono uppercase tracking-widest mb-1 block" style={{ color: accent }}>1. ФИО заявителя</label>
@@ -100,7 +108,7 @@ export function CtaStampedForm({
                 Подпись · М.П. · {new Date().toLocaleDateString("ru-RU")}
               </p>
             </form>
-          )}
+          ))}
 
           {isEditing && (
             <div className="space-y-3 opacity-50 pointer-events-none">

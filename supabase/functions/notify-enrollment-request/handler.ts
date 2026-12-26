@@ -1,17 +1,23 @@
+import { materialLink, publicHostname } from "../_shared/landing-material.ts";
+
 export const enrollmentNotificationCors = {
+  "X-Sintagma-Course-Form-Revision": "20261227-v1",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 export interface NotificationActor {
-  id: string; email?: string | null;
+  id: string; email?: string | null; emailConfirmedAt?: string | null;
   canManage?: (organizationId: string) => Promise<boolean>;
 }
 export interface DeliverySettings {
   organization_id: string; platform_enabled: boolean; email_enabled: boolean; recipient_email: string | null;
 }
-export interface PendingEnrollmentRequest { id: string; user_id: string; course_id: string; status: string; extra_fields: unknown }
+export interface PendingEnrollmentRequest {
+  id: string; user_id: string; course_id: string; status: string; extra_fields: unknown;
+  created_at?: string; resolved_at?: string | null;
+}
 export interface NotificationCourse { id: string; organization_id: string; title: string; price: unknown; landing_content: unknown; is_published: boolean }
 export interface NotificationProfile { full_name?: string | null; email?: string | null; contact_email?: string | null; phone?: string | null }
 export interface NotificationOrganization { id: string; email?: string | null; telegram_notify_enabled?: boolean; telegram_notify_chat_id?: string | null }
@@ -34,6 +40,7 @@ export interface EnrollmentNotificationDeps {
   authorize(req: Request): Promise<NotificationActor | Response>;
   connect(): EnrollmentNotificationStore;
   organizationUrl: string;
+  storageOrigin?: string;
 }
 type Channel = "chat" | "platform" | "email" | "telegram";
 export type NotificationStatus = "disabled" | "sent" | "already_attempted" | "not_configured" | "failed" | "unknown";
@@ -116,6 +123,50 @@ async function attempt(store: EnrollmentNotificationStore, requestId: string, ch
   } catch { return { status: "unknown", code: "delivery_outcome_unknown" }; }
 }
 
+const freshRequestMs = 15 * 60 * 1000;
+type MaterialResult = { status: Exclude<NotificationStatus, "disabled"> }
+  | { status: "unverified_email"; material_url: string };
+
+/** Independent of the centre's channels. A message accepted by SMTP is not enrollment. */
+async function sendRequestMaterial(store: EnrollmentNotificationStore, actor: NotificationActor,
+  request: PendingEnrollmentRequest, course: NotificationCourse, storageOrigin?: string): Promise<MaterialResult> {
+  const landing = record(course.landing_content) ? course.landing_content : {};
+  const config = record(landing.enrollment) ? landing.enrollment : {};
+  if ((config.mode ?? "request") !== "request" || !config.lead_magnet_url) return { status: "not_configured" };
+  const age = Date.now() - Date.parse(request.created_at ?? "");
+  if (!Number.isFinite(age) || age < 0 || age > freshRequestMs || request.resolved_at != null) return { status: "failed" };
+  const link = materialLink(config.lead_magnet_url, course.organization_id, storageOrigin);
+  if (!link) return { status: "failed" };
+  const recipient = mailbox(actor.email);
+  try {
+    // The centre may have processed this request during its own notifications.
+    const pending = await store.pendingRequest(actor.id, course.id, request.id);
+    if (!pending || pending.id !== request.id || pending.user_id !== actor.id || pending.course_id !== course.id
+      || pending.status !== "pending" || pending.resolved_at != null || pending.created_at !== request.created_at) return { status: "failed" };
+    const domain = recipient?.split("@")[1] ?? "";
+    const confirmed = Date.parse(actor.emailConfirmedAt ?? "");
+    if (!recipient || recipient !== actor.email || /[\u0000-\u001f\u007f]/.test(recipient)
+      || !publicHostname(domain) || /(?:^|\.)example\.(?:org|net|com)$/i.test(domain)
+      || !Number.isFinite(confirmed) || confirmed > Date.now()) {
+      // Only the authenticated applicant receives the already-public URL, never a signed URL.
+      return { status: "unverified_email", material_url: link.href };
+    }
+    const claim = await store.claim("enrollment-request-material:v1:" + request.id);
+    if (claim !== true) return { status: claim === false ? "already_attempted" : "failed" };
+  } catch { return { status: "failed" }; }
+  const title = escapeEnrollmentText(fallbackText(course.title, 500));
+  const label = cleanText(config.lead_magnet_label, 200) && config.lead_magnet_label.trim()
+    ? "<p>" + escapeEnrollmentText(config.lead_magnet_label.trim()) + "</p>" : "";
+  const html = "<h1>Материал по вашей заявке</h1><p>Заявка на курс «" + title + "» сохранена. "
+    + "Учебный центр рассмотрит её отдельно. Это письмо не подтверждает зачисление или оплату.</p>" + label
+    + '<p><a rel="noopener noreferrer" href="' + escapeEnrollmentText(link.href) + '">Открыть материал</a>'
+    + " · " + escapeEnrollmentText(link.hostname) + "</p>";
+  try {
+    const result = await store.email({ to: recipient, subject: "Материал по вашей заявке на курс", html });
+    return { status: result.ok === true ? "sent" : "unknown" };
+  } catch { return { status: "unknown" }; }
+}
+
 const validSettings = (row: DeliverySettings, id: string) =>
   row.organization_id === id && typeof row.email_enabled === "boolean" && typeof row.platform_enabled === "boolean"
   && (row.recipient_email === null || mailbox(row.recipient_email) === row.recipient_email && row.recipient_email !== "");
@@ -182,10 +233,10 @@ export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps)
       try { inquiry = readEnrollmentInquiry(request, course, profile, actor); }
       catch (error) { return json({ success: false, request_saved: true, request_id: request.id, error: error instanceof Error ? error.message : "invalid_inquiry" }, 400); }
       // A change of recipient or channel must not resurrect an earlier inquiry.
-      if (!await store.reserve(request.id)) {
+      if (await store.reserve(request.id) !== true) {
         const prior = { status: "already_attempted" };
         return json({ success: true, request_saved: true, request_id: request.id, notification_warning: true,
-          channels: { chat: prior, platform: prior, email: prior, telegram: prior } });
+          channels: { chat: prior, platform: prior, email: prior, telegram: prior }, lead_magnet: prior });
       }
       let settings: DeliverySettings | null = null;
       let settingsError = false;
@@ -219,7 +270,11 @@ export function createEnrollmentRequestHandler(deps: EnrollmentNotificationDeps)
       }
       const notificationWarning = [channels.chat, channels.platform, channels.email].some(result => result.status !== "sent" && result.status !== "disabled")
         || (chatId !== "" && channels.telegram.status !== "sent");
-      return json({ success: true, request_saved: true, request_id: request.id, channels, notification_warning: notificationWarning });
+      // Older dashboard calls without a saved UUID only notify the centre.
+      const lead_magnet: MaterialResult = requestId
+        ? await sendRequestMaterial(store, actor, request, course, deps.storageOrigin)
+        : { status: "not_configured" };
+      return json({ success: true, request_saved: true, request_id: request.id, channels, notification_warning: notificationWarning, lead_magnet });
     } catch {
       // Never expose transport URLs, addresses, secrets or raw database errors.
       return json({ success: false, error: "notification_unavailable" }, 503);

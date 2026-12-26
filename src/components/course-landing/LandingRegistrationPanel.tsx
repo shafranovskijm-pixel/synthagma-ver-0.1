@@ -9,7 +9,7 @@ import { Trash2, Plus, GripVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   type EnrollmentConfig, type EnrollmentField, type EnrollmentMode,
-  DEFAULT_ENROLLMENT_CONFIG, DEFAULT_ENROLLMENT_FIELDS,
+  DEFAULT_ENROLLMENT_CONFIG, DEFAULT_ENROLLMENT_FIELDS, instantFieldType,
 } from "@/lib/landing-enrollment";
 import { cn } from "@/lib/utils";
 import { LeadMagnetUploader } from "./LeadMagnetUploader";
@@ -52,7 +52,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
   };
 
   const addField = () => {
-    const idx = cfg.fields.length + 1;
+    let idx = cfg.fields.length + 1;
+    while (cfg.fields.some(f => f.key === `field_${idx}`)) idx++;
     update("fields", [...cfg.fields, { key: `field_${idx}`, label: "Новое поле", type: "text", required: false }]);
   };
 
@@ -74,7 +75,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
         <SheetHeader>
           <SheetTitle>Регистрация на лендинге</SheetTitle>
           <SheetDescription>
-            Настройте, как ученики попадают на курс через форму CTA. Можно оставить заявку на менеджера или сразу зачислять и слать пароль на почту.
+            Выберите, что произойдёт при отправке формы. Закройте эту панель и нажмите «Сохранить» в редакторе страницы курса.
           </SheetDescription>
         </SheetHeader>
 
@@ -87,6 +88,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={cfg.mode === m}
                   onClick={() => update("mode", m)}
                   className={cn(
                     "w-full text-left p-3 rounded-md border transition-colors",
@@ -99,8 +101,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     {m === "payment" && "Только после оплаты"}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    {m === "request" && "Создаётся заявка, менеджер подтверждает вручную."}
-                    {m === "instant" && "Ученик сразу создаётся и зачисляется. Логин/пароль на email."}
+                    {m === "request" && "Ученик входит в аккаунт и отправляет заявку. До решения менеджера зачисления нет. Уведомления центра настраиваются отдельно."}
+                    {m === "instant" && "Запись сразу на курс без заявки менеджеру. Для существующего профиля нужен вход ученика."}
                     {m === "payment" && "Зачисление после успешной оплаты через платёжный шлюз."}
                   </div>
                 </button>
@@ -143,7 +145,10 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
               <Button size="sm" variant="ghost" onClick={addField}><Plus className="w-3.5 h-3.5 mr-1" />Поле</Button>
             </div>
             <div className="space-y-2">
-              {cfg.fields.map((f, idx) => (
+              {cfg.fields.map((f, idx) => {
+                const fixedType = cfg.mode === "instant" ? instantFieldType(f.key) : null;
+                const mandatory = !!fixedType && fixedType !== "phone";
+                return (
                 <div key={idx} className="border rounded-md p-3 space-y-2">
                   <div className="flex items-center gap-2">
                     <button type="button" className="text-muted-foreground" title="Двигать"
@@ -159,7 +164,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <Select value={f.type} onValueChange={(v) => updateField(idx, { type: v as any })}>
+                    <Select disabled={!!fixedType} value={fixedType ?? f.type} onValueChange={(v) => updateField(idx, { type: v as any })}>
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="text">Текст</SelectItem>
@@ -171,11 +176,11 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                       </SelectContent>
                     </Select>
                     <label className="flex items-center gap-2 text-xs">
-                      <Switch checked={f.required} onCheckedChange={(v) => updateField(idx, { required: v })} />
+                      <Switch disabled={mandatory} checked={mandatory || f.required} onCheckedChange={(v) => updateField(idx, { required: v })} />
                       Обязательное
                     </label>
                   </div>
-                  {f.type === "select" && (
+                  {!fixedType && f.type === "select" && (
                     <Input
                       className="h-8"
                       placeholder="Варианты через запятую"
@@ -184,7 +189,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     />
                   )}
                 </div>
-              ))}
+              );})}
               {cfg.fields.length === 0 && (
                 <Button variant="outline" size="sm" onClick={() => update("fields", DEFAULT_ENROLLMENT_FIELDS)}>
                   Использовать стандартные (имя, email, телефон)
@@ -198,11 +203,11 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
             <label className="flex items-center justify-between gap-3 p-3 border rounded-md">
               <div>
                 <div className="text-sm font-medium">Согласие на обработку ПД</div>
-                <div className="text-xs text-muted-foreground">Чекбокс обязателен по 152-ФЗ</div>
+                <div className="text-xs text-muted-foreground">{cfg.mode === "instant" ? "Для мгновенной записи согласие обязательно." : "Ученик подтверждает согласие перед отправкой формы."}</div>
               </div>
-              <Switch checked={cfg.consent_required} onCheckedChange={(v) => update("consent_required", v)} />
+              <Switch disabled={cfg.mode === "instant"} checked={cfg.mode === "instant" || cfg.consent_required} onCheckedChange={(v) => update("consent_required", v)} />
             </label>
-            {cfg.consent_required && (
+            {(cfg.mode === "instant" || cfg.consent_required) && (
               <Input
                 placeholder="Ссылка на политику ПД"
                 value={cfg.consent_url ?? ""}
@@ -215,7 +220,9 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
           <div className="space-y-2 rounded-md border p-3 bg-muted/20">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Лид-магнит (PDF/файл)</Label>
             <p className="text-xs text-muted-foreground">
-              Высылается на email сразу после сабмита формы. Например, чек-лист или памятка для стимулирования регистрации.
+              {cfg.mode === "request" ? "После сохранения новой заявки ссылка отправляется на подтверждённую почту аккаунта ученика. Если её нет, ученик сможет открыть доступный материал на странице подтверждения."
+                : cfg.mode === "instant" ? "При новом зачислении ссылка отправляется на почту из формы. Повторное открытие курса не отправляет письмо."
+                : "Отправка материала в этом режиме не предусмотрена."}
             </p>
             <LeadMagnetUploader
               organizationId={organizationId}
@@ -236,7 +243,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
 
           {/* Success */}
           <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-wide text-muted-foreground">Успешный сабмит</Label>
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">После мгновенного зачисления</Label>
+            {cfg.mode === "request" && <p className="text-xs text-muted-foreground">При заявке менеджеру ученик останется на странице и увидит статус заявки.</p>}
             <Input
               placeholder="Сообщение после отправки"
               value={cfg.success_message ?? ""}

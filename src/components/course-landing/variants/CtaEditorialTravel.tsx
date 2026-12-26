@@ -14,6 +14,7 @@ interface Props {
   onSubtitleChange?: (v: string) => void;
   onSubmit?: (data: { name: string; email: string; phone: string }) => Promise<void>;
   isEnrolled?: boolean;
+  formSlot?: React.ReactNode;
   price?: number;
 }
 
@@ -22,7 +23,7 @@ interface Props {
  * штампы, серифный заголовок, outline-кнопка. Для Language.
  */
 export function CtaEditorialTravel({
-  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled,
+  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled, formSlot,
 }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -76,7 +77,15 @@ export function CtaEditorialTravel({
               subtitle && <p className="mb-8 italic text-base" style={{ color: "#5a3a20" }}>{subtitle}</p>
             )}
 
-            {!isEditing && !isEnrolled && (
+            {!isEditing && !isEnrolled && (formSlot != null ? (
+              <div className="max-w-sm mx-auto text-left text-[#3a2614] [&_label]:text-[#5a3a20]
+                [&_input]:rounded-none [&_input]:bg-white/80 [&_input]:border-2 [&_input]:border-amber-700/40 [&_input:focus-visible]:ring-amber-300
+                [&_button[type=submit]]:rounded-none [&_button[type=submit]]:italic
+                [&_button[type=submit]]:font-bold [&_button[type=submit]]:h-auto [&_button[type=submit]]:min-h-11
+                [&_button[type=submit]]:whitespace-normal [&_button[type=submit]]:px-3">
+                {formSlot}
+              </div>
+            ) : (
               <form onSubmit={handleSubmit} className="space-y-3 max-w-sm mx-auto">
                 <Input className="bg-white/80 border-2 rounded-none focus-visible:ring-amber-300"
                   style={{ borderColor: `${accent}66` }}
@@ -94,7 +103,7 @@ export function CtaEditorialTravel({
                   {submitting ? <SigmaSpinner /> : "→ Начать путешествие"}
                 </Button>
               </form>
-            )}
+            ))}
 
             {isEditing && (
               <div className="space-y-3 max-w-sm mx-auto opacity-50 pointer-events-none">

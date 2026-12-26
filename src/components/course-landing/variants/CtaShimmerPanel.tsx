@@ -15,6 +15,7 @@ interface Props {
   onSubtitleChange?: (v: string) => void;
   onSubmit?: (data: { name: string; email: string; phone: string }) => Promise<void>;
   isEnrolled?: boolean;
+  formSlot?: React.ReactNode;
   price?: number;
 }
 
@@ -23,7 +24,7 @@ interface Props {
  * shimmer-блеском, glass-эффектом. Для Aurora.
  */
 export function CtaShimmerPanel({
-  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled,
+  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled, formSlot,
 }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -85,7 +86,15 @@ export function CtaShimmerPanel({
               subtitle && <p className="text-white/70 mb-8">{subtitle}</p>
             )}
 
-            {!isEditing && !isEnrolled && (
+            {!isEditing && !isEnrolled && (formSlot != null ? (
+              <div className="max-w-sm mx-auto text-left text-white [--primary:0_0%_100%] [--primary-foreground:222_47%_11%]
+                [&_label]:text-white/90 [&_input]:bg-white/10 [&_input]:border-white/30 [&_input]:text-white
+                [&_input]:placeholder:text-white/60 [&_select]:bg-slate-900 [&_select]:text-white
+                [&_button[type=submit]]:font-bold [&_button[type=submit]]:h-auto [&_button[type=submit]]:min-h-11
+                [&_button[type=submit]]:whitespace-normal [&_button[type=submit]]:px-3">
+                {formSlot}
+              </div>
+            ) : (
               <form onSubmit={handleSubmit} className="space-y-3 max-w-sm mx-auto">
                 <Input className="bg-white/10 border-white/20 text-white placeholder:text-white/50 backdrop-blur"
                   placeholder="Ваше имя" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -103,7 +112,7 @@ export function CtaShimmerPanel({
                   {submitting ? <SigmaSpinner /> : "✨ Оставить заявку"}
                 </Button>
               </form>
-            )}
+            ))}
 
             {isEditing && (
               <div className="space-y-3 max-w-sm mx-auto opacity-50 pointer-events-none">

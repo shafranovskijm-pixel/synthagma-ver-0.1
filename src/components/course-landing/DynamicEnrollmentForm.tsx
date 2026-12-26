@@ -11,7 +11,7 @@ interface Props {
   consentRequired: boolean;
   consentUrl?: string;
   submitLabel: string;
-  onSubmit: (values: Record<string, string>) => Promise<void> | void;
+  onSubmit: (values: Record<string, string>, consent: boolean) => Promise<void> | void;
   /** Внешние стили для Input'ов (для CTA-вариантов). */
   inputClassName?: string;
   /** Внешние стили для кнопки. */
@@ -40,9 +40,11 @@ export function DynamicEnrollmentForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
     // Validate
     for (const f of fields) {
-      const err = validateField(f, values[f.key] ?? "");
+      const err = validateField(f, trimmed[f.key] ?? "");
       if (err) { toast.error(err); return; }
     }
     if (consentRequired && !consent) {
@@ -50,7 +52,7 @@ export function DynamicEnrollmentForm({
       return;
     }
     setSubmitting(true);
-    try { await onSubmit(values); }
+    try { await onSubmit(trimmed, consent); }
     finally { setSubmitting(false); }
   };
 
@@ -65,6 +67,7 @@ export function DynamicEnrollmentForm({
           )}
           {f.type === "select" ? (
             <select
+              aria-label={f.label}
               className={inputClassName ?? "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"}
               value={values[f.key] ?? ""}
               onChange={(e) => update(f.key, e.target.value)}
@@ -83,6 +86,7 @@ export function DynamicEnrollmentForm({
             </label>
           ) : (
             <Input
+              aria-label={f.label}
               type={f.type === "email" ? "email" : "text"}
               inputMode={f.type === "phone" || f.type === "inn" ? "numeric" : undefined}
               placeholder={f.placeholder ?? f.label}
@@ -97,7 +101,7 @@ export function DynamicEnrollmentForm({
 
       {consentRequired && (
         <label className="flex items-start gap-2 text-xs text-muted-foreground cursor-pointer pt-1">
-          <Checkbox checked={consent} onCheckedChange={(c) => setConsent(!!c)} className="mt-0.5" />
+          <Checkbox checked={consent} onCheckedChange={(c) => setConsent(c === true)} className="mt-0.5" />
           <span>
             Я согласен(а) на{" "}
             <a href={consentUrl || "/personal-data"} target="_blank" rel="noopener noreferrer" className="underline">

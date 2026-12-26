@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -22,14 +22,14 @@ import { LandingPricingSection } from "@/components/course-landing/LandingPricin
 import { LandingFaqSection } from "@/components/course-landing/LandingFaqSection";
 import { LandingThemeProvider } from "@/components/course-landing/LandingThemeProvider";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
-import { getEnrollmentConfig } from "@/lib/landing-enrollment";
+import { getEnrollmentConfig, materialNotice, type MaterialNotice, type EnrollmentSubmission } from "@/lib/landing-enrollment";
 import { captureLeadSource, getLeadTracking } from "@/lib/leadTracking";
 import { getCourseLandingPresentation } from "@/lib/platformCourseCatalog";
 import { LandingRequestReadError, pendingLandingRequest, resolveCourseLanding } from "@/lib/courseLandingRoute";
-import { loginWithNext } from "@/utils/authReturn";
+import { LANDING_REQUEST_ANCHOR, landingRequestLoginHref, takeLandingRequestPricing } from "@/lib/landingRequestReturn";
 import { publicCoursePath } from "@/lib/publicCoursePath";
 import { MARKETPLACE_ORG_ID } from "@/constants/marketplace";
-import { courseInquiryExtra, courseInquiryNotificationHasWarning, coursePricingChoices, coursePricingLabel, selectedCoursePricing } from "@/lib/courseLandingInquiry";
+import { courseInquiryExtra, courseInquiryNotificationHasWarning, coursePricingChoices, coursePricingLabel, selectedCoursePricing, validCourseContact } from "@/lib/courseLandingInquiry";
 
 interface CourseData {
   id: string;
@@ -93,11 +93,13 @@ export default function CourseLanding() {
   const [pendingRequestState, setPendingRequestState] = useState<{
     key: string; pending: boolean; createdAt?: string | null; justSubmitted?: boolean;
   } | null>(null);
-  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [instantResult, setInstantResult] = useState<{ route: string; existing: boolean } | null>(null);
+  const [instantLogin, setInstantLogin] = useState<string | null>(null);
+  const [material, setMaterial] = useState<MaterialNotice>();
   const [pricingSelection, setPricingSelection] = useState<{ route: string; index: number } | null>(null);
   const [requestWarningRoute, setRequestWarningRoute] = useState<string | null>(null);
-  const instantRouteKey = JSON.stringify([courseId, slug]);
   const requestContextKey = JSON.stringify([courseId, slug, user?.id ?? null]);
+  const instantRouteKey = requestContextKey;
   const requestScope = useRef({ key: requestContextKey, sending: false });
   if (requestScope.current.key !== requestContextKey) requestScope.current = { key: requestContextKey, sending: false };
   const requestCourse = useRef(course?.id);
@@ -111,6 +113,7 @@ export default function CourseLanding() {
   if (instantSubmission.current.route !== instantRouteKey) instantSubmission.current = { route: instantRouteKey, phase: "idle" };
   const [instantRecoveryRoute, setInstantRecoveryRoute] = useState<string | null>(null);
   const instantRecovery = instantRecoveryRoute === instantRouteKey;
+  const instantComplete = instantResult?.route === instantRouteKey && instantSubmission.current.phase === "complete";
 
   const coursePresentation = course ? getCourseLandingPresentation(course) : null;
   const landingContent = coursePresentation?.landingContent as Record<string, any> | null;
@@ -123,6 +126,19 @@ export default function CourseLanding() {
   const selectedPricing = pricingSelectable && pricingSelection?.route === requestContextKey
     ? selectedCoursePricing(landingContent?.pricing?.tiers, pricingSelection.index) : null;
   useAnalytics(analytics);
+
+  const { hash } = useLocation();
+  const handledReturn = useRef<string | null>(null);
+  useEffect(() => {
+    if (hash !== "#" + LANDING_REQUEST_ANCHOR || !user?.id || !course || loading || loadError ||
+        pendingRequestState?.key !== requestContextKey || handledReturn.current === requestContextKey) return;
+    handledReturn.current = requestContextKey;
+    const canChoose = enrollmentConfig.mode === "request" && pricingSelectable && !hasPendingRequest && !isEnrolled;
+    const saved = takeLandingRequestPricing({ courseId: course.id, slug }, canChoose ? landingContent?.pricing?.tiers : null);
+    if (saved) setPricingSelection({ route: requestContextKey, index: saved.tier_index });
+    requestForm.current?.scrollIntoView?.({ block: "center" });
+  }, [hash, user?.id, course, loading, loadError, pendingRequestState?.key, requestContextKey,
+    enrollmentConfig.mode, pricingSelectable, hasPendingRequest, isEnrolled, slug, landingContent]);
 
   useEffect(() => {
     captureLeadSource();
@@ -140,6 +156,8 @@ export default function CourseLanding() {
     const scope = requestScope.current;
     const current = () => requestMounted.current && requestScope.current === scope;
     setLoading(true);
+    setMaterial(undefined);
+    setPricingSelection(null);
     setLoadError("");
     setCourse(null);
     try {
@@ -197,12 +215,11 @@ export default function CourseLanding() {
     return Math.max(0, sourcePrice - promoDiscount.value);
   };
 
-  const handleEnroll = async (formData?: { name: string; email: string; phone: string; extra?: Record<string, string> }) => {
-    if (!course) return;
+  const handleEnroll = async (formData?: EnrollmentSubmission) => {
+    if (!course || isEnrolled) return;
     if (needsRequestLogin) {
       // Return only to this course. Do not copy visitor details into the URL or submit on login.
-      const path = slug ? `/c/${encodeURIComponent(slug)}` : `/course/${course.id}/landing`;
-      navigate(loginWithNext(path));
+      navigate(landingRequestLoginHref({ courseId: course.id, slug }, selectedPricing));
       return;
     }
     if (enrollmentConfig.mode !== "instant" && hasPendingRequest) {
@@ -218,22 +235,40 @@ export default function CourseLanding() {
       return;
     }
 
-    if (enrollmentConfig.mode === "request" && !formData && requestForm.current) {
+    if (enrollmentConfig.mode !== "payment" && !formData) {
       // The hero must not bypass the visible form or its required fields.
+      if (!requestForm.current) {
+        toast.info("Форма записи недоступна. Свяжитесь с учебным центром.");
+        return;
+      }
       const target = requestForm.current.querySelector("form") ?? requestForm.current;
       target.scrollIntoView?.({ block: "center", behavior: "smooth" });
       target.querySelector<HTMLElement>("input, textarea, select, button")?.focus({ preventScroll: true });
+      return;
+    }
+    if (enrollmentConfig.mode !== "payment" && (enrollmentConfig.mode === "instant" || enrollmentConfig.consent_required)
+      && formData?.consent !== true) {
+      toast.error("Подтвердите согласие на обработку персональных данных");
+      return;
+    }
+    if (formData && !validCourseContact(formData)) {
+      toast.error("Проверьте длину и формат контактных данных");
       return;
     }
 
     const tracking = getLeadTracking();
 
     // ── Режим INSTANT — самозачисление через edge-функцию (не требует логина) ──
-    if (enrollmentConfig.mode === "instant" && formData?.email && formData?.name) {
+    if (enrollmentConfig.mode === "instant") {
+      if (!formData?.email || !formData.name || formData.name.trim().length < 2) {
+        toast.error("Укажите имя не короче двух символов и почту");
+        return;
+      }
       if (instantSubmission.current.phase !== "idle") return;
       const submission = instantSubmission.current;
+      setInstantLogin(null);
       submission.phase = "sending";
-      const stillCurrent = () => instantSubmission.current === submission;
+      const stillCurrent = () => requestMounted.current && instantSubmission.current === submission;
       const requireRecovery = () => {
         if (!stillCurrent()) return;
         submission.phase = "recovery"; setInstantRecoveryRoute(instantRouteKey);
@@ -247,7 +282,7 @@ export default function CourseLanding() {
             email: formData.email,
             phone: formData.phone || undefined,
             extra: formData.extra,
-            consent: true,
+            consent: formData.consent,
             source: tracking.source,
             utm: tracking.utm,
             landing_referrer: tracking.landing_referrer,
@@ -258,6 +293,15 @@ export default function CourseLanding() {
           // Only explicit pre-Auth validation/restriction responses allow a
           // corrected form submission. Other errors may hide a committed claim.
           const response = (error as { context?: unknown }).context;
+          if (response instanceof Response && response.status === 401) {
+            const reason = await response.clone().json().catch(() => null);
+            if (!stillCurrent()) return;
+            if (reason?.code === "SIGN_IN_REQUIRED") {
+              submission.phase = "idle";
+              setInstantLogin(instantRouteKey);
+              return;
+            }
+          }
           if (response instanceof Response && [400, 403, 404, 405, 429].includes(response.status)) {
             submission.phase = "idle"; toast.error("Не удалось завершить запись", { description: "Проверьте данные формы и доступность записи в учебном центре." });
           } else requireRecovery();
@@ -270,13 +314,15 @@ export default function CourseLanding() {
         }
         if ((data as any)?.ok !== true || typeof (data as any)?.created_new !== "boolean" || typeof (data as any)?.enrolled !== "boolean") { requireRecovery(); return; }
         submission.phase = "complete";
-        // Редирект на success_url, если задан
-        if (enrollmentConfig.success_url) {
-          window.location.href = enrollmentConfig.success_url;
+        const existing = data.enrolled === false;
+        const redirect = !existing && enrollmentConfig.success_url;
+        if (redirect && /^(?:https:\/\/|\/(?!\/))/i.test(redirect) && !/[\\\s]/.test(redirect)) {
+          window.location.href = redirect;
           return;
         }
-        setJustSubmitted(true);
-        toast.success((data as any)?.message || "Вы зачислены на курс");
+        if (enrollmentConfig.lead_magnet_url && !existing) setMaterial(materialNotice(data, true));
+        setInstantResult({ route: instantRouteKey, existing });
+        toast.success(existing ? "Вы уже записаны на курс" : "Вы зачислены на курс");
       } catch (e: any) {
         console.error("self-enroll error:", e);
         requireRecovery();
@@ -284,7 +330,7 @@ export default function CourseLanding() {
       return;
     }
 
-    // Request guests already returned through loginWithNext above.
+    // A guest in request mode has already been offered a return to this course.
     if (!user) {
       navigate("/login");
       return;
@@ -301,10 +347,13 @@ export default function CourseLanding() {
         });
       } catch (error) { notifyResult = { error }; }
       if (!requestIsCurrent()) return;
+      if (enrollmentConfig.mode === "request" && enrollmentConfig.lead_magnet_url) {
+        setMaterial(materialNotice(notifyResult.error ? null : notifyResult.data));
+      }
       const warning = courseInquiryNotificationHasWarning(notifyResult);
       setRequestWarningRoute(warning ? requestContextKey : null);
       if (warning) toast.info("Заявка сохранена. Доставка уведомления учебному центру требует проверки.");
-      else toast.success("Заявка отправлена в учебный центр");
+      else toast.success("Заявка сохранена");
     };
 
     // Free and priced requests share the same uniqueness and notification rules.
@@ -329,7 +378,11 @@ export default function CourseLanding() {
         source: tracking.source,
         utm: tracking.utm,
         landing_referrer: tracking.landing_referrer,
-        extra_fields: courseInquiryExtra(formData?.extra, selectedPricing, formData),
+        extra_fields: {
+          ...courseInquiryExtra(formData?.extra, selectedPricing, formData),
+          ...(enrollmentConfig.mode === "request" && enrollmentConfig.consent_required && formData?.consent
+            ? { _sintagma_course_consent: { v: 1, accepted: true, url: enrollmentConfig.consent_url } } : {}),
+        },
       } as any);
       if (error) {
         if (!requestIsCurrent()) return;
@@ -387,7 +440,7 @@ export default function CourseLanding() {
   const reviews = landingContent?.reviews || { title: "Отзывы о курсе", items: [] };
   const pricing = landingContent?.pricing || { title: "Выберите подходящий тариф", tiers: [] };
   const faq = landingContent?.faq || { title: "Часто задаваемые вопросы", items: [] };
-  const cta = landingContent?.cta || { title: "Начните обучение сегодня", subtitle: "Заполните форму и мы свяжемся с вами" };
+  const cta = landingContent?.cta || { title: "Запись на курс", subtitle: "" };
   const sectionsOrder: string[] = landingContent?.sections_order || ["hero", "audience", "learn", "program", "process", "benefits", "teachers", "reviews", "pricing", "faq", "cta"];
   const sectionsHidden: string[] = landingContent?.sections_hidden || [];
 
@@ -400,9 +453,11 @@ export default function CourseLanding() {
     <Button size="lg" className="gap-2" onClick={() => navigate(`/course/${course.id}/learn`)}>
       <Play className="w-5 h-5" />Продолжить обучение
     </Button>
+  ) : instantComplete ? (
+    <Button size="lg" disabled>{instantResult.existing ? "Вы уже записаны на курс" : "Вы зачислены на курс"}</Button>
   ) : instantRecovery ? (
     <Button size="lg" disabled className="gap-2 opacity-80">Запись требует проверки</Button>
-  ) : hasPendingRequest ? (
+  ) : hasPendingRequest && enrollmentConfig.mode !== "instant" ? (
     <Button size="lg" disabled className="gap-2 opacity-80">
       {pendingDate ? `Заявка от ${pendingDate}` : "Заявка отправлена"}
     </Button>
@@ -417,7 +472,7 @@ export default function CourseLanding() {
         </>
       )}
       <Button size="lg" onClick={() => handleEnroll()} className="bg-white text-black hover:bg-white/90">
-        {needsRequestLogin ? "Войти для подачи заявки" : enrollmentConfig.mode === "request" || finalPrice <= 0 ? "Оставить заявку" : "Купить курс"}
+        {needsRequestLogin ? "Войти для подачи заявки" : enrollmentConfig.mode === "instant" ? "Записаться на курс" : enrollmentConfig.mode === "request" || finalPrice <= 0 ? "Оставить заявку" : "Купить курс"}
       </Button>
     </div>
   );
@@ -470,7 +525,7 @@ export default function CourseLanding() {
         return pricing.tiers?.length > 0 ? (
           <LandingPricingSection key={sectionId} title={pricing.title} tiers={pricing.tiers}
             selectedTierIndex={selectedPricing?.tier_index ?? null}
-            onSelectTier={pricingSelectable && !needsRequestLogin && !hasPendingRequest ? index => setPricingSelection({ route: requestContextKey, index }) : undefined} />
+            onSelectTier={pricingSelectable && !isEnrolled && !hasPendingRequest ? index => setPricingSelection({ route: requestContextKey, index }) : undefined} />
         ) : null;
       case "faq":
         return faq.items?.length > 0 ? (
@@ -484,8 +539,10 @@ export default function CourseLanding() {
           <section key={sectionId} className="py-20 px-6 landing-bg-cta">
             <div className="max-w-md mx-auto text-center bg-card border border-border rounded-2xl p-8 space-y-3">
               <h2 className="text-xl font-bold">{cta.title}</h2>
-              <p className="text-sm text-muted-foreground">После входа вы вернётесь на страницу курса и сможете отправить заявку.</p>
+              {selectedPricing && <p className="font-medium">Вы выбрали {coursePricingLabel(selectedPricing)}</p>}
+              <p className="text-sm text-muted-foreground">После входа вы вернётесь к форме. Заявка уйдёт менеджеру только после нажатия «Оставить заявку».</p>
               <Button size="lg" onClick={() => handleEnroll()}>Войти для подачи заявки</Button>
+              <p className="text-sm text-muted-foreground">Нет аккаунта ученика? Попросите учебный центр выдать доступ или прислать ссылку для регистрации.</p>
             </div>
           </section>
         );
@@ -499,7 +556,9 @@ export default function CourseLanding() {
             isEnrolled={isEnrolled}
             price={finalPrice}
             enrollmentConfig={enrollmentConfig}
-            submitted={justSubmitted && instantSubmission.current.phase === "complete"}
+            submitted={instantComplete}
+            existingEnrollment={instantResult?.existing}
+            material={material}
             requestPending={enrollmentConfig.mode !== "instant" && hasPendingRequest}
             requestJustSubmitted={hasPendingRequest && pendingRequestState.justSubmitted}
             requestDate={pendingDate}
@@ -507,9 +566,16 @@ export default function CourseLanding() {
             selectedPricingLabel={selectedPricing ? coursePricingLabel(selectedPricing) : undefined}
           />
         );
-        return enrollmentConfig.mode === "request"
-          ? <div key={sectionId} ref={requestForm}>{content}</div>
-          : content;
+        return <div key={sectionId} id={LANDING_REQUEST_ANCHOR} ref={requestForm}>
+          {content}
+          {instantLogin === instantRouteKey && !instantComplete && !isEnrolled &&
+            <div role="alert" className="max-w-md mx-auto px-6 pb-10 text-center space-y-3">
+              {user ? <p>Для записи нужен аккаунт ученика с указанной почтой. Откройте эту страницу в другом профиле браузера или выйдите из текущего аккаунта через меню. Затем войдите как ученик и подтвердите запись.</p> : <>
+                <p>Для записи с этим адресом войдите в свой аккаунт ученика. После входа проверьте курс и подтвердите запись.</p>
+                <Button onClick={() => navigate(landingRequestLoginHref({ courseId: course.id, slug }, null))}>Войти как ученик</Button>
+              </>}
+            </div>}
+        </div>;
       }
       default:
         return null;
