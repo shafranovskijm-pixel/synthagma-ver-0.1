@@ -1,11 +1,11 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { 
   BookOpen, Users, Settings, LogOut, Upload,
   Building2, HardHat, HardDrive, CreditCard, Lock, MessageCircle, LoaderCircle, CircleAlert,
   BarChart3, Link, ShoppingBag, FileText, ClipboardList, FileSpreadsheet, BookCheck,
   PanelLeftClose, PanelLeftOpen, Pin, PinOff, ExternalLink, HelpCircle, UserRound, UserCog,
-  Home, ChevronDown, Send, UserPlus, FolderOpen, Handshake
+  Home, ChevronDown, Ellipsis, Send, UserPlus, FolderOpen, Handshake, X
 } from "lucide-react";
 import { toast } from "sonner";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
@@ -165,7 +165,12 @@ const COMPACT_RAIL_CONTROL =
 const COMPACT_RAIL_LABEL =
   "h-5 w-[64px] overflow-hidden text-center text-[9px] font-medium leading-[10px] line-clamp-2";
 
-export function OrgSidebar() {
+interface OrgSidebarProps {
+  modern?: boolean;
+  workspaceControls?: ReactNode;
+}
+
+export function OrgSidebar({ modern = false, workspaceControls }: OrgSidebarProps) {
   const d = useOrgDashboard();
   const canOpenDrivingSchool = useDrivingSchoolEntry(d.organizationId);
   const { can, canSeeOrgTab, loading: permsLoading } = useStaffPermissions();
@@ -236,22 +241,25 @@ export function OrgSidebar() {
   // The mobile sidebar is already a modal drawer. Let it use the same fixed
   // expanded width as desktop so grouped destinations remain reachable after
   // a tap; forcing it back to compact would hide the children completely.
-  const effectiveMode: SidebarMode = isMobile || isMobileSidebarOpen ? "expanded" : mode;
+  const effectiveMode: SidebarMode = modern || isMobile || isMobileSidebarOpen ? "expanded" : mode;
   const effectiveExpanded = effectiveMode === "expanded";
   const showLabels = effectiveMode === "compact";
   const width = MODE_WIDTH[effectiveMode];
 
   useEffect(() => {
-    try {
-      localStorage.setItem(MODE_KEY, mode);
-      localStorage.setItem(EXPANDED_KEY, effectiveExpanded ? "1" : "0");
-      localStorage.setItem(SHOW_LABELS_KEY, showLabels ? "1" : "0");
-    } catch {
-      // The sidebar continues with its in-memory preferences.
+    // A temporary drawer or the new workspace must not change the legacy rail.
+    if (!modern && !isMobile && !isMobileSidebarOpen) {
+      try {
+        localStorage.setItem(MODE_KEY, mode);
+        localStorage.setItem(EXPANDED_KEY, effectiveExpanded ? "1" : "0");
+        localStorage.setItem(SHOW_LABELS_KEY, showLabels ? "1" : "0");
+      } catch {
+        // The sidebar continues with its in-memory preferences.
+      }
     }
     window.dispatchEvent(new CustomEvent("org-sidebar-expanded-change", { detail: effectiveExpanded }));
     window.dispatchEvent(new CustomEvent("org-sidebar-width-change", { detail: width }));
-  }, [mode, effectiveExpanded, showLabels, width]);
+  }, [modern, isMobile, isMobileSidebarOpen, mode, effectiveExpanded, showLabels, width]);
 
   // Auto-collapse only on first load when user has no saved preference
   useEffect(() => {
@@ -334,7 +342,7 @@ export function OrgSidebar() {
     setIsMobileSidebarOpen(false);
   };
 
-  const canShowTab = (tab: TabType) => permsLoading || canSeeOrgTab(tab);
+  const canShowTab = (tab: TabType) => permsLoading ? !modern : canSeeOrgTab(tab);
   const makeTabItem = (
     tab: TabType,
     options: Omit<NavItem, "tab" | "href"> & { href?: string },
@@ -482,6 +490,7 @@ export function OrgSidebar() {
     description: "Подготовка XLSX для последующей загрузки в ФИС ФРДО", category: "frdo", statusBadge: "Beta",
   }));
 
+  const unreadChats = communicationItems.find(item => item.id === "chats")?.badge ?? 0;
   const navGroups: NavGroup[] = [];
   if (courseItems.length > 0) navGroups.push({
     id: "courses", icon: BookOpen, label: "Курсы", description: "Курсы и учебные материалы",
@@ -493,7 +502,7 @@ export function OrgSidebar() {
   });
   if (communicationItems.length > 0) navGroups.push({
     id: "communications", icon: MessageCircle, label: "Коммуникации", description: "Чаты и рассылки",
-    items: orderPinnedFirst(communicationItems), badge: d.unreadChatsCount,
+    items: orderPinnedFirst(communicationItems), badge: unreadChats,
   });
   if (documentItems.length > 0) navGroups.push({
     id: "documents", icon: FileText, label: "Документы", description: "Весь документооборот организации",
@@ -538,6 +547,21 @@ export function OrgSidebar() {
   const activeGroupId = navGroups.find((group) => group.items.some(isItemActive))?.id ?? null;
   const [expandedGroup, setExpandedGroup] = useState<NavGroup["id"] | null>(null);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const modernDesktop = modern && !isMobileSidebarOpen && !isMobile;
+  const shortcuts = modernDesktop && !moreOpen;
+
+  // Select exact destinations after filtering by role and menu preferences.
+  // A group containing only journals must not create a documents shortcut.
+  const primaryItems = [
+    ...courseItems.filter(item => item.id === "courses").map(item => ({ ...item, label: "Курсы" })),
+    ...studentItems.filter(item => item.id === "students"),
+    ...documentItems.filter(item => item.id === "documents").map(item => ({ ...item, label: "Документы", icon: FileText })),
+  ];
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [modern, d.organizationId]);
 
   useEffect(() => {
     setExpandedGroup(activeGroupId);
@@ -555,6 +579,7 @@ export function OrgSidebar() {
   // Render single nav button (used by both pinned and section blocks)
   const renderNavItem = (item: NavItem, nested = false, forceExpanded = false) => {
     const isActive = isItemActive(item);
+    const primary = shortcuts && !nested;
     const accessUnconfirmed = !!item.category && featureAccess?.ready === false;
     const locked = !accessUnconfirmed && (item.forceLocked || (item.category ? isLocked(item.category) : false));
     const itemPinned = item.pinnable !== false && isPinned(item.id);
@@ -568,7 +593,7 @@ export function OrgSidebar() {
         aria-disabled={accessUnconfirmed || undefined}
         aria-busy={accessUnconfirmed && featureAccess?.loading || undefined}
         title={!itemExpanded ? item.label : undefined}
-        data-onboarding={item.id === "courses" ? "courses" : item.id === "students" ? "students" : item.id === "settings" ? "settings" : undefined}
+        data-onboarding={shortcuts && item.id === "documents" ? "documents" : item.id === "courses" ? "courses" : item.id === "students" ? "students" : item.id === "settings" ? "settings" : undefined}
         onClick={(event) => {
           if (accessUnconfirmed) {
             event.preventDefault();
@@ -607,11 +632,14 @@ export function OrgSidebar() {
               ? COMPACT_RAIL_CONTROL
               : ICON_RAIL_CONTROL,
           locked && "opacity-50",
-          isActive
+          primary && "min-h-[46px] rounded-xl",
+          primary && isActive
+            ? "bg-[#131618] text-white dark:ring-1 dark:ring-cyan-300/50"
+            : isActive
             ? "text-primary-foreground shadow-sm"
             : "text-foreground/70 hover:text-foreground hover:bg-foreground/5"
         )}
-        style={{
+        style={primary ? undefined : {
           backgroundColor: isActive ? `hsl(${brandHsl})` : undefined,
           ...(isActive ? { boxShadow: `0 2px 10px hsl(${brandHsl} / 0.3)` } : {}),
         }}
@@ -619,7 +647,7 @@ export function OrgSidebar() {
         aria-label={item.label}
       >
         <span className="relative flex items-center justify-center shrink-0" style={{ width: 18, height: 18 }}>
-          <item.icon className="h-[18px] w-[18px]" />
+          <item.icon className={cn("h-[18px] w-[18px]", primary && isActive && "text-cyan-300")} />
           {accessUnconfirmed && (featureAccess?.error
             ? <CircleAlert data-testid="feature-access-error" className="absolute -top-1 -right-2 w-2.5 h-2.5 text-muted-foreground/60" />
             : <LoaderCircle data-testid="feature-access-checking" className="absolute -top-1 -right-2 w-2.5 h-2.5 text-muted-foreground/60 animate-spin" />)}
@@ -653,7 +681,8 @@ export function OrgSidebar() {
           <span
             className={cn(
               "text-[13px] font-medium truncate flex-1",
-              isActive ? "text-primary-foreground" : "text-foreground/85"
+              isActive ? (primary ? "text-white" : "text-primary-foreground") : "text-foreground/85",
+              primary && "text-sm font-semibold"
             )}
           >
             {item.label}
@@ -702,7 +731,7 @@ export function OrgSidebar() {
           </Tooltip>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-44 rounded-xl">
-          {!locked && (
+          {!locked && !accessUnconfirmed && (
             <ContextMenuItem
               onClick={() => window.open(itemHref, "_blank", "noopener,noreferrer")}
               className="rounded-lg gap-2 py-2"
@@ -864,20 +893,27 @@ export function OrgSidebar() {
       <aside
         role="navigation"
         aria-label="Основная навигация"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.defaultPrevented) return;
+          if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
+          else if (modernDesktop) setMoreOpen(false);
+        }}
         className={cn(
           "fixed inset-y-0 left-0 z-50 bg-background shadow-[2px_0_12px_rgba(0,0,0,0.04)] flex flex-col transition-[transform,width] duration-300",
-          isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          modern && "border-r border-border/60 bg-[#f6f7f8] dark:bg-background",
+          isMobileSidebarOpen ? "translate-x-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]" : "-translate-x-full lg:translate-x-0",
+          modern && !isMobileSidebarOpen && "invisible lg:visible lg:overflow-y-auto"
         )}
         style={{
           width,
           backdropFilter: "none",
           WebkitBackdropFilter: "none",
-          backgroundImage: `linear-gradient(hsl(${brandHsl} / 0.06), hsl(${brandHsl} / 0.06))`,
-          boxShadow: `inset 3px 0 0 hsl(${brandHsl} / 0.5), 2px 0 12px rgba(0,0,0,0.04)`,
+          backgroundImage: modern ? undefined : `linear-gradient(hsl(${brandHsl} / 0.06), hsl(${brandHsl} / 0.06))`,
+          boxShadow: modern ? "none" : `inset 3px 0 0 hsl(${brandHsl} / 0.5), 2px 0 12px rgba(0,0,0,0.04)`,
         }}
       >
         {/* Header: logo + (expanded) school name + collapse toggle */}
-        <div className={cn("px-3 pt-4 pb-3 border-b border-border/40", effectiveExpanded ? "flex items-center gap-2.5" : "flex flex-col items-center gap-2")}>
+        <div className={cn("shrink-0 px-3 pt-4 pb-3 border-b border-border/40", effectiveExpanded ? "flex items-center gap-2.5" : "flex flex-col items-center gap-2")}>
           <input
             ref={logoInputRef}
             type="file"
@@ -899,7 +935,7 @@ export function OrgSidebar() {
                 ) : logoUrl ? (
                   <img src={logoUrl} alt="Логотип" className="h-9 w-9 object-contain" />
                 ) : (
-                  <SigmaLogo size="sm" />
+                  <SigmaLogo size="sm" showText={false} />
                 )}
                 {logoUrl && (
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/logo:opacity-100 transition-opacity flex items-center justify-center rounded-xl">
@@ -925,25 +961,48 @@ export function OrgSidebar() {
               )}
             </div>
           )}
+          {isMobileSidebarOpen && (
+            <button type="button" aria-label="Закрыть меню" onClick={() => setIsMobileSidebarOpen(false)}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-foreground/5">
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
-        {/* Semantic roots; details appear only inside the selected root. */}
-        <div className={cn("flex flex-1 flex-col justify-start overflow-y-auto py-2 scrollbar-hide", effectiveExpanded ? "gap-0.5 px-2" : "items-center gap-1 px-2")}>
-          <nav aria-label="Основные разделы" className={cn("flex w-full flex-col", effectiveExpanded ? "gap-0.5" : "items-center gap-1")}>
+        {/* The drawer scrolls as one column, including controls on short screens. */}
+        <div className={cn("flex flex-col justify-start py-2", modern || isMobileSidebarOpen ? "grow shrink-0" : "flex-1 overflow-y-auto scrollbar-hide", effectiveExpanded ? "gap-0.5 px-2" : "items-center gap-1 px-2")}>
+          {isMobileSidebarOpen && workspaceControls && (
+            <div className="mb-2 min-w-0 border-b border-border/50 pb-2">{workspaceControls}</div>
+          )}
+          {modernDesktop && <p className="mb-2 mt-4 px-2.5 text-xs text-muted-foreground">Учебный центр</p>}
+          <nav aria-label="Основные разделы" className={cn("flex w-full flex-col", effectiveExpanded ? "gap-0.5" : "items-center gap-1", shortcuts && "gap-1")}>
             {mainItems.filter((item) => item.id === "home").map((item) => renderNavItem(item))}
-            {mainItems.filter((item) => item.id === "driving-school").map((item) => renderNavItem(item))}
-            {navGroups.find((group) => group.id === "courses") && renderNavGroup(navGroups.find((group) => group.id === "courses")!)}
-            {navGroups.find((group) => group.id === "students") && renderNavGroup(navGroups.find((group) => group.id === "students")!)}
-            {mainItems.filter((item) => item.id === "organizations").map((item) => renderNavItem(item))}
-            {mainItems.filter((item) => item.id === "sales").map((item) => renderNavItem(item))}
-            {navGroups.find((group) => group.id === "communications") && renderNavGroup(navGroups.find((group) => group.id === "communications")!)}
-            {navGroups.find((group) => group.id === "documents") && renderNavGroup(navGroups.find((group) => group.id === "documents")!)}
-            {reportsItem && renderNavItem(reportsItem)}
+            {shortcuts && primaryItems.map(item => renderNavItem(item))}
+            {modernDesktop && (
+              <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}
+                className="flex min-h-[46px] items-center gap-3 rounded-xl px-2.5 text-left text-sm font-semibold text-foreground/85 hover:bg-foreground/5">
+                <Ellipsis className="h-[18px] w-[18px]" />
+                <span className="flex-1">Ещё</span>
+                {!moreOpen && unreadChats > 0 && (
+                  <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] text-destructive-foreground" aria-hidden="true">{unreadChats > 99 ? "99+" : unreadChats}</span>
+                )}
+                <ChevronDown className={cn("h-4 w-4 transition-transform", moreOpen && "rotate-180")} />
+              </button>
+            )}
+            {!shortcuts && (
+              <>
+                {mainItems.filter((item) => item.id === "driving-school").map((item) => renderNavItem(item))}
+                {navGroups.filter(group => group.id === "courses" || group.id === "students").map(renderNavGroup)}
+                {mainItems.filter((item) => item.id === "organizations" || item.id === "sales").map((item) => renderNavItem(item))}
+                {navGroups.filter(group => group.id === "communications" || group.id === "documents").map(renderNavGroup)}
+                {reportsItem && renderNavItem(reportsItem)}
+              </>
+            )}
           </nav>
         </div>
 
         {/* Footer: stable help/settings actions, display mode and logout */}
-        <div className={cn("py-3 border-t border-border/40", effectiveExpanded ? "px-2 flex flex-col gap-1" : "flex flex-col items-center gap-1")}>
+        <div className={cn("shrink-0 py-3 border-t border-border/40", effectiveExpanded ? "px-2 flex flex-col gap-1" : "flex flex-col items-center gap-1")}>
 
           {settingsItems.length > 0 && (
             <div className={cn("flex w-full flex-col", !effectiveExpanded && "items-center")}>
@@ -1006,7 +1065,7 @@ export function OrgSidebar() {
           })}
 
           {/* Cycle mode (desktop only): expanded → compact → icons → expanded */}
-          {(() => {
+          {!modern && (() => {
             const nextMode: SidebarMode = effectiveMode === "expanded" ? "compact" : effectiveMode === "compact" ? "icons" : "expanded";
             const nextLabel = nextMode === "expanded" ? "Развернуть" : nextMode === "compact" ? "С подписями" : "Только иконки";
             const currentLabel = effectiveMode === "expanded" ? "Развёрнуто" : effectiveMode === "compact" ? "С подписями" : "Только иконки";

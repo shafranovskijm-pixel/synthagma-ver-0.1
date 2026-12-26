@@ -70,7 +70,7 @@ export function JourneyFooter() {
           <Link to="/help">Инструкции и обучение <Icon name="right" /></Link>
           <Link to="/connection-check">Проверить соединение <Icon name="right" /></Link>
           <h3>Поддержка</h3>
-          <a href={primaryPhone.href}>{primaryPhone.display} <Icon name="diagonal" /></a>
+          <a href={primaryPhone.href}><span>{primaryPhone.display}</span> <Icon name="diagonal" /></a>
           <a href={`mailto:${supportEmail}`}>{supportEmail} <Icon name="diagonal" /></a>
         </FooterPanel>
         <FooterPanel title="Ещё">
@@ -81,7 +81,7 @@ export function JourneyFooter() {
           <a href="https://24zxc.ru" target="_blank" rel="noopener noreferrer">Создание сайтов — 24zxc.ru <Icon name="diagonal" /></a>
         </FooterPanel>
         <a className="footer-phone" href={primaryPhone.href}>
-          <Phone size={16} aria-hidden="true" />{primaryPhone.display}
+          <Phone size={16} aria-hidden="true" /><span>{primaryPhone.display}</span>
         </a>
       </nav>
       <div className="footer-legal">

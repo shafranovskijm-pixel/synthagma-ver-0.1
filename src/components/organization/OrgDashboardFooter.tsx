@@ -1,10 +1,21 @@
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { useOrgDashboard } from "@/contexts/OrgDashboardContext";
 
-export function OrgDashboardFooter() {
+export function OrgDashboardFooter({ modern = false }: { modern?: boolean }) {
   const d = useOrgDashboard();
   const orgName = d.organizationName;
   const logoUrl = d.branding.brandingSettings.logoUrl;
+
+  if (modern) return (
+    <footer className="mx-5 lg:mx-12 border-t border-border text-muted-foreground text-xs flex items-center flex-wrap gap-4 py-6 pr-14">
+      <a href="/" className="mr-auto hover:underline">© СИНТАГМА</a>
+      <a href="/help" className="hover:underline">Помощь</a>
+      <a href="/documents" className="hover:underline">Документы</a>
+      <a href="/partner" className="hover:underline">Партнёрам</a>
+      <a href="/privacy" className="hover:underline">Конфиденциальность</a>
+      <a href="/terms" className="hover:underline">Соглашение</a>
+    </footer>
+  );
 
   return (
     <footer className="border-t border-border bg-card/50 mt-auto">
