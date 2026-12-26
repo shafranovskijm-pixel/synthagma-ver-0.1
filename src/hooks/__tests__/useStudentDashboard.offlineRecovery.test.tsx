@@ -1,7 +1,8 @@
 import { createElement, type ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentDashboard from '@/pages/StudentDashboard';
 import { setOfflineAuthActor, getOfflineScope, forgetOfflineScope, observeOfflineAccess } from '@/utils/courseCache';
@@ -75,7 +76,8 @@ const onlinePage=async()=>{
   mocks.enrollments=[{id:'enrollment',course_id:course.id,status:'active',courses:course,time_spent:60,learning_progress_epoch:0,learning_progress_reset_at:null}];
   mocks.catalog=[course,{id:'public-catalog',title:'Public offer',is_published:true}];
   const view=render(<StudentDashboard/>,{wrapper});
-  await waitFor(()=>expect(screen.getByText('ONLINE PRIVATE A')).toBeInTheDocument());
+  await waitFor(()=>expect(within(screen.getByTestId('course-list')).getByText('ONLINE PRIVATE A')).toBeInTheDocument());
+  expect(screen.getByRole('heading', { name: 'ONLINE PRIVATE A' })).toBeVisible();
   await waitFor(()=>expect(cacheRows().size).toBe(1));
   const saved=[...cacheRows().values()][0]; saved.courses[0].title='SAVED PRIVATE A';
   return view;
@@ -91,10 +93,34 @@ const expectClosed=()=>{
   expect(mocks.latest.offlineCopy).toBe(false);
   expect(mocks.latest.courses).toEqual([]);
 };
+describe('enrolled course entry while identification is pending', () => {
+  function CurrentRoute() {
+    const location = useLocation();
+    return <span data-testid="route">{location.pathname}{location.search}</span>;
+  }
+  it.each([false, true])('uses the established course route (native=%s)', async (native) => {
+    const platform = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(native);
+    try {
+      const course = {id:'active-course', title:'Назначенный курс', is_published:true, skip_video_identification:false};
+      mocks.enrollments = [{id:'enrollment', course_id:course.id, status:'active', courses:course, time_spent:60,
+        learning_progress_epoch:0, learning_progress_reset_at:null}];
+      mocks.libraryShell.mockResolvedValue({libraryOnly:false});
+      render(<><StudentDashboard/><CurrentRoute/></>, {wrapper});
+      const open = await screen.findByRole('button', {name:/Продолжить|Начать курс|Открыть курс/});
+      expect(mocks.latest.isVideoIdentified).toBe(false);
+      expect(!!screen.queryByRole('button', {name:/Мои документы/})).toBe(!native);
+      fireEvent.click(open);
+      await waitFor(() => expect(screen.getByTestId('route').textContent).toBe('/course/active-course/learn'));
+      expect(mocks.libraryShell).toHaveBeenCalledWith(course.id);
+    } finally { platform.mockRestore(); }
+  });
+});
 describe('validated offline dashboard presentation',()=>{
   it('renders the actual stored copy with warning while unavailable; retry shows fresh online data without claiming offline refresh success',async()=>{
     await onlinePage(); [...cacheRows().values()][0].dashboardSettings=undefined; await failNetwork();
-    expect(screen.getByText('SAVED PRIVATE A')).toBeInTheDocument();
+    expect(within(screen.getByTestId('course-list')).getByText('SAVED PRIVATE A')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SAVED PRIVATE A' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Продолжить|Начать курс|Открыть курс/ })).toBeNull();
     expect(screen.queryByText('ONLINE PRIVATE A')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Данные могут быть устаревшими');
     expect(screen.getByTestId('catalog-count')).toHaveTextContent('0');
@@ -103,7 +129,9 @@ describe('validated offline dashboard presentation',()=>{
     expect(mocks.toast.success).not.toHaveBeenCalledWith('Данные обновлены');
     mocks.profileError=null; mocks.enrollments[0].courses.title='FRESH ONLINE';
     fireEvent.click(screen.getByRole('button',{name:'Повторить загрузку'}));
-    await waitFor(()=>expect(screen.getByText('FRESH ONLINE')).toBeInTheDocument());
+    await waitFor(()=>expect(within(screen.getByTestId('course-list')).getByText('FRESH ONLINE')).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'FRESH ONLINE' })).toBeVisible();
+    expect(screen.queryAllByText('SAVED PRIVATE A')).toHaveLength(0);
     expect(screen.queryByText('Показана сохранённая копия кабинета')).not.toBeInTheDocument();
     expect(mocks.latest.offlineCopy).toBe(false); expect(mocks.latest.loadError).toBeNull();
     expect(mocks.toast.success).toHaveBeenCalledWith('Данные обновлены');

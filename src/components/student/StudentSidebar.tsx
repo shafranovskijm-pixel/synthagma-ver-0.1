@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-import { BookOpen, MessageCircle } from "lucide-react";
+import { BookOpen, MessageCircle, User, HelpCircle } from "lucide-react";
+import { useThemeEnforcement } from "@/hooks/useThemeEnforcement";
+import { isSharedThemeEnforced } from "@/lib/themePreferences";
 import { cn } from "@/lib/utils";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -9,6 +11,7 @@ import { useTheme } from "next-themes";
 export type StudentTab = "catalog" | "library" | "chat" | "profile";
 
 interface StudentSidebarProps {
+  modern?: boolean;
   activeTab: StudentTab;
   setActiveTab: (tab: StudentTab) => void;
   branding: { logoUrl: string; showOrgName: boolean; primaryColor?: string } | null;
@@ -66,14 +69,15 @@ function normalizeBrandColor(color?: string): string {
 
 export function StudentSidebar({
   activeTab, setActiveTab, branding, orgName, showChat,
-  isPreviewMode, isAdminView,
+  isPreviewMode, isAdminView, modern = false,
 }: StudentSidebarProps) {
   const navItems = allNavItems.filter(i => {
     if (i.id === "chat") return showChat;
     return true;
   });
   const { theme: currentTheme, setTheme } = useTheme();
-  const toggleTheme = () => setTheme(currentTheme === "dark" ? "light" : "dark");
+  const enforced = useThemeEnforcement();
+  const toggleTheme = () => { if (!isSharedThemeEnforced()) setTheme(currentTheme === "dark" ? "light" : "dark"); };
 
   const [themeAccent, setThemeAccent] = useState<string | null>(() => {
     const id = getStoredThemeId();
@@ -90,6 +94,30 @@ export function StudentSidebar({
   }, []);
 
   const brandHsl = themeAccent || normalizeBrandColor(branding?.primaryColor);
+
+  if (modern) return (
+    <aside className={cn("sticky top-0 h-dvh w-[186px] lg:w-[220px] border-r border-border bg-[#f6f7f8] dark:bg-card p-4 flex flex-col overflow-y-auto",
+      (isPreviewMode || isAdminView) && "top-10 h-[calc(100dvh-40px)]")}>
+      <button type="button" className="flex items-center p-2 text-left gap-2 min-w-0" onClick={toggleTheme}
+        aria-label={enforced ? "Оформление задаётся организацией" : "Сменить тему"} disabled={enforced}>
+        {branding?.logoUrl ? <img alt="Логотип" className="size-9 shrink-0 object-contain" src={branding.logoUrl} /> : <SigmaLogo size="sm" showText={false} />}
+        <span className="font-display font-medium text-sm truncate">{branding?.showOrgName !== false && orgName ? orgName : "СИНТАГМА"}</span>
+      </button>
+      <p className="text-muted-foreground text-xs ml-3 mb-3 mt-8">Обучение</p>
+      <nav aria-label="Разделы слушателя" className="flex flex-col gap-1">
+        {[...navItems, { id: "profile" as const, label: "Профиль", icon: User }].map(item => (
+          <button key={item.id} type="button" onClick={() => setActiveTab(item.id)}
+            aria-current={activeTab === item.id ? "page" : undefined}
+            className={cn("flex items-center gap-3 text-sm px-3 min-h-12 rounded-xl text-left",
+              activeTab === item.id ? "bg-[#111518] text-white font-semibold dark:ring-1 dark:ring-border" : "hover:bg-muted")}>
+            <item.icon className={cn("size-[18px]", activeTab === item.id && "text-cyan-300")} />
+            {item.id === "catalog" ? "Мои курсы" : item.label}
+          </button>
+        ))}
+      </nav>
+      <a href="/help" className="mt-auto flex items-center gap-2 text-sm p-3 hover:underline"><HelpCircle className="size-4" />Помощь</a>
+    </aside>
+  );
 
   return (
     <aside
@@ -118,7 +146,7 @@ export function StudentSidebar({
                   className="h-10 w-10 object-contain"
                 />
               ) : (
-                <SigmaLogo size="sm" />
+                <SigmaLogo size="sm" showText={false} />
               )}
             </button>
           </TooltipTrigger>

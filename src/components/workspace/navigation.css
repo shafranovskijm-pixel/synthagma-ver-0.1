@@ -7,3 +7,8 @@
 body:has([data-workspace-dock]) button.support-chat-scope.fixed > svg {
   stroke: #fff;
 }
+@media (max-width: 767px) {
+  body:has([data-workspace-dock="student"]) button.support-chat-scope.fixed {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}

@@ -24,6 +24,9 @@ import { toast } from "sonner";
 import { StudentChatsTab } from "@/components/student/StudentChatsTab";
 import { StudentSidebar, type StudentTab } from "@/components/student/StudentSidebar";
 import { StudentHeader } from "@/components/student/StudentHeader";
+import { StudentToday } from "@/components/student/StudentToday";
+import { useWorkspaceMode } from "@/components/workspace/WorkspaceMode";
+import "@/components/workspace/navigation.css";
 import { StudentFooter } from "@/components/student/StudentFooter";
 import { OrgBanner } from "@/components/student/OrgBanner";
 import { CourseCatalog } from "@/components/student/CourseCatalog";
@@ -286,6 +289,9 @@ function LearnerDashboard() {
     } catch { return null; }
   })();
   const effectiveStudentId = (isAdminView && targetStudentUserId) ? targetStudentUserId : user?.id;
+  const mode = useWorkspaceMode("student", user?.id, profile?.organization_id);
+  const self = userRole === "student" && !!user?.id && effectiveStudentId === user.id &&
+    !isAdminView && !isAdminViewFromStorage && !isDemoStudent && !isPreviewMode && !isPreviewFromStorage;
   const effectiveStudentName = profile?.full_name || (isAdminView ? adminViewStudentName : null) || "Ученик";
   const showDrivingSchool = useDrivingSchoolParticipantEntry(
     profile?.organization_id ?? null, user?.id ?? null,
@@ -411,7 +417,7 @@ function LearnerDashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex overflow-x-hidden">
+    <div data-workspace-dock="student" className="min-h-screen bg-background flex overflow-x-hidden">
 
       {/* Admin/preview bar */}
       {isAdminView && (
@@ -480,6 +486,7 @@ function LearnerDashboard() {
       {/* Desktop sidebar — hidden on mobile */}
       <div className="hidden md:block">
         <StudentSidebar
+          modern={mode.modern}
           activeTab={currentTab}
           setActiveTab={setActiveTab}
           branding={branding}
@@ -494,8 +501,10 @@ function LearnerDashboard() {
       <div className={cn("flex-1 flex flex-col min-w-0", (isPreviewMode || isAdminView || isDemoStudent) && "md:mt-10")}>
         {/* Top header */}
         <StudentHeader
+          mode={mode}
+          onChat={!isNativeLearner ? () => setActiveTab("chat") : undefined}
           fullName={profile?.full_name || null}
-          orgName={profile?.organization_name || null}
+          orgName={branding?.showOrgName === false ? null : profile?.organization_name || null}
           organizationId={profile?.organization_id}
           notificationsEnabled={!isAdminView && !isPreviewMode && !isDemoStudent && !isAdminViewFromStorage && !isPreviewFromStorage && effectiveStudentId === user?.id}
           logoUrl={branding?.logoUrl}
@@ -525,8 +534,23 @@ function LearnerDashboard() {
           {loadError && offlineCopy && <div role="status" className="m-4 md:m-6 rounded-lg border bg-muted/40 p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-medium">Показана сохранённая копия кабинета</p><p className="text-sm text-muted-foreground">Сейчас не удалось подтвердить обновления. Данные могут быть устаревшими.</p></div><Button variant="outline" onClick={() => void handleRefresh()}>Повторить загрузку</Button></div>}
 
           {(currentTab === "catalog" || currentTab === "chat") && (
-            <div className="p-4 md:p-6 space-y-4 md:space-y-6 max-w-[1400px] mx-auto w-full flex-1">
-              <OrgBanner
+            <div className={cn("p-4 md:p-6 space-y-4 md:space-y-6 max-w-[1400px] mx-auto w-full flex-1", mode.modern && "px-5 lg:px-12 lg:py-9")}>
+              {mode.modern && currentTab === "catalog" ? <StudentToday
+                courses={courses}
+                onCourseClick={handleCourseClick}
+                workspaceKey={mode.workspaceKey}
+                isVideoIdentified={isVideoIdentified}
+                canContinue={self && !loading && !loadError && !offlineCopy}
+                onDocuments={self && !offlineCopy && !isNativeLearner ? () => navigate("/student?tab=profile&section=documents") : undefined}
+                orgName={!courses.length && branding?.showOrgName !== false ? profile?.organization_name : undefined}
+                orgDescription={profile?.org_description}
+                coverUrl={branding?.coverUrl}
+                coverPosition={branding?.coverPosition}
+                totalProgress={totalProgress}
+                totalTimeSpent={totalTimeSpent}
+                totalCompletedLessons={totalCompletedLessons}
+                formatTime={formatTime}
+              /> : <OrgBanner
                 orgName={profile?.organization_name || null}
                 orgDescription={profile?.org_description}
                 coverUrl={branding?.coverUrl}
@@ -539,7 +563,7 @@ function LearnerDashboard() {
                 totalCompletedLessons={totalCompletedLessons}
                 enrolledCount={courses.length}
                 formatTime={formatTime}
-              />
+              />}
 
               {currentTab === "catalog" && !!user?.id && !isAdminView && !isPreviewMode && !isAdminViewFromStorage && effectiveStudentId === user?.id && profile?.organization_id && <RetainedResultsButton
                 organizationId={profile.organization_id} userId={user.id} courseLabels={Object.fromEntries(courses.map(course => [course.id, classifiedCourseTitle(course.title, course.id, course.source_course_id)]))} />}
@@ -598,13 +622,14 @@ function LearnerDashboard() {
       </div>
 
       {/* Mobile bottom navigation */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border">
-        <nav className="flex items-center justify-around h-14">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Меню слушателя" className="flex items-center justify-around h-14">
           {bottomNavItems.map(item => {
             const isActive = currentTab === item.id;
             return (
               <button
                 key={item.id}
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => setActiveTab(item.id)}
                 className={cn(
                   "flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors",
