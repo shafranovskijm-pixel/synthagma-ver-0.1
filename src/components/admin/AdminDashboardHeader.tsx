@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
-import { Menu, Bell, User, LogOut, Settings, FileText, Sparkles, HelpCircle, Users, Check, Gift, RefreshCw } from "lucide-react";
-import { RadioPlayerButton } from "@/components/radio/RadioPlayerButton";
+import { Menu, Bell, User, LogOut, Settings, FileText, Sparkles, HelpCircle, SunMoon, MessageSquare, Check, Gift, RefreshCw } from "lucide-react";
+import { RadioPlayerButton, RestoreRadio } from "@/components/radio/RadioPlayerButton";
+import { WorkspaceSwitch, type WorkspaceMode } from "@/components/workspace/WorkspaceMode";
 import { Button } from "@/components/ui/button";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,20 +12,18 @@ import {
   DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { supabase } from "@/integrations/supabase/client";
 import { useTheme } from "next-themes";
-import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { ru } from "date-fns/locale";
-import defaultCoverImg from "@/assets/default-org-cover.jpg";
 import type { AdminTabType } from "./AdminSidebar";
 import { HelpCenterDialog, useHelpCenterDialog } from "@/components/shared/HelpCenterDialog";
-import { getStoredThemeId, getThemeById } from "@/constants/admin-themes";
 import { HeroBannerSwiper } from "@/components/shared/HeroBannerSwiper";
 import { AccountSettingsMenuItem } from "@/components/account/AccountSettingsLink";
 import { directorTitles } from "./director/directorWorkspace";
 
 interface AdminDashboardHeaderProps {
+  mode?: WorkspaceMode;
+  canSeeAdminTab?: (tab: AdminTabType) => boolean;
   compact?: boolean;
   activeTab: AdminTabType;
   setActiveTab: (tab: AdminTabType) => void;
@@ -78,6 +76,8 @@ function getInitials(email?: string): string {
 }
 
 export function AdminDashboardHeader({
+  mode,
+  canSeeAdminTab = () => true,
   compact = false,
   activeTab,
   setActiveTab,
@@ -91,7 +91,7 @@ export function AdminDashboardHeader({
   onNotificationRetry,
   retryingNotificationId,
   branding,
-  onCoverUpload }: AdminDashboardHeaderProps) {
+}: AdminDashboardHeaderProps) {
   const { theme, setTheme } = useTheme();
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
   const helpDialog = useHelpCenterDialog();
@@ -103,16 +103,16 @@ export function AdminDashboardHeader({
     <>
     <header className={`sticky top-0 z-30 bg-card border-b border-border ${compact ? "ds-header" : ""}`}>
       {/* Top bar */}
-      <div className="flex items-center justify-between px-4 lg:px-6 h-14">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-1 px-2 sm:px-4 lg:px-6 h-14">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
           <button aria-label="Открыть меню" onClick={onMobileMenuOpen} className="lg:hidden p-2 rounded-lg hover:bg-secondary">
             <Menu className="w-5 h-5" />
           </button>
-          {compact ? <h1 className="ds-headline">{TAB_TITLES[activeTab]}</h1> : <div className="flex items-center gap-2.5">
+          {compact ? <h1 className="ds-headline truncate" title={TAB_TITLES[activeTab]}>{TAB_TITLES[activeTab]}</h1> : <div className="flex min-w-0 items-center gap-2.5">
             {branding.logoUrl ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button onClick={toggleTheme} className="hover:opacity-80 transition-opacity">
+                  <button aria-label="Сменить тему" onClick={toggleTheme} className="shrink-0 hover:opacity-80 transition-opacity">
                     <img src={branding.logoUrl} alt="Logo" className="w-8 h-8 object-contain rounded-lg" />
                   </button>
                 </TooltipTrigger>
@@ -121,23 +121,28 @@ export function AdminDashboardHeader({
             ) : (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button onClick={toggleTheme} className="hover:opacity-80 transition-opacity">
+                  <button aria-label="Сменить тему" onClick={toggleTheme} className="shrink-0 hover:opacity-80 transition-opacity">
                     <SigmaLogo size="sm" showText={false} />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>Сменить тему</TooltipContent>
               </Tooltip>
             )}
-            <div className="hidden sm:block">
-              <span className="font-display font-bold text-sm">{displayName}</span>
-              <span className="text-[10px] text-muted-foreground block -mt-0.5">Администратор</span>
+            <div className="hidden min-w-0 sm:block">
+              <span className="block truncate font-display font-bold text-sm">{displayName}</span>
+              <span className="text-[11px] text-muted-foreground block truncate -mt-0.5">{mode?.modern ? TAB_TITLES[activeTab] : "Администратор"}</span>
             </div>
           </div>}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2.5">
+          {mode?.modern && canSeeAdminTab("chats") && (
+            <button type="button" aria-label="Открыть чаты" className="p-2 rounded-lg hover:bg-secondary" onClick={() => setActiveTab("chats")}>
+              <MessageSquare aria-hidden className="size-5" />
+            </button>
+          )}
           {/* Radio */}
-          {!compact && <RadioPlayerButton />}
+          {(!compact || mode?.modern) && <RadioPlayerButton />}
 
           {/* Notifications */}
           <Popover>
@@ -151,7 +156,7 @@ export function AdminDashboardHeader({
                 )}
               </button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-80 p-0">
+            <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
               <div className="flex items-center justify-between px-4 py-3 border-b border-border">
                 <p className="text-sm font-semibold">Уведомления</p>
                 {unreadCount > 0 && (
@@ -223,15 +228,21 @@ export function AdminDashboardHeader({
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary hover:bg-primary/25 hover:scale-105 transition-all font-bold text-sm">
+                  <button aria-label="Меню профиля" className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary hover:bg-primary/25 hover:scale-105 transition-all font-bold text-sm">
                     {initials}
                   </button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent>Профиль</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+            <DropdownMenuContent align="end" className="w-60 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto rounded-xl">
+              {mode && <WorkspaceSwitch mode={mode} menu />}
+              <DropdownMenuItem onSelect={toggleTheme} className="gap-2 py-2.5">
+                <SunMoon className="size-4" />Сменить тему
+              </DropdownMenuItem>
+              {(!compact || mode?.modern) && <RestoreRadio menu />}
               <AccountSettingsMenuItem />
+              {canSeeAdminTab("settings") && <>
               <DropdownMenuItem onClick={() => setActiveTab("settings")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <User className="w-4 h-4" />
                 Профиль
@@ -240,18 +251,19 @@ export function AdminDashboardHeader({
                 <Settings className="w-4 h-4" />
                 Настройки
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setActiveTab("billing")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
+              </>}
+              {canSeeAdminTab("billing") && <DropdownMenuItem onClick={() => setActiveTab("billing")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <FileText className="w-4 h-4" />
                 Документооборот
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setActiveTab("referrals")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
+              </DropdownMenuItem>}
+              {canSeeAdminTab("referrals") && <DropdownMenuItem onClick={() => setActiveTab("referrals")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <Gift className="w-4 h-4" />
                 Партнёры
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setActiveTab("updates")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
+              </DropdownMenuItem>}
+              {canSeeAdminTab("updates") && <DropdownMenuItem onClick={() => setActiveTab("updates")} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <Sparkles className="w-4 h-4" />
                 Что нового?
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuItem onClick={() => helpDialog.setOpen(true)} className="rounded-lg gap-2.5 py-2.5 focus:bg-primary/10 focus:text-primary">
                 <HelpCircle className="w-4 h-4" />
                 Помощь
@@ -267,7 +279,7 @@ export function AdminDashboardHeader({
       </div>
 
       {/* Hero banner with theme swiper */}
-      {!compact && <><HeroBannerSwiper>
+      {!compact && !mode?.modern && <><HeroBannerSwiper>
         <div className="absolute bottom-4 left-6 flex items-end gap-3 z-10">
           {branding.logoUrl && (
             <img src={branding.logoUrl} alt="" className="w-12 h-12 rounded-xl object-contain bg-white/90 p-1 shadow-md" />

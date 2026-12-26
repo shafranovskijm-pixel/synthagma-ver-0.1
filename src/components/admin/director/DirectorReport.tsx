@@ -4,6 +4,8 @@ import {
   Copy, FileCheck2, Flag, MessageSquare, Search, Users, X,
 } from "lucide-react";
 import layers from "@/assets/director-layers.svg";
+import type { WorkspaceMode } from "@/components/workspace/WorkspaceMode";
+import { DirectorHero } from "./DirectorHero";
 import "./director-report.css";
 
 type Status = { tone: string; status: string };
@@ -256,8 +258,9 @@ function ReportDialog({ panel, back, close, children }: {
   );
 }
 
-export function DirectorReport({ data, tab, navigate, metrics }: {
+export function DirectorReport({ data, tab, navigate, metrics, mode, coverUrl, coverPosition }: {
   data: DirectorData; tab: string; navigate: (tab: string) => void; metrics: ReactNode;
+  mode?: WorkspaceMode; coverUrl?: string | null; coverPosition?: string;
 }) {
   const { roles, tasks, decision, priorities } = data;
   const [history, setHistory] = useState<Panel[]>([]);
@@ -293,14 +296,26 @@ export function DirectorReport({ data, tab, navigate, metrics }: {
     </button>
   ));
   const objective = <div className="dr-note"><Flag size={19} /><Detail label="Цель продукта">{data.goal}</Detail></div>;
-  const hero = <DecisionCard pick={decision} onOpen={() => go(decision ? "decisions" : "tasks")} />;
+  const openPriority = () => go(decision ? "decisions" : "tasks");
+  const hero = <DecisionCard pick={decision} onOpen={openPriority} />;
 
   return (
-    <div className="dir-report">
+    <div className={mode?.modern ? "dir-report dr-modern" : "dir-report"}>
       {tab === "director" && (
         <>
+          {mode?.modern && (
+            <div className="dr-between dr-summary">
+              <h2>Обзор</h2>
+              <button type="button" onClick={() => go("roadmap")}>
+                Дорожная карта <ArrowRight size={16} aria-hidden />
+              </button>
+            </div>
+          )}
           <div className={problem ? "dr-grid dr-top" : undefined}>
-            {hero}
+            {mode?.modern
+              ? <DirectorHero workspaceKey={mode.workspaceKey} decision={decision} onOpen={openPriority}
+                  coverUrl={coverUrl} coverPosition={coverPosition} />
+              : hero}
             {problem && (
               <article className="dr-box dr-pad dr-problem">
                 <div className="dr-between">
