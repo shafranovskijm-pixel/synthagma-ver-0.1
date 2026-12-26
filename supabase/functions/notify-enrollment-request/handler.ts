@@ -1,6 +1,7 @@
 import { materialLink, publicHostname } from "../_shared/landing-material.ts";
 
 export const enrollmentNotificationCors = {
+  "X-Sintagma-Course-Form-Revision": "20261227-v1",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",

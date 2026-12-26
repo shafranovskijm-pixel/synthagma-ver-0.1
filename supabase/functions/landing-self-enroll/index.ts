@@ -19,6 +19,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Expose-Headers": "X-Sintagma-Function-Revision",
   "X-Sintagma-Function-Revision": "uc-group-facts-registration-20261019-v1",
+  "X-Sintagma-Course-Form-Revision": "20261227-v1",
   "Cache-Control": "no-store",
 };
 
@@ -110,6 +111,9 @@ serve(async (req) => {
       if (!field || typeof field.key !== "string") return json({ error: "Invalid field" }, 400);
       const v = Object.hasOwn(form, field.key) ? form[field.key] : undefined;
       if (field.required && (typeof v !== "string" || !v.trim())) return json({ error: "Missing required field" }, 400);
+      // These reserved attributes have already been validated by the instant
+      // endpoint, independently of any old choice of widget in the editor.
+      if (["name", "full_name", "email", "phone"].includes(field.key)) continue;
       if (v == null || v === "") continue;
       if (typeof v !== "string" || v.length > 255 || (field.type === "select" && (!Array.isArray(field.options) || !field.options.includes(v)))
         || (field.type === "checkbox" && v !== "true") || (field.type === "email" && !emailRegex.test(v))

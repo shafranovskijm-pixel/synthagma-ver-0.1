@@ -25,6 +25,7 @@ const failure = { data: null, error: { message: "simulated failure" } };
 const ok = (data: unknown) => ({ data, error: null });
 
 type Fixture = {
+  fields?: Record<string, unknown>[];
   mode?: string; existing?: boolean; enrolled?: boolean; profileError?: boolean;
   role?: "absent" | "error"; actor?: "different" | "error"; archived?: boolean;
   assignment?: "conflict" | "error" | "read-error";
@@ -58,7 +59,7 @@ function setup(options: Fixture = {}) {
         switch (table) {
           case "courses": return ok({
             id: course, is_published: true, organization_id: org,
-            landing_content: { enrollment: { mode: options.mode ?? "instant",
+            landing_content: { enrollment: { mode: options.mode ?? "instant", fields: options.fields,
               lead_magnet_url: pdf, lead_magnet_label: "Памятка", send_credentials_email: true, notify_telegram: true } },
           });
           case "organizations": return ok({ name: "QA", telegram_notify_enabled: true, telegram_notify_chat_id: "fake" });
@@ -146,6 +147,17 @@ function setup(options: Fixture = {}) {
 }
 
 describe("landing-self-enroll · isolated entrypoint", () => {
+  it("uses the instant identity fields even with legacy widget types and still checks required custom fields", async () => {
+    const app = setup({ fields: [
+      { key: "email", type: "select", required: true }, { key: "name", type: "checkbox" },
+      { key: "phone", type: "text", required: true }, { key: "field_4", type: "select", options: ["A"], required: true },
+    ] });
+    const phone = "+7 000 000 0000";
+    expect((await app.post(null, { phone })).status).toBe(400);
+    expect((await app.post(null, { extra: { field_4: "A" } })).status).toBe(400);
+    expect((await app.post(null, { phone, extra: { field_4: "A" } })).status).toBe(401);
+    app.noSideEffects();
+  });
   it("denies request-mode self-enrollment before any writes or notifications", async () => {
     const app = setup({ mode: "request", existing: false });
     expect((await app.post(null)).status).toBe(403);

@@ -97,6 +97,21 @@ const form = async () => {
 };
 
 describe("public manual request through login", () => {
+  it("explains how to change an existing session without bouncing through login", async () => {
+    qa.loggedIn = true;
+    qa.requiredPhoneMode = "instant";
+    qa.invoke.mockResolvedValueOnce({ data: null, error: {
+      context: new Response(JSON.stringify({ code: "SIGN_IN_REQUIRED" }), { status: 401 }),
+    } });
+    open();
+    const target = await form();
+    fireEvent.change(screen.getByLabelText("Телефон"), { target: { value: "+7 000 000 0000" } });
+    fireEvent.submit(target);
+    await screen.findByText(/в другом профиле браузера/);
+    expect(screen.queryByRole("button", { name: "Войти как ученик" })).toBeNull();
+    expect(qa.invoke).toHaveBeenCalledOnce();
+    expect(qa.insert).not.toHaveBeenCalled();
+  });
   it.each(["request", "instant"])("enforces the configured phone on a three-field %s form", async mode => {
     qa.loggedIn = mode === "request";
     qa.requiredPhoneMode = mode;

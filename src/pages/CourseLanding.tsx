@@ -570,8 +570,10 @@ export default function CourseLanding() {
           {content}
           {instantLogin === instantRouteKey && !instantComplete && !isEnrolled &&
             <div role="alert" className="max-w-md mx-auto px-6 pb-10 text-center space-y-3">
-              <p>Для записи с этим адресом войдите в свой аккаунт ученика. После входа проверьте курс и подтвердите запись.</p>
-              <Button onClick={() => navigate(landingRequestLoginHref({ courseId: course.id, slug }, null))}>Войти как ученик</Button>
+              {user ? <p>Для записи нужен аккаунт ученика с указанной почтой. Откройте эту страницу в другом профиле браузера или выйдите из текущего аккаунта через меню. Затем войдите как ученик и подтвердите запись.</p> : <>
+                <p>Для записи с этим адресом войдите в свой аккаунт ученика. После входа проверьте курс и подтвердите запись.</p>
+                <Button onClick={() => navigate(landingRequestLoginHref({ courseId: course.id, slug }, null))}>Войти как ученик</Button>
+              </>}
             </div>}
         </div>;
       }

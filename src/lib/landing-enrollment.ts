@@ -87,13 +87,19 @@ export interface EnrollmentSubmission {
   extra?: Record<string, string>;
 }
 
+export function instantFieldType(key: string) {
+  if (key === "name" || key === "full_name") return "text";
+  if (key === "email" || key === "phone") return key;
+  return null;
+}
+
 // The public instant endpoint always requires an email, a name and explicit consent.
 // Keep the editor's saved field definitions intact when filling in its minimum inputs.
 export function visibleEnrollmentFields(config: EnrollmentConfig): EnrollmentField[] {
   if (config.mode !== "instant") return config.fields;
   const fields = config.fields.map(field => {
-    if (field.key === "email") return { ...field, type: "email" as const, required: true };
-    if (field.key === "name" || field.key === "full_name") return { ...field, type: "text" as const, required: true };
+    const type = instantFieldType(field.key);
+    if (type) return { ...field, type, required: type !== "phone" || field.required };
     return field;
   });
   if (!fields.some(f => f.key === "email")) fields.unshift(DEFAULT_ENROLLMENT_FIELDS[1]);

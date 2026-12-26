@@ -12,7 +12,9 @@ function escapeHtml(text: string) {
 }
 
 export async function handleMaterialMail(req: Request, relay: Relay) {
-  const result = (status: number) => Response.json({ ok: status === 200 }, { status, headers: { "Cache-Control": "no-store" } });
+  const result = (status: number) => Response.json({ ok: status === 200 }, {
+    status, headers: { "Cache-Control": "no-store", "X-Sintagma-Course-Form-Revision": "20261227-v1" },
+  });
   if (req.method !== "POST") return result(405);
   if (!relay.service || req.headers.get("authorization") !== "Bearer " + relay.service) return result(401);
   const input = await req.json().catch(() => null);

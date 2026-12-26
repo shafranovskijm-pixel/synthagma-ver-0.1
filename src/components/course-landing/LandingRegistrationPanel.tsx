@@ -9,7 +9,7 @@ import { Trash2, Plus, GripVertical } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   type EnrollmentConfig, type EnrollmentField, type EnrollmentMode,
-  DEFAULT_ENROLLMENT_CONFIG, DEFAULT_ENROLLMENT_FIELDS,
+  DEFAULT_ENROLLMENT_CONFIG, DEFAULT_ENROLLMENT_FIELDS, instantFieldType,
 } from "@/lib/landing-enrollment";
 import { cn } from "@/lib/utils";
 import { LeadMagnetUploader } from "./LeadMagnetUploader";
@@ -52,7 +52,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
   };
 
   const addField = () => {
-    const idx = cfg.fields.length + 1;
+    let idx = cfg.fields.length + 1;
+    while (cfg.fields.some(f => f.key === `field_${idx}`)) idx++;
     update("fields", [...cfg.fields, { key: `field_${idx}`, label: "Новое поле", type: "text", required: false }]);
   };
 
@@ -144,7 +145,10 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
               <Button size="sm" variant="ghost" onClick={addField}><Plus className="w-3.5 h-3.5 mr-1" />Поле</Button>
             </div>
             <div className="space-y-2">
-              {cfg.fields.map((f, idx) => (
+              {cfg.fields.map((f, idx) => {
+                const fixedType = cfg.mode === "instant" ? instantFieldType(f.key) : null;
+                const mandatory = !!fixedType && fixedType !== "phone";
+                return (
                 <div key={idx} className="border rounded-md p-3 space-y-2">
                   <div className="flex items-center gap-2">
                     <button type="button" className="text-muted-foreground" title="Двигать"
@@ -160,7 +164,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <Select value={f.type} onValueChange={(v) => updateField(idx, { type: v as any })}>
+                    <Select disabled={!!fixedType} value={fixedType ?? f.type} onValueChange={(v) => updateField(idx, { type: v as any })}>
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="text">Текст</SelectItem>
@@ -172,11 +176,11 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                       </SelectContent>
                     </Select>
                     <label className="flex items-center gap-2 text-xs">
-                      <Switch checked={f.required} onCheckedChange={(v) => updateField(idx, { required: v })} />
+                      <Switch disabled={mandatory} checked={mandatory || f.required} onCheckedChange={(v) => updateField(idx, { required: v })} />
                       Обязательное
                     </label>
                   </div>
-                  {f.type === "select" && (
+                  {!fixedType && f.type === "select" && (
                     <Input
                       className="h-8"
                       placeholder="Варианты через запятую"
@@ -185,7 +189,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     />
                   )}
                 </div>
-              ))}
+              );})}
               {cfg.fields.length === 0 && (
                 <Button variant="outline" size="sm" onClick={() => update("fields", DEFAULT_ENROLLMENT_FIELDS)}>
                   Использовать стандартные (имя, email, телефон)
