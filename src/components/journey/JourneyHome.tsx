@@ -31,7 +31,7 @@ function Header({ choose }: { choose: (chapter: number) => void }) {
         <nav className={open ? "open" : undefined} id="nav" aria-label="Разделы" onClick={() => setOpen(false)}>
           <a href="#steps" onClick={() => choose(0)}>Магазин</a>
           <a href="#steps" onClick={() => choose(1)}>Курс с ИИ</a>
-          <a href="#vision">Развитие</a>
+          <a href="#vision">Документы</a>
           <a href="#pricing">Тарифы</a>
           <Link className="mobile-register" to="/register-organization">Регистрация</Link>
         </nav>
@@ -40,34 +40,34 @@ function Header({ choose }: { choose: (chapter: number) => void }) {
   );
 }
 
-function RevisionStory() {
-  const [updated, setUpdated] = useState(false);
+function ProgramDocuments({ showExample }: { showExample: () => void }) {
   return (
-    <section className="block story" id="vision">
+    <section className="block story" id="vision" aria-labelledby="program-title">
       <div className="wrap">
-        <div className="sectionTag">Куда развивается СИНТАГМА</div>
-        <h2 className="font-display">Курс меняется.<br /><span>История остаётся.</span></h2>
+        <div className="sectionTag">Документы учебного центра</div>
+        <h2 className="font-display" id="program-title">От программы<br /><span>до выпуска.</span></h2>
         <div className="storyGrid">
-          <div>
-            <p>Программа обновилась, а&nbsp;слушатель уже сдаёт тест. Какие вопросы он увидит? И&nbsp;как через год узнать, по&nbsp;какой программе он получил документ?</p>
-            <p>Мы хотим связать каждую редакцию курса с&nbsp;заданиями, ответами и&nbsp;документами выпускника. Тогда учебный центр сможет восстановить весь ход обучения.</p>
-            <div className="road">
-              <h3>В планах — ИИ-помощник методиста</h3>
-              <p>Когда изменятся требования, помощник покажет источник и отметит уроки, тесты и документы, которые стоит пересмотреть. Методист решит, кому и с какой даты открыть новую версию.</p>
-            </div>
+          <div className="programIntro">
+            <p>Соберите документы слушателей по&nbsp;чек-листу. Подготовьте договоры и&nbsp;приказы, проверьте данные для ФИС ФРДО.</p>
+            <p>Загрузите свою образовательную программу или закажите её разработку отдельно, с&nbsp;учётом требований к&nbsp;вашему виду обучения. Ваш центр проверяет и&nbsp;утверждает программу.</p>
+            <a className="documentLink" href="#steps" onClick={showExample}>
+              Посмотреть образец свидетельства <Icon name="right" />
+            </a>
           </div>
-          <div className="try">
-            <h3>Обновите тест во время попытки</h3>
-            <div className="attempt"><div><b>Первая попытка</b><small>Слушатель уже отвечает</small></div><i>Версия 1</i></div>
-            <div className="attempt"><div><b>Новая попытка</b><small>Если начать сейчас</small></div>
-              <i id="rev" className={updated ? "new" : undefined}>{updated ? "Версия 2" : "Версия 1"}</i>
-            </div>
-            <p id="explain" role="status">{updated
-              ? "Начатая попытка сохранит первые вопросы. Обновлённые появятся только при новой попытке."
-              : "Пока все видят одни и те же вопросы. Внесите правку в учебный пример."}</p>
-            <button className="btn" id="tryRev" onClick={() => setUpdated(!updated)}>
-              {updated ? "Сбросить обновление" : <>Обновить вопросы <Icon name="right" /></>}
-            </button>
+          <div className="groupFolder">
+            <h3>Папка группы</h3>
+            <details open>
+              <summary><span><b>01</b>Программа обучения</span><Icon name="chev" /></summary>
+              <p>Сверьте название, часы, форму обучения и&nbsp;условия аттестации. Закрепите за&nbsp;группой утверждённую версию программы.</p>
+            </details>
+            <details>
+              <summary><span><b>02</b>Зачисление</span><Icon name="chev" /></summary>
+              <p>Подготовьте договор и&nbsp;проект приказа о&nbsp;зачислении. Сверьте список слушателей и&nbsp;даты обучения.</p>
+            </details>
+            <details>
+              <summary><span><b>03</b>Аттестация и выпуск</span><Icon name="chev" /></summary>
+              <p>Сверьте результаты аттестации с&nbsp;итоговой ведомостью. Подготовьте приказ о&nbsp;завершении обучения и&nbsp;внесите сведения о&nbsp;выданных документах в&nbsp;книгу регистрации.</p>
+            </details>
           </div>
         </div>
       </div>
@@ -100,10 +100,11 @@ export function JourneyHome() {
           <section className="hero" aria-labelledby="tit">
             <div className="intro wrap">
               <div className="kicker">Платформа для учебных центров</div>
-              <h1 className="font-display" id="tit">От курса<br /><em>до выпуска.</em></h1>
+              <h1 className="font-display" id="tit">Запустите курс<br /><em>быстрее.</em></h1>
               <p className="lede">
-                <a href="#steps" onClick={() => choose(0)}>В магазине — <b><JourneyCount catalog={catalog} /></b> <Icon name="chev" /></a>
                 <a href="#steps" onClick={() => choose(1)}>Составьте план курса с ИИ <b>за два нажатия</b> <Icon name="chev" /></a>
+                <a href="#steps" onClick={() => choose(0)}>В магазине — <b><JourneyCount catalog={catalog} /></b> <Icon name="chev" /></a>
+                <a href="#vision">Оформите <b>программу и документы группы</b> <Icon name="chev" /></a>
               </p>
               <div className="actions">
                 <button className="btn play" aria-haspopup="dialog" onClick={() => play(0)}>
@@ -118,7 +119,7 @@ export function JourneyHome() {
           </section>
           <div id="features" />
           <JourneyDemo catalog={catalog} chapter={chapter} onChapter={choose} onPlay={play} />
-          <RevisionStory />
+          <ProgramDocuments showExample={() => choose(4)} />
           <JourneyPricing />
           <section className="contact wrap">
             <div>

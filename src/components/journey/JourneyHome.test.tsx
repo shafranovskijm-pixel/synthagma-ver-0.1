@@ -99,12 +99,53 @@ describe("public journey", () => {
     expect(pause).toHaveBeenCalledOnce();
   });
 
-  it("keeps the previous attempt visible in the interactive revision example", () => {
+  it("explains the two ways to start a course and preserves the previous public anchor", () => {
     home();
-    fireEvent.click(screen.getByRole("button", { name: /Обновить вопросы/ }));
-    expect(screen.getByText("Версия 1")).toBeInTheDocument();
-    expect(screen.getByText("Версия 2")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Сбросить обновление" }));
-    expect(screen.getAllByText("Версия 1")).toHaveLength(2);
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    expect(hero.querySelector("h1")).toHaveTextContent(/Запустите курс.*быстрее/);
+    expect(within(hero).getByRole("link", { name: /план курса с ИИ за два нажатия/ })).toHaveAttribute("href", "#steps");
+    expect(within(hero).getByRole("link", { name: /В магазине.*готовые курсы/ })).toHaveAttribute("href", "#steps");
+    expect(within(hero).getByRole("link", { name: /программу и документы группы/ })).toHaveAttribute("href", "#vision");
+    const nav = screen.getByRole("navigation", { name: "Разделы" });
+    expect(within(nav).getByRole("link", { name: "Документы" })).toHaveAttribute("href", "#vision");
+    expect(screen.queryByRole("button", { name: /Обновить вопросы/ })).toBeNull();
+  });
+
+  it("shows program approval, the separate service and working document examples", () => {
+    home();
+    const folder = document.getElementById("vision")!;
+    expect(folder).toHaveTextContent(/закажите её разработку отдельно/);
+    expect(folder).toHaveTextContent(/центр проверяет и утверждает программу/);
+    expect(folder.querySelectorAll("details")).toHaveLength(3);
+    const [program, admission, graduation] = Array.from(folder.querySelectorAll("details"));
+    expect(program.open).toBe(true);
+    fireEvent.click(admission.querySelector("summary")!);
+    expect(admission.open).toBe(true);
+    expect(admission).toHaveTextContent(/приказа о зачислении/);
+    fireEvent.click(graduation.querySelector("summary")!);
+    expect(graduation.open).toBe(true);
+    expect(graduation).toHaveTextContent(/итоговой ведомостью/);
+    expect(graduation).toHaveTextContent(/книгу регистрации/);
+    expect(folder).toHaveTextContent(/ФИС ФРДО/);
+    const example = within(folder).getByRole("link", { name: /образец свидетельства/ });
+    expect(example).toHaveAttribute("href", "#steps");
+    fireEvent.click(example);
+    expect(screen.getByRole("tab", { name: "Документы" })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("tabpanel")).getByRole("img")).toHaveAttribute("src", "/journey/certificate.png");
+    expect(admission.open).toBe(true);
+  });
+
+  it("shows a worked exercise without changing the plan or starting a generation", () => {
+    home();
+    fireEvent.click(screen.getByRole("tab", { name: "Курс с ИИ" }));
+    const preview = screen.getByText("Пример задания из урока").closest("details")!;
+    expect(preview.open).toBe(false);
+    fireEvent.click(preview.querySelector("summary")!);
+    expect(preview.open).toBe(true);
+    expect(preview).toHaveTextContent(/выручку по регионам/);
+    expect(preview).toHaveTextContent(/Количество/);
+    expect(screen.getByText("Шаг 1 из 2")).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Магазин" }));
+    expect(screen.queryByText("Пример задания из урока")).toBeNull();
   });
 });
