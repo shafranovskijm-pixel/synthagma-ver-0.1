@@ -2,6 +2,7 @@ import React, { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { presentApplicationRecoveryUpdates } from "@/utils/applicationUpdatePrompt";
+import { isModuleLoadFailure } from "@/utils/lazyWithRetry";
 
 interface Props {
   children: ReactNode;
@@ -13,13 +14,6 @@ interface State {
   error: Error | null;
   updateAction: (() => void) | null;
   updateFailed?: boolean;
-}
-
-// React.lazy retains a rejected module. Resetting this boundary alone would
-// immediately render the same failure. Keep ordinary request errors separate.
-function isModuleLoadFailure(error: Error | null) {
-  return error?.name === "ChunkLoadError" ||
-    /^(?:Failed to fetch dynamically imported module:|error loading dynamically imported module:|Importing a module script failed\.?$|Loading chunk [\w-]+ failed\b)/i.test(error?.message ?? "");
 }
 
 export class ErrorBoundary extends Component<Props, State> {

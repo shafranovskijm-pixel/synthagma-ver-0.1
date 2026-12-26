@@ -39,7 +39,10 @@
           }
         }
         // Preserve existing reset/auto-login tokens; these pages never run third-party tracking.
-        var changed = false;
+        // A recovery request bypasses an older worker's cached home document.
+        // Remove only our own marker before analytics and router initialization.
+        var changed = original.pathname === '/' && original.search === '?__sintagma_home=1';
+        if (changed) original.search = '';
         Array.from(original.searchParams.keys()).forEach(function (key) {
           if (/^(u|p|password|passwd)$/i.test(key)) { original.searchParams.delete(key); changed = true; }
         });

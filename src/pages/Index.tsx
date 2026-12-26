@@ -1,21 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { Hero } from "@/components/landing/Hero";
-import { HowItWorks } from "@/components/landing/HowItWorks";
-import { EditorDemoSection } from "@/components/landing/EditorDemoSection";
-import { FrdoSection } from "@/components/landing/FrdoSection";
-import { Features } from "@/components/landing/Features";
-import { RostechnadzorCourses } from "@/components/landing/RostechnadzorCourses";
-import { LandingHeader } from "@/components/landing/LandingHeader";
-import { PricingPlans } from "@/components/landing/PricingPlans";
-import { BoxedVersionCard } from "@/components/landing/BoxedVersionCard";
-import { WebsiteDevelopmentCard } from "@/components/landing/WebsiteDevelopmentCard";
-import { Testimonials } from "@/components/landing/Testimonials";
-import { MobileApp } from "@/components/landing/MobileApp";
-import { FinalCta } from "@/components/landing/FinalCta";
-import { Footer } from "@/components/landing/Footer";
-import { ScrollToTop } from "@/components/ui/ScrollToTop";
+import { JourneyHome } from "@/components/journey/JourneyHome";
 import { useAuth } from "@/hooks/useAuth";
 
 const Index = () => {
@@ -67,23 +53,7 @@ const Index = () => {
         </script>
       </Helmet>
 
-      <div className="min-h-screen bg-background">
-        <LandingHeader showStars={false} />
-        <Hero showStars={false} />
-        <HowItWorks />
-        <EditorDemoSection />
-        <RostechnadzorCourses />
-        <Features />
-        <FrdoSection />
-        <MobileApp />
-        <PricingPlans />
-        <BoxedVersionCard />
-        <WebsiteDevelopmentCard />
-        <Testimonials />
-        <FinalCta />
-        <Footer />
-        <ScrollToTop />
-      </div>
+      <JourneyHome />
     </>
   );
 };

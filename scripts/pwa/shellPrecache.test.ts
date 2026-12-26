@@ -8,7 +8,10 @@ const chunk = (fileName: string, imports: string[] = [], dynamicImports: string[
 });
 const fixture = () => ({
   'assets/main.js': chunk('assets/main.js', ['assets/core.js'], ['assets/App.js', 'assets/client.js', 'assets/register.js', 'assets/cacheCheck.js'], true, ['assets/main.css']),
-  'assets/App.js': chunk('assets/App.js', ['assets/core.js', 'assets/ui.js'], ['assets/CourseEditor.js', 'assets/StudentDashboard.js'], false, ['assets/app.css'], ['assets/logo.svg']),
+  'assets/App.js': chunk('assets/App.js', ['assets/core.js', 'assets/ui.js'], ['assets/Index-new.js', 'assets/CourseEditor.js', 'assets/StudentDashboard.js'], false, ['assets/app.css'], ['assets/logo.svg']),
+  'assets/Index-new.js': { ...chunk('assets/Index-new.js', ['assets/plan.js'], ['assets/heavy-pdf.js'], false, ['assets/home.css']), facadeModuleId: 'C:\\repo\\src\\pages\\Index.tsx' },
+  'assets/plan.js': chunk('assets/plan.js'),
+  'assets/home.css': { type: 'asset', fileName: 'assets/home.css', source: '.home{}' },
   'assets/core.js': chunk('assets/core.js', ['assets/ui.js']),
   'assets/ui.js': chunk('assets/ui.js', ['assets/core.js']),
   'assets/client.js': chunk('assets/client.js', ['assets/core.js']),
@@ -24,22 +27,34 @@ const fixture = () => ({
 } as unknown as OutputBundle);
 
 describe('PWA shell precache selection', () => {
-  it('retains every bootstrap root and static/CSS/asset dependency but excludes lazy route subtrees and their heavy vendor', () => {
+  it('retains the home route with its static dependencies but excludes other routes and nested dynamic imports', () => {
     const graph = selectShellGraph(fixture());
-    expect(graph.bootstrapRootFiles).toEqual(['assets/App.js', 'assets/cacheCheck.js', 'assets/client.js', 'assets/main.js', 'assets/register.js']);
+    expect(graph.bootstrapRootFiles).toEqual(['assets/App.js', 'assets/Index-new.js', 'assets/cacheCheck.js', 'assets/client.js', 'assets/main.js', 'assets/register.js']);
     expect(graph.requiredFiles).toEqual([
-      'assets/App.js', 'assets/app.css', 'assets/cacheCheck.js', 'assets/client.js', 'assets/core.js',
-      'assets/logo.svg', 'assets/main.css', 'assets/main.js', 'assets/register.js', 'assets/ui.js', 'assets/workbox-window.js',
+      'assets/App.js', 'assets/Index-new.js', 'assets/app.css', 'assets/cacheCheck.js', 'assets/client.js', 'assets/core.js',
+      'assets/home.css', 'assets/logo.svg', 'assets/main.css', 'assets/main.js', 'assets/plan.js', 'assets/register.js', 'assets/ui.js', 'assets/workbox-window.js',
       'favicon.ico', 'index.html', 'pwa-192x192.png', 'pwa-512x512.png', 'sw-private-cache-cleanup.js',
     ]);
     expect(graph.excludedChunkFiles).toEqual(['assets/CourseEditor.js', 'assets/StudentDashboard.js', 'assets/heavy-pdf.js']);
+  });
+  it('selects only the actual home route and never the video or a similarly named module', () => {
+    const bundle = fixture();
+    Object.assign(bundle, {
+      'assets/Index-other.js': { ...chunk('assets/Index-other.js'), facadeModuleId: '/repo/src/pages/admin/Index.tsx' },
+      'assets/film-public.mp4': { type: 'asset', fileName: 'assets/film-public.mp4', source: '' },
+    });
+    const graph = selectShellGraph(bundle);
+    expect(graph.excludedChunkFiles).toContain('assets/Index-other.js');
+    expect(graph.requiredFiles).not.toContain('assets/film-public.mp4');
+    Object.assign(bundle['assets/Index-other.js'], { facadeModuleId: '/repo/src/pages/Index.tsx' });
+    expect(() => selectShellGraph(bundle)).toThrow('exactly one home page');
   });
   it('does not omit a shared dependency simply because a lazy page also imports it', () => {
     const bundle = fixture(); (bundle['assets/CourseEditor.js'] as any).imports.push('assets/ui.js');
     expect(selectShellGraph(bundle).requiredFiles).toContain('assets/ui.js');
   });
   it('fails closed on absent entry, bootstrap dependency, static dependency or imported asset', () => {
-    for (const name of ['assets/main.js', 'assets/App.js', 'assets/ui.js', 'assets/main.css', 'assets/logo.svg']) {
+    for (const name of ['assets/main.js', 'assets/App.js', 'assets/Index-new.js', 'assets/plan.js', 'assets/home.css', 'assets/ui.js', 'assets/main.css', 'assets/logo.svg']) {
       const bundle = fixture(); delete bundle[name];
       expect(() => selectShellGraph(bundle)).toThrow(/PWA shell/);
     }

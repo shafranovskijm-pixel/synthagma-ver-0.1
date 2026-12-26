@@ -1,8 +1,9 @@
 import { Navigate, Route } from "react-router-dom";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { PaymentResult, protectedRoute } from "./helpers";
+import { HomeLoadRecovery } from "./HomeLoadRecovery";
 
-const Index = lazyWithRetry(() => import("@/pages/Index"));
+const Index = lazyWithRetry(() => import("@/pages/Index"), HomeLoadRecovery);
 const Login = lazyWithRetry(() => import("@/pages/Login"));
 const BrandedLogin = lazyWithRetry(() => import("@/pages/BrandedLogin"));
 const ResetPassword = lazyWithRetry(() => import("@/pages/ResetPassword"));
