@@ -1,0 +1,131 @@
+.sj-home .shop-preview,
+.sj-home .shop-status {
+  min-width: 0;
+  width: min(100%, 470px);
+}
+.sj-home .shop-status {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 20px;
+  min-height: clamp(200px, 30vw, 430px);
+  text-align: center;
+  color: #d7e3e5;
+}
+.sj-home .shop-preview .shoplink {
+  display: block;
+  background: #141414;
+  color: #f7f8fa;
+  overflow: hidden;
+  border: 1px solid #ffffff1a;
+  border-radius: 20px;
+  box-shadow: 0 25px 80px #0005;
+}
+.sj-home .shop-preview .shoplink:hover {
+  transform: translateY(-3px);
+}
+.sj-home .shop-cover {
+  position: relative;
+  aspect-ratio: 2;
+  background: #172027;
+}
+.sj-home .shop-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #000a, transparent 90%);
+}
+.sj-home .shop-preview .shoplink .shop-cover img {
+  width: 100%;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+  box-shadow: none;
+  border-radius: 0;
+}
+.sj-home .shop-cover span {
+  position: absolute;
+  z-index: 1;
+  bottom: 12px;
+  left: 16px;
+  padding: 5px 11px;
+  background: #0008;
+  border: 1px solid #ffffff40;
+  border-radius: 30px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.sj-home .shop-cover span:last-child {
+  inset: 10px 12px auto auto;
+  color: var(--c);
+  background: #101214ef;
+  border-color: transparent;
+}
+.sj-home .shop-details {
+  padding: clamp(14px, 1.4vw, 20px);
+  overflow-wrap: anywhere;
+}
+.sj-home .shop-details > span {
+  font-size: 12px;
+  color: #a4bbc8;
+}
+.sj-home .shop-details h4 {
+  font-size: clamp(17px, 1.4vw, 20px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+  margin: 6px 0 12px;
+}
+.sj-home .shop-details p {
+  color: #b6b8bf;
+  font-size: 14px;
+  line-height: 1.55;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.sj-home .shop-details > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 44px;
+  margin-top: 20px;
+  background: #0c0c0c;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sj-home .shoplink:is(:hover, :focus-visible) .shop-details > div {
+  color: var(--c);
+  border-color: currentColor;
+}
+.sj-home .shop-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.sj-home .shop-pager button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border-radius: 8px;
+}
+.sj-home .shop-pager button::after {
+  content: '';
+  border-radius: 10px;
+  width: 32px;
+  height: 4px;
+  background: #ffffff66;
+}
+.sj-home .shop-pager button:hover::after,
+.sj-home .shop-pager button[aria-pressed=true]::after {
+  background: var(--c);
+}

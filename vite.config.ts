@@ -8,6 +8,7 @@ import { loadMcpPlugin } from "./scripts/mcp-sdk-windows.mjs";
 import { supportMcpEventsBuildPlugin } from "./scripts/support-mcp-events-build.mjs";
 import { excludeAndroidDownloads } from "./scripts/rustore/exclude-android-downloads.mjs";
 import { privateCleanupWorkerSource, runtimeRequestMatcher } from "./src/lib/pwa/privateCachePolicy";
+import { preservePreviousHome } from "./scripts/pwa/previousHome";
 import { createShellPrecache } from "./scripts/pwa/shellPrecache";
 import { rtnEnergyCompiledAssets } from "./scripts/rtn/energy-compiled-assets";
 
@@ -40,6 +41,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig & {
         this.emitFile({ type: 'asset', fileName: 'sw-private-cache-cleanup.js', source: privateCleanupWorkerSource() });
       },
     },
+    mode === "production" && process.env.CAPACITOR_BUILD !== "true" && preservePreviousHome(),
     shellPrecache.plugin,
     VitePWA({
       registerType: "prompt",

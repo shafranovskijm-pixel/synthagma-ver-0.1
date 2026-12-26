@@ -16,6 +16,10 @@ assert.equal(chunksByFile.size, receipt.chunks.length);
 const entries = receipt.chunks.filter(chunk => chunk.isEntry);
 assert(entries.length > 0);
 const roots = new Set(entries.flatMap(chunk => [chunk.file, ...chunk.dynamicImports]));
+const home = receipt.chunks.filter(chunk => /^assets\/Index-[\w-]+\.js$/.test(chunk.file));
+assert.equal(home.length, 1, 'Expected exactly one lazy Index entry for the home page');
+assert(receipt.chunks.some(chunk => chunk.dynamicImports.includes(home[0].file)), 'The home route must remain lazy');
+roots.add(home[0].file);
 const expectedFiles = new Set(['index.html', 'favicon.ico', 'pwa-192x192.png', 'pwa-512x512.png', 'sw-private-cache-cleanup.js']);
 const queue = [...roots], visited = new Set();
 while (queue.length) {
@@ -68,6 +72,7 @@ runInNewContext(readFileSync(file('sw.js'), 'utf8'), context, { timeout: 1000 })
 assert.deepEqual(imports, ['sw-private-cache-cleanup.js']);
 assert(Array.isArray(manifest) && manifest.length > 0);
 const actual = new Set(manifest.map(entry => entry.url));
+assert(![...actual].some(url => /\.(?:mp4|webm)$/i.test(url)), 'The film must only load on demand');
 // vite-plugin-pwa adds includeAssets/manifest icons after manifestTransforms.
 // The published baseline also repeats these exact three shell entries. Workbox
 // stores them in a URL->cache-key Map, but rejects conflicting revisions. Accept
@@ -107,6 +112,11 @@ const request = new Request(lazyUrl);
 assert(staticRoute[0]({ url: new URL(lazyUrl), request }), 'Lazy public static must use existing on-demand CacheFirst');
 assert(!privateRoute[0]({ url: new URL(lazyUrl), request }));
 const guard = listeners.get('fetch'); assert(guard, 'Early private guard must be imported');
+// A query forces a fresh navigation instead of the obsolete cached start_url.
+let recovery, bypassed = false;
+guard({ request: { url: origin + '/?__sintagma_home=1', mode: 'navigate', credentials: 'include', headers: new Headers() },
+  respondWith(value) { recovery = value; }, stopImmediatePropagation() { bypassed = true; } });
+assert(bypassed && recovery && await (await recovery).text() === 'fresh network', 'Recovery must bypass the cached shell');
 for (const privateRequest of [new Request(lazyUrl, { headers: { Authorization: 'Bearer SYNTHETIC' } }), new Request(lazyUrl, { cache: 'no-store' }), new Request(`${origin}/sb-api/rest/v1/profiles`)]) {
   let response, stopped = false;
   guard({ request: privateRequest, respondWith(value) { response = value; }, stopImmediatePropagation() { stopped = true; } });
@@ -118,6 +128,7 @@ guard({ request, respondWith() { publicIntercepted = true; }, stopImmediatePropa
 assert.equal(publicIntercepted, false);
 console.log(JSON.stringify({
   status: 'PASS_ACTUAL_BUILD_GRAPH_MANIFEST_AND_WORKER_REGISTRATION',
+  homeModule: home[0].file, recoveryBypassesShell: true,
   precacheEntries: manifest.length, precacheUniqueUrls: actual.size, knownIdenticalShellDuplicates: duplicateShellEntries,
   precacheBytes: [...actual].reduce((sum, name) => sum + statSync(file(name)).size, 0),
   shellJsChunks: includedJs.length, shellJsBytes: includedJs.reduce((sum, chunk) => sum + chunk.bytes, 0),
