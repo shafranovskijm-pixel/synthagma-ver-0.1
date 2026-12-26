@@ -38,7 +38,7 @@ html:has(.sj-home) { scroll-behavior: smooth; scroll-padding-top: 72px; backgrou
   to { opacity: 1; filter: brightness(1) }
 }
 .sj-home .kicker { font-size: clamp(15px,1.3vw,20px); color: #c4c7ce; font-weight: 530; letter-spacing: .004em }
-.sj-home h1 { font-size: clamp(74px,7.72vw,121px); line-height: 1.015; letter-spacing: -.07em; font-weight: 650; margin: clamp(20px,1.9vw,31px) 0 clamp(26px,2.4vw,36px) -.052em; padding-bottom: .06em }
+.sj-home h1 { font-size: min(6.05vw,94px); line-height: 1.015; letter-spacing: -.07em; font-weight: 650; margin: clamp(20px,1.9vw,31px) 0 clamp(26px,2.4vw,36px) -.052em; padding-bottom: .06em }
 .sj-home h1 em,.sj-home .ice { font-style: normal; background: linear-gradient(99deg,#dbfdff -4%,#7ef6ff 32%,#25e4ef 86%); background-clip: text; -webkit-background-clip: text; color: transparent }
 .sj-home .lede { font-size: clamp(18px,1.48vw,23px); line-height: 1.45; max-width: 23em; color: #adb0b7; font-weight: 480; letter-spacing: -.022em; text-wrap: pretty }
 .sj-home .actions { margin-top: clamp(29px,3.2vw,48px); gap: clamp(25px,2.65vw,42px) }
@@ -83,24 +83,27 @@ html:has(.sj-home) { scroll-behavior: smooth; scroll-padding-top: 72px; backgrou
 .sj-home .under { margin-top: 24px; color: var(--grey); font-size: 14px; max-width: 72ch; line-height: 1.62; font-weight: 480 }
 .sj-home .story { color: var(--ink); background: var(--pale) }
 .sj-home .story .sectionTag,.sj-home .eyebrow { color: var(--teal) }
-.sj-home .story h2 span,.sj-home .pricingHead h2 span { color: #767d85 }
-.sj-home .storyGrid { display: grid; grid-template-columns: 1fr .93fr; gap: 10%; align-items: center; margin-top: 62px }
+.sj-home .pricingHead h2 span { color: #767d85 }
+.sj-home .storyGrid { display: grid; grid-template-columns: 1fr .93fr; gap: 10%; align-items: start; margin-top: clamp(36px,4vw,62px) }
 .sj-home .story p { color: #4b545e; max-width: 32em; text-wrap: pretty; margin: 0 0 26px }
-.sj-home .story .road { margin-top: 28px; border-top: 1px solid #d5dadf; padding: 27px 0 0 }
-.sj-home .road h3 { font-size: clamp(22px,1.9vw,29px); letter-spacing: -.04em; margin-bottom: 12px; line-height: 1.25 }
-.sj-home .road p { font-size: clamp(16px,1.22vw,19px); margin: 0 }
-.sj-home .try { background: white; border-radius: 29px; padding: clamp(27px,3.25vw,51px); box-shadow: 0 15px 65px #11384009 }
-.sj-home .try h3 { font-size: clamp(24px,2.12vw,32px); line-height: 1.2; letter-spacing: -.04em; margin-bottom: 22px }
-.sj-home .try .attempt { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e3e5e9; padding: 20px 0; gap: 10px; font-size: clamp(15px,1.18vw,18px) }
-.sj-home .try b { font-weight: 650 }
-.sj-home .attempt small { display: block; color: #656e77; font-size: .84em; margin-top: 3px }
-.sj-home .attempt i { font-size: 14px; color: #485059; white-space: nowrap; font-style: normal; background: #eef2f5; border-radius: 22px; padding: 7px 13px; font-weight: 630 }
-.sj-home .attempt i.new { background: #aefff9; color: #00595f }
-.sj-home .try .btn,.sj-home .plan.match .choice,.sj-home .choice:hover { background: var(--ink); color: white }
-.sj-home .try .btn { font-size: 15px; min-height: 48px }
-.sj-home .try .btn:hover,.sj-home .plan.match .choice:hover { background: #006b71 }
-.sj-home .try p { font-size: 15px; margin-top: 12px; color: #47515b; margin-bottom: 22px; min-height: 3em }
-.sj-home .try .tiny { font-size: 13px; color: #63707c; min-height: 0; margin: 20px 0 0 }
+.sj-home .story h2 span { color: var(--teal) }
+.sj-home .programIntro,.sj-home .groupFolder { min-width: 0 }
+@media (min-width:761px) {
+  .sj-home .programIntro { padding-top: 12px }
+}
+.sj-home .documentLink { color: var(--teal); display: inline-flex; gap: .6em; align-items: center; font-size: clamp(16px,1.22vw,19px); line-height: 1.4; font-weight: 680 }
+.sj-home .documentLink:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .2em }
+.sj-home .groupFolder { background: white; border-radius: 26px; padding: clamp(26px,3vw,46px); box-shadow: 0 15px 65px #11384009 }
+.sj-home .groupFolder h3 { font-size: clamp(24px,2.1vw,32px); line-height: 1.25; letter-spacing: -.035em; margin-bottom: 24px }
+.sj-home .groupFolder summary { padding: 21px 0; gap: 8px; line-height: 1.36; font-size: clamp(16px,1.36vw,21px) }
+.sj-home .groupFolder summary span { min-width: 0; overflow-wrap: anywhere }
+.sj-home .groupFolder summary b { font-size: .79em; font-weight: 650; color: var(--teal); letter-spacing: .01em; font-variant-numeric: tabular-nums }
+.sj-home .groupFolder summary > .ico { color: var(--teal) }
+.sj-home .groupFolder p { font-size: clamp(15px,1.14vw,18px); margin: -4px 0 22px; line-height: 1.55 }
+.sj-home .groupFolder details:last-child:not([open]) summary { padding-bottom: 6px }
+.sj-home .groupFolder details:last-child p { margin-bottom: 4px }
+.sj-home .plan.match .choice,.sj-home .choice:hover { background: var(--ink); color: white }
+.sj-home .plan.match .choice:hover { background: #006b71 }
 .sj-home #pricing { background: white; color: var(--ink); padding-bottom: clamp(74px,8vw,130px) }
 .sj-home .eyebrow { font-size: 16px; margin-bottom: 20px; font-weight: 650 }
 .sj-home .pricingHead { justify-content: space-between; gap: 26px; margin: 0 0 42px; flex-wrap: wrap }
@@ -114,7 +117,7 @@ html:has(.sj-home) { scroll-behavior: smooth; scroll-padding-top: 72px; backgrou
 .sj-home summary::-webkit-details-marker { display: none }
 .sj-home summary span { gap: 12px }
 .sj-home summary>.ico { transition: transform .28s }
-.sj-home details[open] summary>.ico { transform: rotate(180deg) }
+.sj-home details[open] > summary > .ico { transform: rotate(180deg) }
 .sj-home .calc { margin-bottom: 20px }
 .sj-home .inputs,.sj-home .plans { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(12px,1.3vw,20px) }
 .sj-home .inputs label { display: grid; gap: 10px; font-size: 14px; color: #525c65 }
@@ -210,14 +213,12 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .bar nav { left: 54%; font-size: 13px; gap: 21px }
   .sj-home .hero { min-height: 550px }
   .sj-home .heroArt { left: 75%; width: 48vw }
-  .sj-home h1 { font-size: 7.8vw }
+  .sj-home h1 { font-size: 6.1vw }
   .sj-home .lede { font-size: 16px; max-width: 20em }
   .sj-home .intro .btn { padding-inline: 16px; gap: 9px; min-height: 50px }
   .sj-home .actions { gap: 19px }
   .sj-home .intro .txt,.sj-home .intro .btn { font-size: 14px }
   .sj-home .storyGrid { grid-template-columns: 1fr 1.1fr; gap: 4% }
-  .sj-home .try { padding: 25px }
-  .sj-home .attempt i { font-size: 13px }
   .sj-home .chapter { gap: 9px; font-size: 15px }
   .sj-home .spot { min-height: 450px; grid-template-columns: 47% 53% }
   .sj-home .copy { padding-right: 7% }
@@ -266,9 +267,10 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .screen { height: min(78vw,350px); width: 100% }
   .sj-home .screen img { max-height: min(78vw,350px); border-radius: 11px }
   .sj-home .storyGrid { grid-template-columns: 100%; gap: 30px; margin-top: 9px }
-  .sj-home .try { padding: 26px 22px }
-  .sj-home .try p { font-size: 14px; min-height: 3em }
-  .sj-home .try .tiny { font-size: 12px }
+  .sj-home .groupFolder { padding: 26px clamp(16px,5vw,25px) }
+  .sj-home .groupFolder summary { padding-block: 18px }
+  .sj-home .groupFolder summary span { gap: 9px }
+  .sj-home .groupFolder p { font-size: 15px; margin: -2px 0 20px }
   .sj-home .pricingHead { gap: 22px; margin-bottom: 28px }
   .sj-home .period button { font-size: 14px; padding: 13px 16px }
   .sj-home .plans { grid-template-columns: 100%; gap: 21px }
@@ -308,8 +310,6 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .intro time { display: none }
   .sj-home .heroArt { width: 95vw }
   .sj-home .chapter { font-size: 12px }
-  .sj-home .try { padding: 24px 17px }
-  .sj-home .attempt i { font-size: 12px }
   .sj-home .inputs { grid-template-columns: 1fr }
   .sj-home .intro .txt,.sj-home .intro .btn { font-size: 13px }
 }
@@ -389,7 +389,8 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .labLine span:last-child { font-size: 11px }
 }
 @media(max-width:760px) {
-  .sj-home .intro .lede a { margin-inline: auto }
+  .sj-home .hero .intro .lede a { margin-inline: auto; padding-block: 6px }
+  .sj-home .intro .lede { margin-block: -6px }
   .sj-home .hero .lede { font-size: clamp(13.5px,3.8vw,17px) }
   .sj-home .chapter { padding: 15px 0; gap: 0; letter-spacing: -.031em; font-size: clamp(12px,3vw,16px) }
   .sj-home .chapters { grid-template-columns: 1.15fr 1.08fr .92fr .83fr 1.22fr }
@@ -476,7 +477,7 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
 @media (max-width:760px) {
   .sj-home .brand { font-size: 17px; gap: 8px }
   .sj-home .mark { width: 34px; height: 34px }
-  .sj-home h1 { font-size: min(14.4vw,82px) }
+  .sj-home h1 { font-size: min(11.25vw,77px) }
   .sj-home .bar nav.open { max-height: calc(100dvh - 60px); overflow-y: auto }
 }
 @media (max-width:359px) {
@@ -497,3 +498,10 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
 body:has(.sj-home) button.support-chat-scope > svg {
   color: #fff;
 }
+
+.sj-home .lessonSample { border: 0; width: 100%; margin-bottom: 18px }
+.sj-home .lessonSample summary { color: var(--c); justify-content: flex-start; gap: 8px; padding: 8px 0; font-size: clamp(15px,1.22vw,19px); line-height: 1.4 }
+.sj-home .lessonSample summary:hover { color: white }
+.sj-home .lessonSample details { border-color: #ffffff30 }
+.sj-home .lessonSample p { font-size: clamp(15px,1.12vw,18px); margin: 8px 0 16px; max-width: 40em; color: #d3dae0 }
+.sj-home .lessonSample p strong { color: var(--white); font-weight: 650 }
