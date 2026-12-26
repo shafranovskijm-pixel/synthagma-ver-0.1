@@ -87,7 +87,7 @@ export interface EnrollmentSubmission {
   extra?: Record<string, string>;
 }
 
-export function instantFieldType(key: string) {
+export function instantFieldType(key: string): "text" | "email" | "phone" | null {
   if (key === "name" || key === "full_name") return "text";
   if (key === "email" || key === "phone") return key;
   return null;
