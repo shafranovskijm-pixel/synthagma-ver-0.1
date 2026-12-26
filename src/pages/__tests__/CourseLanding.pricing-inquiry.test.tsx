@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CourseLanding from "../CourseLanding";
 const m = vi.hoisted(() => ({ route: "11111111-1111-4111-8111-111111111111", actor: "22222222-2222-4222-8222-222222222222", coursePrice: 6000, pending: false, duplicate: false, loads: 0,
   insertResult: null as null | Promise<{ error: { code: string } | null }>, insert: vi.fn(), invoke: vi.fn(), info: vi.fn(), success: vi.fn(), error: vi.fn(), navigate: vi.fn() }));
-vi.mock("react-router-dom", () => ({ useParams: () => ({ courseId: m.route }), useNavigate: () => m.navigate }));
+vi.mock("react-router-dom", () => ({ useLocation: () => ({ hash: "" }), useParams: () => ({ courseId: m.route }), useNavigate: () => m.navigate }));
 vi.mock("react-helmet-async", () => ({ Helmet: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: m.actor } }) }));
 vi.mock("sonner", () => ({ toast: { info: m.info, success: m.success, error: m.error } }));
@@ -13,7 +13,7 @@ vi.mock("@/components/course-landing/LandingThemeProvider", () => ({ LandingThem
 vi.mock("@/components/course-landing/LandingPricingSection", () => ({ LandingPricingSection: ({ tiers, onSelectTier, selectedTierIndex }: any) => <div>{tiers.map((tier: any, index: number) => <button key={index} onClick={() => onSelectTier?.(index)} aria-pressed={selectedTierIndex === index}>Тариф {index + 1}</button>)}</div> }));
 vi.mock("@/components/course-landing/LandingCtaSection", () => ({ LandingCtaSection: ({ onSubmit, requestPending, requestJustSubmitted, selectedPricingLabel }: any) => requestPending
   ? <p>{requestJustSubmitted ? `Заявка принята: ${selectedPricingLabel}` : "Заявка уже отправлена"}</p>
-  : <button onClick={() => void onSubmit({ name: "QA Applicant", email: "contact@example.invalid", phone: "+70000000000", extra: { comment: "Вечером" } })}>Отправить заявку</button> }));
+  : <button onClick={() => void onSubmit({ consent: true, name: "QA Applicant", email: "contact@example.invalid", phone: "+70000000000", extra: { comment: "Вечером" } })}>Отправить заявку</button> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: m.invoke }, from: (table: string) => {
   const course = { id: m.route, title: "Synthetic course", organization_id: "33333333-3333-4333-8333-333333333333", price: m.coursePrice,
     landing_content: { sections_order: ["pricing", "cta"], pricing: { title: "Тарифы", tiers: [{ name: "Тариф", price: 6000 }, { name: "Тариф", price: 0 }, { name: "Тариф", price: 60000 }] }, enrollment: null } };
@@ -34,7 +34,7 @@ describe("selected public tariff stays a manual enrollment inquiry", () => {
     await screen.findByText(/Заявка принята:/);
     expect(m.insert).toHaveBeenCalledOnce(); const [table, row] = m.insert.mock.calls[0];
     expect(table).toBe("enrollment_requests"); expect(row.user_id).toBe("22222222-2222-4222-8222-222222222222"); expect(row.status).toBe("pending");
-    expect(row.extra_fields).toEqual({ comment: "Вечером", _sintagma_course_pricing: { v: 1, tier_index: 2, name: "Тариф", price: 60000, currency: "RUB" }, _sintagma_course_contact: { v: 1, name: "QA Applicant", email: "contact@example.invalid", phone: "+70000000000" } });
+    expect(row.extra_fields).toEqual({ _sintagma_course_consent: { v: 1, accepted: true, url: "/personal-data" }, comment: "Вечером", _sintagma_course_pricing: { v: 1, tier_index: 2, name: "Тариф", price: 60000, currency: "RUB" }, _sintagma_course_contact: { v: 1, name: "QA Applicant", email: "contact@example.invalid", phone: "+70000000000" } });
     expect(m.invoke.mock.calls.map(call => call[0])).toEqual(["notify-enrollment-request"]);
   });
   it("keeps the free choice pending and never auto-enrolls or starts a payment", async () => {

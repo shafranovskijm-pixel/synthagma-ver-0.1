@@ -23,7 +23,7 @@ serve(createEnrollmentRequestHandler({
     const { data, error } = await caller.auth.getUser();
     if (error || !data.user) return deny(401);
     const held = await billingHoldResponse(caller, data.user.id, enrollmentNotificationCors);
-    return held ?? { id: data.user.id, email: data.user.email,
+    return held ?? { id: data.user.id, email: data.user.email, emailConfirmedAt: data.user.email_confirmed_at,
       canManage: async (id: string) => value(await caller.rpc("can_access_organization", {
         _organization_id: id, _permission: "settings.write",
       })) === true,
@@ -36,7 +36,7 @@ serve(createEnrollmentRequestHandler({
     });
     return {
       pendingRequest: async (actorId, courseId, requestId) => {
-        let query = admin.from("enrollment_requests").select("id,user_id,course_id,status,extra_fields").eq("user_id", actorId).eq("course_id", courseId).eq("status", "pending");
+        let query = admin.from("enrollment_requests").select("id,user_id,course_id,status,extra_fields,created_at,resolved_at").eq("user_id", actorId).eq("course_id", courseId).eq("status", "pending");
         if (requestId) query = query.eq("id", requestId);
         return value(await query.maybeSingle());
       },
@@ -72,4 +72,5 @@ serve(createEnrollmentRequestHandler({
     };
   },
   organizationUrl: `${PLATFORM_CONTACTS.website}/organization`,
+  storageOrigin: Deno.env.get("SUPABASE_URL"),
 }));

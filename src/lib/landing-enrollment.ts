@@ -79,6 +79,48 @@ export const DEFAULT_ENROLLMENT_CONFIG: EnrollmentConfig = {
   notify_telegram: true,
 };
 
+export interface EnrollmentSubmission {
+  name: string;
+  email: string;
+  phone: string;
+  consent?: boolean;
+  extra?: Record<string, string>;
+}
+
+// The public instant endpoint always requires an email, a name and explicit consent.
+// Keep the editor's saved field definitions intact when filling in its minimum inputs.
+export function visibleEnrollmentFields(config: EnrollmentConfig): EnrollmentField[] {
+  if (config.mode !== "instant") return config.fields;
+  const fields = config.fields.map(field => {
+    if (field.key === "email") return { ...field, type: "email" as const, required: true };
+    if (field.key === "name" || field.key === "full_name") return { ...field, type: "text" as const, required: true };
+    return field;
+  });
+  if (!fields.some(f => f.key === "email")) fields.unshift(DEFAULT_ENROLLMENT_FIELDS[1]);
+  if (!fields.some(f => f.key === "name" || f.key === "full_name")) fields.unshift(DEFAULT_ENROLLMENT_FIELDS[0]);
+  return fields;
+}
+
+export type MaterialNotice = { message: string; url?: string };
+
+export function materialNotice(data: unknown, instant = false): MaterialNotice {
+  const delivery = (data as { lead_magnet?: { status?: unknown; material_url?: unknown } } | null)?.lead_magnet;
+  if (delivery?.status === "sent") return { message: "Письмо со ссылкой на материал передано почтовому сервису. Проверьте также папку «Спам»." };
+  if (delivery?.status === "already_attempted") return { message: "Повторное письмо не отправлялось. Если материала нет на почте, свяжитесь с учебным центром." };
+  if (delivery?.status === "unverified_email") {
+    const message = "В аккаунте нет подтверждённого адреса для отправки материала.";
+    try {
+      if (typeof delivery.material_url === "string") {
+        const url = new URL(delivery.material_url);
+        if (url.protocol === "https:" && !url.username && !url.password) return { message, url: url.href };
+      }
+    } catch { /* No link for a malformed response. */ }
+    return { message: message + " Запросите материал у учебного центра." };
+  }
+  if (instant && delivery?.status === "not_configured") return { message: "Повторная отправка материала не предусмотрена." };
+  return { message: "Отправку материала подтвердить не удалось. Если письмо не пришло, свяжитесь с учебным центром." };
+}
+
 /** Безопасное чтение конфига с дефолтами. */
 export function getEnrollmentConfig(landingContent: any): EnrollmentConfig {
   const raw = landingContent?.enrollment ?? {};
@@ -103,6 +145,8 @@ export function getEnrollmentConfig(landingContent: any): EnrollmentConfig {
 export function validateField(field: EnrollmentField, value: string): string | null {
   if (field.required && !value.trim()) return `Поле «${field.label}» обязательно`;
   if (!value) return null;
+  if (field.type === "select" && !field.options?.includes(value)) return "Выберите вариант из списка";
+  if (field.type === "checkbox" && value !== "true") return "Проверьте выбранное значение";
   if (field.type === "email") {
     const ok = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value);
     if (!ok) return "Неверный формат email (только латиница)";

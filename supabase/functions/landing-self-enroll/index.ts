@@ -72,14 +72,15 @@ serve(async (req) => {
 
     // ── Валидация ──────────────────────────────────────────────
     if (!body?.course_id || typeof body.course_id !== "string") return json({ error: "course_id required" }, 400);
-    if (!body?.full_name || body.full_name.trim().length < 2) return json({ error: "full_name required" }, 400);
+    if (typeof body?.full_name !== "string" || body.full_name.trim().length < 2) return json({ error: "full_name required" }, 400);
     if (body.full_name.length > 255) return json({ error: "full_name too long" }, 400);
 
     const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-    if (!body?.email || !emailRegex.test(body.email)) return json({ error: "Valid email required" }, 400);
+    if (typeof body?.email !== "string" || !emailRegex.test(body.email) || /\.(local|invalid|localhost)$/i.test(body.email)) return json({ error: "Valid email required" }, 400);
     if (body.email.length > 255) return json({ error: "email too long" }, 400);
 
-    if (!body?.consent) return json({ error: "Согласие на обработку персональных данных обязательно" }, 400);
+    if (body?.consent !== true) return json({ error: "Согласие на обработку персональных данных обязательно" }, 400);
+    if (body.phone != null && (typeof body.phone !== "string" || body.phone.length > 80 || body.phone.replace(/\D/g, "").length < 7)) return json({ error: "Invalid phone" }, 400);
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -103,6 +104,18 @@ serve(async (req) => {
     if (mode !== "instant") {
       return json({ error: "Самозачисление для этого курса не включено" }, 403);
     }
+    const form: Record<string, unknown> = { ...(body.extra ?? {}), email: body.email,
+      full_name: body.full_name, name: body.full_name, phone: body.phone };
+    for (const field of Array.isArray(enrollmentCfg.fields) ? enrollmentCfg.fields : []) {
+      if (!field || typeof field.key !== "string") return json({ error: "Invalid field" }, 400);
+      const v = Object.hasOwn(form, field.key) ? form[field.key] : undefined;
+      if (field.required && (typeof v !== "string" || !v.trim())) return json({ error: "Missing required field" }, 400);
+      if (v == null || v === "") continue;
+      if (typeof v !== "string" || v.length > 255 || (field.type === "select" && (!Array.isArray(field.options) || !field.options.includes(v)))
+        || (field.type === "checkbox" && v !== "true") || (field.type === "email" && !emailRegex.test(v))
+        || (field.type === "phone" && v.replace(/\D/g, "").length < 7)
+        || (field.type === "inn" && ![10,12].includes(v.replace(/\D/g, "").length))) return json({ error: "Invalid form field" }, 400);
+    }
     const studentGroupId: string | null = enrollmentCfg.student_group_id ?? null;
     const sendEmail: boolean = enrollmentCfg.send_credentials_email !== false;
 
@@ -115,26 +128,41 @@ serve(async (req) => {
 
     // ── Existing profile in same org → idempotent, no new slot ──
     const normalizedEmail = body.email.trim().toLowerCase();
-    const { data: existingProfile } = await admin
+    const findProfile = () => admin
       .from("profiles")
       .select("user_id, organization_id, archived_at")
-      .eq("email", normalizedEmail)
+      .ilike("email", normalizedEmail.replace(/[%_]/g, "\\$&"))
       .eq("organization_id", course.organization_id)
       .maybeSingle();
+    const { data: existingProfile, error: profileError } = await findProfile();
+    if (profileError) return json({ error: "profile_unconfirmed", recovery_required: true }, 503);
 
-    // Do NOT reveal PII to anonymous callers: no login/password returned
-    // for existing accounts; just proceed to enroll them silently.
+    // An email entered by a visitor cannot authorize a change to an existing account.
     let userId: string;
     let createdNew = false;
     let login = "";
     let password = "";
 
     if (existingProfile) {
-      if (existingProfile.archived_at) {
-        return json({ error: "Ваша учётная запись отключена. Обратитесь к администратору школы." }, 403);
+      const jwt = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+      const auth = jwt ? await admin.auth.getUser(jwt) : null;
+      if (!auth || auth.error || !auth.data.user || auth.data.user.id !== existingProfile.user_id) {
+        return json({ code: "SIGN_IN_REQUIRED", error: "Войдите как ученик, чтобы продолжить." }, 401);
       }
+      const role = await admin.from("user_roles").select("role").eq("user_id", existingProfile.user_id).eq("role", "student").maybeSingle();
+      if (role.error || role.data?.role !== "student" || existingProfile.archived_at || existingProfile.organization_id !== course.organization_id)
+        return json({ error: "Запись недоступна. Обратитесь в учебный центр." }, 403);
       userId = existingProfile.user_id;
     } else {
+      // The email column has no unique constraint. Reserve once per centre before
+      // creating any Auth identity. Never persist the contact in the claim key.
+      const day = new Date().toISOString().slice(0, 10);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(course.organization_id + ":" + normalizedEmail));
+      const fingerprint = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+      const reservation = await admin.rpc("claim_notification_dedup", { _key: "landing-profile:v1:" + day + ":" + fingerprint });
+      if (reservation.error || reservation.data !== true) return json({ error: "registration_unconfirmed", recovery_required: true }, 409);
+      const second = await findProfile();
+      if (second.error || second.data) return json({ error: "registration_unconfirmed", recovery_required: true }, 409);
       // Creating a personal file never consumes a monthly assignment slot.
 
       // Create auth-user
@@ -178,7 +206,7 @@ serve(async (req) => {
         const confirmed = await confirmStudentCapacityClaim(async () => {
           const { data: claimed, error: readError } = await admin.from("profiles")
             .select("user_id, organization_id, archived_at").eq("user_id", userId).maybeSingle();
-          return !readError && claimed?.organization_id === course.organization_id && !claimed.archived_at;
+          return !readError && !!claimed && claimed.organization_id === course.organization_id && !claimed.archived_at;
         });
         if (confirmed) {
           claim = { success: true, is_existing: false };
@@ -255,6 +283,10 @@ serve(async (req) => {
       }
     }
 
+    // Only the request that actually inserted the enrollment may send mail or notify the centre.
+    if (!enrolled) return json({ ok: true, created_new: createdNew, enrolled: false, email_sent: false,
+      lead_magnet: { status: "already_attempted" }, message: "Запись уже существует." });
+
     // ── Согласие на ПД ─────────────────────────────────────────
     try {
       await admin.from("student_consents").insert({
@@ -276,7 +308,7 @@ serve(async (req) => {
     let emailSent = false;
     if (createdNew && sendEmail) {
       try {
-        const { error: mailErr } = await admin.functions.invoke("send-credentials", {
+        const { data: mail, error: mailErr } = await admin.functions.invoke("send-credentials", {
           body: {
             email: body.email,
             full_name: body.full_name,
@@ -286,30 +318,31 @@ serve(async (req) => {
             course_id: course.id,
           },
         });
-        if (!mailErr) emailSent = true;
-        else console.warn("send-credentials err:", mailErr);
-      } catch (e) {
-        console.warn("send-credentials invoke err:", e);
+        emailSent = !mailErr && mail?.success === true;
+      } catch {
+        emailSent = false;
       }
     }
 
     // ── Лид-магнит (PDF) на email — best-effort ───────────────
     const leadMagnetUrl: string | undefined = enrollmentCfg.lead_magnet_url;
     const leadMagnetLabel: string | undefined = enrollmentCfg.lead_magnet_label;
+    let materialStatus = "not_configured";
     if (leadMagnetUrl) {
+      materialStatus = "unknown";
       try {
-        await admin.functions.invoke("send-lead-magnet", {
+        const result = await admin.functions.invoke("send-lead-magnet", {
           body: {
-            email: body.email,
+            email: normalizedEmail,
             full_name: body.full_name,
+            organization_id: course.organization_id,
             organization_name: (orgData as any)?.name ?? "Школа",
             file_url: leadMagnetUrl,
             file_label: leadMagnetLabel ?? "Подарок",
           },
         });
-      } catch (e) {
-        console.warn("send-lead-magnet invoke err:", e);
-      }
+        if (!result.error && result.data?.ok === true && !result.data?.skipped) materialStatus = "sent";
+      } catch { /* No retry after an uncertain delivery. */ }
     }
 
     // ── Telegram-уведомление организации — best-effort ────────
@@ -346,9 +379,8 @@ serve(async (req) => {
       created_new: createdNew,
       enrolled,
       email_sent: emailSent,
-      message: createdNew
-        ? "Вы успешно зарегистрированы и зачислены на курс. Логин и пароль отправлены на почту."
-        : "Вы зачислены на курс. Войдите под существующей учётной записью.",
+      lead_magnet: { status: materialStatus },
+      message: "Вы зачислены на курс.",
     });
   } catch (e: any) {
     console.error("landing-self-enroll error:", e);

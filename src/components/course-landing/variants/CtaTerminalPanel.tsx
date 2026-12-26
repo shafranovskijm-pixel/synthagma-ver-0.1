@@ -15,6 +15,7 @@ interface Props {
   onSubtitleChange?: (v: string) => void;
   onSubmit?: (data: { name: string; email: string; phone: string }) => Promise<void>;
   isEnrolled?: boolean;
+  formSlot?: React.ReactNode;
   price?: number;
 }
 
@@ -23,7 +24,7 @@ interface Props {
  * кнопкой `> ./apply.sh`. Тёмный фон, моноширинный шрифт, неон. Для Lab.
  */
 export function CtaTerminalPanel({
-  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled,
+  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled, formSlot,
 }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -82,7 +83,15 @@ export function CtaTerminalPanel({
             )
           )}
 
-          {!isEditing && !isEnrolled && (
+          {!isEditing && !isEnrolled && (formSlot != null ? (
+            <div className="text-cyan-100 [--primary:188_86%_53%] [--primary-foreground:0_0%_4%] [&_label]:text-cyan-200
+              [&_input]:rounded-none [&_input]:bg-black/50 [&_input]:border-cyan-500/40 [&_input]:text-cyan-100
+              [&_input]:placeholder:text-zinc-400 [&_select]:bg-zinc-950 [&_select]:text-cyan-100 [&_button[type=submit]]:rounded-none
+              [&_button[type=submit]]:font-bold [&_button[type=submit]]:h-auto [&_button[type=submit]]:min-h-11
+              [&_button[type=submit]]:whitespace-normal [&_button[type=submit]]:px-3">
+              {formSlot}
+            </div>
+          ) : (
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label className="text-xs text-cyan-400 mb-1 block">--name</label>
@@ -106,7 +115,7 @@ export function CtaTerminalPanel({
                 {submitting ? <SigmaSpinner /> : "$ ./apply.sh --confirm"}
               </Button>
             </form>
-          )}
+          ))}
 
           {isEditing && (
             <div className="space-y-3 opacity-50 pointer-events-none">

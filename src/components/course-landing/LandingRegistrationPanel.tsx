@@ -74,7 +74,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
         <SheetHeader>
           <SheetTitle>Регистрация на лендинге</SheetTitle>
           <SheetDescription>
-            Настройте, как ученики попадают на курс через форму CTA. Можно оставить заявку на менеджера или сразу зачислять и слать пароль на почту.
+            Выберите, что произойдёт при отправке формы. Закройте эту панель и нажмите «Сохранить» в редакторе страницы курса.
           </SheetDescription>
         </SheetHeader>
 
@@ -87,6 +87,7 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={cfg.mode === m}
                   onClick={() => update("mode", m)}
                   className={cn(
                     "w-full text-left p-3 rounded-md border transition-colors",
@@ -99,8 +100,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
                     {m === "payment" && "Только после оплаты"}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    {m === "request" && "Создаётся заявка, менеджер подтверждает вручную."}
-                    {m === "instant" && "Ученик сразу создаётся и зачисляется. Логин/пароль на email."}
+                    {m === "request" && "Ученик входит в аккаунт и отправляет заявку. До решения менеджера зачисления нет. Уведомления центра настраиваются отдельно."}
+                    {m === "instant" && "Запись сразу на курс без заявки менеджеру. Для существующего профиля нужен вход ученика."}
                     {m === "payment" && "Зачисление после успешной оплаты через платёжный шлюз."}
                   </div>
                 </button>
@@ -198,11 +199,11 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
             <label className="flex items-center justify-between gap-3 p-3 border rounded-md">
               <div>
                 <div className="text-sm font-medium">Согласие на обработку ПД</div>
-                <div className="text-xs text-muted-foreground">Чекбокс обязателен по 152-ФЗ</div>
+                <div className="text-xs text-muted-foreground">{cfg.mode === "instant" ? "Для мгновенной записи согласие обязательно." : "Ученик подтверждает согласие перед отправкой формы."}</div>
               </div>
-              <Switch checked={cfg.consent_required} onCheckedChange={(v) => update("consent_required", v)} />
+              <Switch disabled={cfg.mode === "instant"} checked={cfg.mode === "instant" || cfg.consent_required} onCheckedChange={(v) => update("consent_required", v)} />
             </label>
-            {cfg.consent_required && (
+            {(cfg.mode === "instant" || cfg.consent_required) && (
               <Input
                 placeholder="Ссылка на политику ПД"
                 value={cfg.consent_url ?? ""}
@@ -215,7 +216,9 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
           <div className="space-y-2 rounded-md border p-3 bg-muted/20">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Лид-магнит (PDF/файл)</Label>
             <p className="text-xs text-muted-foreground">
-              Высылается на email сразу после сабмита формы. Например, чек-лист или памятка для стимулирования регистрации.
+              {cfg.mode === "request" ? "После сохранения новой заявки ссылка отправляется на подтверждённую почту аккаунта ученика. Если её нет, ученик сможет открыть доступный материал на странице подтверждения."
+                : cfg.mode === "instant" ? "При новом зачислении ссылка отправляется на почту из формы. Повторное открытие курса не отправляет письмо."
+                : "Отправка материала в этом режиме не предусмотрена."}
             </p>
             <LeadMagnetUploader
               organizationId={organizationId}
@@ -236,7 +239,8 @@ export function LandingRegistrationPanel({ open, onOpenChange, organizationId, c
 
           {/* Success */}
           <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-wide text-muted-foreground">Успешный сабмит</Label>
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">После мгновенного зачисления</Label>
+            {cfg.mode === "request" && <p className="text-xs text-muted-foreground">При заявке менеджеру ученик останется на странице и увидит статус заявки.</p>}
             <Input
               placeholder="Сообщение после отправки"
               value={cfg.success_message ?? ""}

@@ -15,6 +15,7 @@ interface Props {
   onSubtitleChange?: (v: string) => void;
   onSubmit?: (data: { name: string; email: string; phone: string }) => Promise<void>;
   isEnrolled?: boolean;
+  formSlot?: React.ReactNode;
   price?: number;
 }
 
@@ -23,7 +24,7 @@ interface Props {
  * округлой кнопкой и серифным заголовком. Для Beauty.
  */
 export function CtaBeautyBanner({
-  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled,
+  title, subtitle, accentColor, isEditing, onTitleChange, onSubtitleChange, onSubmit, isEnrolled, formSlot,
 }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -69,7 +70,15 @@ export function CtaBeautyBanner({
             subtitle && <p className="text-muted-foreground mb-7 text-center">{subtitle}</p>
           )}
 
-          {!isEditing && !isEnrolled && (
+          {!isEditing && !isEnrolled && (formSlot != null ? (
+            <div className="max-w-sm mx-auto text-left text-zinc-900 [&_label]:text-zinc-700
+              [&_input]:rounded-full [&_input]:bg-white/90 [&_input]:border-pink-200 [&_input:focus-visible]:ring-pink-300
+              [&_button[type=submit]]:rounded-full [&_button[type=submit]]:shadow-lg
+              [&_button[type=submit]]:font-bold [&_button[type=submit]]:h-auto [&_button[type=submit]]:min-h-11
+              [&_button[type=submit]]:whitespace-normal [&_button[type=submit]]:px-3">
+              {formSlot}
+            </div>
+          ) : (
             <form onSubmit={handleSubmit} className="space-y-3 max-w-sm mx-auto">
               <Input className="rounded-full bg-white/90 border-pink-200 focus-visible:ring-pink-300"
                 placeholder="Ваше имя" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -84,7 +93,7 @@ export function CtaBeautyBanner({
                 {submitting ? <SigmaSpinner /> : "Записаться 💖"}
               </Button>
             </form>
-          )}
+          ))}
 
           {isEditing && (
             <div className="space-y-3 max-w-sm mx-auto opacity-50 pointer-events-none">

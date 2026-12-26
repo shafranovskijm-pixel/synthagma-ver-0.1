@@ -265,3 +265,230 @@ test("pre-existing dispatch and ambiguous reservations do not produce a new deli
   assert.equal((await f.invoke()).status, 503);
   assert.equal(f.written("claim").length, 0); assert.equal(f.written("email").length, 0);
 });
+
+const saved = { course_id: COURSE, request_id: REQUEST };
+const verified = { id: ACTOR, email: "applicant@example.ru", emailConfirmedAt: "2020-01-02T03:04:05Z" };
+const materialKey = "enrollment-request-material:v1:" + REQUEST;
+const publicFile = "https://files.example.ru/docs/intro.pdf?section=1&lang=ru";
+const storage = "https://currentproject.supabase.co";
+const objectPath = "/object/public/course-files/lead-magnets/" + ORG + "/123-intro.pdf";
+const publicStorage = storage + "/storage/v1" + objectPath;
+const publicProxy = "https://api.xn--80aaiswd0ak.xn--p1ai/sb-storage" + objectPath;
+
+function withMaterial(url = publicFile, mode = "request") {
+  const f = setup();
+  f.requests.value!.created_at = new Date(Date.now() - 1000).toISOString();
+  f.requests.value!.resolved_at = null;
+  f.requests.value!.extra_fields = { [CONTACT_KEY]: { v: 1, name: "Из формы", phone: "777", email: "contact@example.ru" } };
+  f.course.landing_content = { enrollment: { mode, lead_magnet_url: url, lead_magnet_label: "Памятка & инструкция" } };
+  f.deps.storageOrigin = storage;
+  f.deps.authorize = async () => verified;
+  const emails = () => f.written("email").map(e => e.value as { to: string; subject: string; html: string });
+  return { ...f, emails, materials: () => emails().filter(item => item.to === verified.email) };
+}
+
+test("a fresh saved landing request sends the server link only to its confirmed owner, without enrolling", async () => {
+  const f = withMaterial();
+  f.course.title = "Пример <b> & проверка";
+  const response = await f.invoke({ ...saved, email: "other@example.ru", file_url: "https://forged.example.ru",
+    email_confirmed_at: "2020-01-01", file_label: "fake", to: "other@example.ru" });
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(result.request_saved, true);
+  assert.equal(result.notification_warning, false);
+  assert.deepEqual(result.lead_magnet, { status: "sent" });
+  assert.deepEqual(Object.keys(result.channels).sort(), ["chat", "email", "platform", "telegram"]);
+  assert.doesNotMatch(JSON.stringify(result), /@|https?:|example\.ru|Памятка/);
+  assert.equal(f.requests.value!.status, "pending");
+  assert.deepEqual(f.emails().map(m => m.to), ["owner@example.ru", verified.email]);
+  const [message] = f.materials();
+  assert.match(message.html, /Пример &lt;b&gt; &amp; проверка/);
+  assert.match(message.html, /Памятка &amp; инструкция/);
+  assert.ok(message.html.includes('href="https://files.example.ru/docs/intro.pdf?section=1&amp;lang=ru"'));
+  assert.match(message.html, /не подтверждает зачисление или оплату/);
+  assert.doesNotMatch(message.html, /forged|fake|777|@|organization|пароль/i);
+  assert.equal(f.claims.has(materialKey), true);
+  assert.equal(f.claims.size, 5);
+  assert.ok(f.events.findIndex(e => e.value === materialKey) < f.events.findIndex(e => e.value === message));
+});
+
+test("both manager switches and Telegram can be off without disabling the applicant's material", async () => {
+  const f = withMaterial();
+  f.organization.telegram_notify_enabled = false;
+  f.store.settings = async () => ({ organization_id: ORG, email_enabled: false, platform_enabled: false, recipient_email: null });
+  const result = await (await f.invoke(saved)).json();
+  assert.equal(result.channels.email.status, "disabled");
+  assert.equal(result.channels.platform.status, "disabled");
+  assert.equal(result.channels.telegram.status, "not_configured");
+  assert.equal(result.channels.chat.status, "sent");
+  assert.equal(result.notification_warning, false);
+  assert.equal(result.lead_magnet.status, "sent");
+  assert.deepEqual(f.emails().map(m => m.to), [verified.email]);
+  assert.equal(f.written("telegram").length + f.written("platform").length, 0);
+});
+
+test("unavailable manager preferences do not route manager messages to the applicant", async () => {
+  const f = withMaterial();
+  f.store.settings = async () => { throw Error("unavailable"); };
+  const result = await (await f.invoke(saved)).json();
+  assert.equal(result.notification_warning, true);
+  assert.equal(result.lead_magnet.status, "sent");
+  assert.equal(f.emails().length, 1);
+  assert.doesNotMatch(f.materials()[0].html, /организац|заявки на курс|contact@|777/);
+});
+
+test("legacy selectors, empty settings, instant and payment do not send a request material", async () => {
+  for (const [mode, url, explicit] of [
+    ["request", publicFile, false], ["request", "", true], ["instant", publicFile, true], ["payment", publicFile, true],
+  ] as const) {
+    const f = withMaterial(url, mode);
+    const result = await (await f.invoke(explicit ? saved : { course_id: COURSE })).json();
+    assert.equal(result.lead_magnet.status, "not_configured");
+    assert.equal(f.claims.has(materialKey), false);
+    assert.deepEqual(f.emails().map(m => m.to), ["owner@example.ru"]);
+  }
+});
+
+test("a missing, stale, future or resolved row never produces a new material", async () => {
+  for (const patch of [
+    { created_at: undefined }, { created_at: "invalid" }, { created_at: new Date(Date.now() - 901_000).toISOString() },
+    { created_at: new Date(Date.now() + 60_000).toISOString() }, { resolved_at: new Date().toISOString() },
+  ]) {
+    const f = withMaterial();
+    Object.assign(f.requests.value!, patch);
+    const result = await (await f.invoke(saved)).json();
+    assert.equal(result.lead_magnet.status, "failed");
+    assert.equal(f.claims.has(materialKey), false);
+    assert.equal(f.materials().length, 0);
+  }
+  const f = withMaterial();
+  f.requests.value = null;
+  assert.equal((await f.invoke(saved)).status, 404);
+  assert.equal(f.emails().length, 0);
+});
+
+test("rechecks the pending owner after the centre is notified and before reserving material", async () => {
+  for (const patch of [{ user_id: FOREIGN }, { course_id: FOREIGN }, { status: "approved" }, { id: FOREIGN }]) {
+    const f = withMaterial();
+    f.store.telegram = async () => {
+      f.requests.value = { ...f.requests.value!, ...patch };
+      return { success: true };
+    };
+    const result = await (await f.invoke(saved)).json();
+    assert.equal(result.notification_warning, false);
+    assert.equal(result.lead_magnet.status, "failed");
+    assert.equal(f.claims.has(materialKey), false);
+    assert.equal(f.materials().length, 0);
+  }
+});
+
+test("requires an Auth-confirmed, deliverable email even if the form and profile contain another mailbox", async () => {
+  for (const patch of [
+    { email: null }, { emailConfirmedAt: null }, { emailConfirmedAt: "invalid" }, { email: "qa@student.local" },
+    { email: "qa@sales.sintagma.local" }, { email: "qa@example.com" }, { email: "qa@dev.example.invalid" },
+    { email: "qa@example.test" }, { email: "qa@intranet.localhost" }, { email: "qa@127.0.0.1" },
+    { email: "qa@example.ru\r\nBcc: other@example.ru" }, { email: "a@example.ru,b@example.ru" },
+  ]) {
+    const f = withMaterial();
+    f.deps.authorize = async () => ({ ...verified, ...patch });
+    const result = await (await f.invoke({ ...saved, email: verified.email, emailConfirmedAt: verified.emailConfirmedAt })).json();
+    assert.equal(result.notification_warning, false);
+    assert.deepEqual(result.lead_magnet, { status: "unverified_email", material_url: publicFile });
+    assert.equal(f.claims.has(materialKey), false);
+    assert.deepEqual(f.emails().map(m => m.to), ["owner@example.ru"]);
+  }
+});
+
+test("the public fallback is scoped to the authenticated fresh owner and never exposed in other replies", async () => {
+  const setupLocal = (url = publicStorage) => {
+    const f = withMaterial(url);
+    f.deps.authorize = async () => ({ ...verified, email: "qa@student.local" });
+    return f;
+  };
+  const f = setupLocal();
+  const response = await f.invoke({ ...saved, material_url: "https://forged.example.ru" });
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual((await response.json()).lead_magnet, { status: "unverified_email", material_url: publicProxy });
+  assert.deepEqual((await (await f.invoke(saved)).json()).lead_magnet, { status: "already_attempted" });
+  assert.doesNotMatch(JSON.stringify(f.events), /lead-magnets|forged\.example/);
+  for (const bad of [publicStorage.replace(ORG, FOREIGN), publicStorage.replace("/public/", "/sign/") + "?token=secret"]) {
+    const denied = setupLocal(bad);
+    assert.deepEqual((await (await denied.invoke(saved)).json()).lead_magnet, { status: "failed" });
+  }
+  for (const patch of [{ user_id: FOREIGN }, { status: "approved" }, { id: FOREIGN }, { course_id: FOREIGN }]) {
+    const changed = setupLocal();
+    changed.store.telegram = async () => {
+      changed.requests.value = { ...changed.requests.value!, ...patch };
+      return { success: true };
+    };
+    assert.deepEqual((await (await changed.invoke(saved)).json()).lead_magnet, { status: "failed" });
+    assert.deepEqual(changed.emails().map(m => m.to), ["owner@example.ru"]);
+  }
+  const stale = setupLocal();
+  stale.requests.value!.created_at = new Date(Date.now() - 901_000).toISOString();
+  assert.deepEqual((await (await stale.invoke(saved)).json()).lead_magnet, { status: "failed" });
+});
+
+test("the current project's own public lead-magnets object uses the platform's public storage route", async () => {
+  for (const url of [publicStorage, publicProxy]) {
+    const f = withMaterial(url);
+    assert.equal((await (await f.invoke(saved)).json()).lead_magnet.status, "sent");
+    assert.ok(f.materials()[0].html.includes('href="' + publicProxy + '"'));
+  }
+});
+
+test("rejects private, foreign, internal, relative and malformed links without affecting the centre", async () => {
+  for (const url of [
+    "javascript:alert(1)", "data:text/html,hi", "http://files.example.ru", "//files.example.ru", "/relative",
+    "https://login:password@files.example.ru", "https://@files.example.ru", "https://internal", "https://host.local",
+    "https://127.0.0.1", "https://[::1]/file", "https://intranet.internal/abc", "https://files.example.ru/?access_token=secret",
+    "https://files.example.ru/\r\ninvalid", publicStorage.replace(ORG, FOREIGN), publicProxy.replace(ORG, FOREIGN),
+    publicStorage.replace("currentproject", "otherproject"), publicStorage.replace("public", "authenticated"),
+    publicStorage.replace("public", "sign") + "?token=secret", publicStorage.replace("123-intro", "%2e%2e%2fother"),
+    publicStorage.replace("lead-magnets", "lessons"), publicStorage.replace("/123-intro", "/extra/../123-intro"),
+    publicStorage.replace(".pdf", ".html"), publicStorage + "?download=other", publicProxy + "#query",
+  ]) {
+    const f = withMaterial(url);
+    const result = await (await f.invoke(saved)).json();
+    assert.equal(result.lead_magnet.status, "failed", url);
+    assert.equal(result.notification_warning, false);
+    assert.equal(f.claims.has(materialKey), false);
+    assert.equal(f.materials().length, 0);
+    assert.doesNotMatch(JSON.stringify(result), /https?:|secret|password/);
+  }
+});
+
+test("a previous dispatch or concurrent caller cannot send the gift twice, even after an address change", async () => {
+  const prior = withMaterial();
+  prior.store.reserve = async () => false;
+  assert.equal((await (await prior.invoke(saved)).json()).lead_magnet.status, "already_attempted");
+  assert.equal(prior.emails().length, 0);
+  const f = withMaterial();
+  const results = await Promise.all([f.invoke(saved), f.invoke(saved), f.invoke(saved)]);
+  assert.deepEqual((await Promise.all(results.map(async r => (await r.json()).lead_magnet.status))).sort(),
+    ["already_attempted", "already_attempted", "sent"]);
+  f.deps.authorize = async () => ({ ...verified, email: "second@example.ru" });
+  await f.invoke(saved);
+  assert.deepEqual(f.emails().map(m => m.to), ["owner@example.ru", verified.email]);
+});
+
+test("only a positive material claim allows SMTP; a lost SMTP response stays unknown without retry", async () => {
+  for (const claim of [false, null, "true", true]) {
+    const f = withMaterial();
+    const original = f.store.claim;
+    f.store.claim = key => key === materialKey ? Promise.resolve(claim) : original(key);
+    const email = f.store.email;
+    let attempts = 0;
+    f.store.email = async message => {
+      if (message.to !== verified.email) return email(message);
+      attempts++;
+      throw new Error("sensitive transport details");
+    };
+    const result = await (await f.invoke(saved)).json();
+    assert.equal(result.notification_warning, false);
+    assert.equal(result.lead_magnet.status, claim === true ? "unknown" : claim === false ? "already_attempted" : "failed");
+    assert.doesNotMatch(JSON.stringify(result), /sensitive|@/);
+    await f.invoke(saved);
+    assert.equal(attempts, Number(claim === true));
+  }
+});

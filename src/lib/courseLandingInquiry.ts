@@ -12,7 +12,11 @@ export interface CoursePricingIntent {
 export interface CourseContactIntent { v: 1; name: string; email: string; phone: string }
 export interface CoursePricingChoice { index: number; name: string; price: number }
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const text = (value: unknown, max: number): value is string => typeof value === "string" && value.length <= max && !/[\u0000-\u001f\u007f<>]/.test(value);
+const text = (value: unknown, max: number): value is string => typeof value === "string" && value.length <= max &&
+  !/[<>]/.test(value) && !Array.from(value).some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127);
+export function validCourseContact(contact: { name: string; email: string; phone: string }): boolean {
+  return text(contact.name, 200) && text(contact.email, 254) && text(contact.phone, 80);
+}
 const price = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
 export function coursePricingChoices(tiers: unknown): CoursePricingChoice[] {
@@ -51,10 +55,10 @@ export function courseInquiryExtra(extra: unknown, selected: CoursePricingIntent
   contact?: { name: string; email: string; phone: string }): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   if (record(extra)) for (const [key, value] of Object.entries(extra)) {
-    if (![COURSE_PRICING_INTENT_KEY, COURSE_CONTACT_INTENT_KEY, "__proto__", "constructor", "prototype"].includes(key)) result[key] = value;
+    if (![COURSE_PRICING_INTENT_KEY, COURSE_CONTACT_INTENT_KEY, "_sintagma_course_consent", "__proto__", "constructor", "prototype"].includes(key)) result[key] = value;
   }
   if (selected) result[COURSE_PRICING_INTENT_KEY] = { ...selected };
-  if (contact && text(contact.name, 200) && text(contact.email, 254) && text(contact.phone, 80)) {
+  if (contact && validCourseContact(contact)) {
     result[COURSE_CONTACT_INTENT_KEY] = { v: 1, name: contact.name.trim(), email: contact.email.trim(), phone: contact.phone.trim() };
   }
   return result;
