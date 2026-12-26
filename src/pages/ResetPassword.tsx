@@ -159,7 +159,7 @@ const ResetPassword = () => {
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2">
               <p className="text-destructive font-medium">Ссылка для сброса устарела</p>
               <p className="text-muted-foreground">Запросите новую ссылку для восстановления пароля.</p>
-              <Link to="/forgot-password" className="inline-flex text-primary hover:underline">
+              <Link to="/login?recovery=1" className="inline-flex text-primary hover:underline">
                 Запросить новую ссылку
               </Link>
             </div>

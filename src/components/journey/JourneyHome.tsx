@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Footer } from "@/components/landing/Footer";
+import { JourneyFooter } from "./JourneyFooter";
 import { ScrollToTop } from "@/components/ui/ScrollToTop";
 import { Icon, Icons } from "./Icons";
 import { JourneyCount, JourneyDemo, useJourneyCatalog } from "./JourneyDemo";
@@ -122,24 +122,16 @@ export function JourneyHome() {
           <JourneyPricing />
           <section className="contact wrap">
             <div>
-              <h2 className="font-display">Покажем на&nbsp;вашей программе</h2>
-              <p>Разберём путь одной группы и&nbsp;покажем, как оформить нужные вашему центру документы.</p>
+              <h2 className="font-display">Покажем на&nbsp;вашей<br /><span>программе.</span></h2>
+              <p>Пройдём с вами весь путь группы от&nbsp;зачисления до&nbsp;выдачи документов.</p>
+              <Link className="btn" to="/demonstration">Запросить показ <Icon name="diagonal" /></Link>
             </div>
-            <Link className="btn" to="/demonstration">Запросить показ <Icon name="diagonal" /></Link>
+            <img src="/journey/sigma.png" width="1254" height="1254" alt="" loading="lazy" />
           </section>
-          <nav className="footer wrap" aria-label="Быстрые ссылки">
-            <Link to="/register-organization">Регистрация организации</Link>
-            <a href="#product">Возможности</a>
-            <Link to="/rostechnadzor-courses#catalog">Магазин курсов</Link>
-            <a href="#pricing">Тарифы</a>
-            <Link id="mobile-app" to="/install">Приложение</Link>
-            <Link to="/proposal/platform">Коммерческое предложение</Link>
-            <Link to="/documents/paid-plan-offer">Оферта</Link>
-          </nav>
         </main>
         <JourneyFilm ref={player} />
+        <JourneyFooter />
       </div>
-      <Footer />
       <div className="hidden md:block"><ScrollToTop /></div>
     </>
   );

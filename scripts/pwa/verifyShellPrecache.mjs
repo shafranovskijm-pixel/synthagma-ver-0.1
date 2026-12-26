@@ -20,6 +20,10 @@ const home = receipt.chunks.filter(chunk => /^assets\/Index-[\w-]+\.js$/.test(ch
 assert.equal(home.length, 1, 'Expected exactly one lazy Index entry for the home page');
 assert(receipt.chunks.some(chunk => chunk.dynamicImports.includes(home[0].file)), 'The home route must remain lazy');
 roots.add(home[0].file);
+const login = receipt.chunks.filter(chunk => /^assets\/Login-[\w-]+\.js$/.test(chunk.file));
+assert.equal(login.length, 1, 'Expected exactly one lazy Login entry');
+assert(receipt.chunks.some(chunk => chunk.dynamicImports.includes(login[0].file)), 'The login route must remain lazy');
+roots.add(login[0].file);
 const expectedFiles = new Set(['index.html', 'favicon.ico', 'pwa-192x192.png', 'pwa-512x512.png', 'sw-private-cache-cleanup.js']);
 const queue = [...roots], visited = new Set();
 while (queue.length) {
@@ -107,6 +111,17 @@ assert(privateRoute && staticRoute && lessonRoute, 'Private/static/public lesson
 assert.equal(staticRoute[1].options.plugins[0].options.maxEntries, 200);
 assert.equal(staticRoute[1].options.plugins[0].options.maxAgeSeconds, 7 * 24 * 60 * 60);
 assert.equal(lessonRoute[1].options.plugins[0].options.maxAgeSeconds, 30 * 24 * 60 * 60);
+const mimeGuard = staticRoute[1].options.plugins.find(plugin => plugin.cacheWillUpdate && plugin.cachedResponseWillBeUsed);
+assert(mimeGuard, 'Expected a serialized script/style guard on the runtime static cache');
+for (const [ext, mime] of [['js', 'text/javascript'], ['css', 'text/css']]) {
+  const request = new Request(origin + '/assets/old-12345678.' + ext);
+  const html = new Response('<html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  const asset = new Response('', { headers: { 'Content-Type': mime + '; charset=utf-8' } });
+  assert.equal(await mimeGuard.cacheWillUpdate({ request, response: html }), null);
+  assert.equal(await mimeGuard.cachedResponseWillBeUsed({ request, cachedResponse: html }), null);
+  assert.equal(await mimeGuard.cacheWillUpdate({ request, response: asset }), asset);
+  assert.equal(await mimeGuard.cachedResponseWillBeUsed({ request, cachedResponse: asset }), asset);
+}
 const lazyUrl = `${origin}/${receipt.excludedChunkFiles[0]}`;
 const request = new Request(lazyUrl);
 assert(staticRoute[0]({ url: new URL(lazyUrl), request }), 'Lazy public static must use existing on-demand CacheFirst');
@@ -128,7 +143,7 @@ guard({ request, respondWith() { publicIntercepted = true; }, stopImmediatePropa
 assert.equal(publicIntercepted, false);
 console.log(JSON.stringify({
   status: 'PASS_ACTUAL_BUILD_GRAPH_MANIFEST_AND_WORKER_REGISTRATION',
-  homeModule: home[0].file, recoveryBypassesShell: true,
+  homeModule: home[0].file, loginModule: login[0].file, staticMimeGuardPassed: true, recoveryBypassesShell: true,
   precacheEntries: manifest.length, precacheUniqueUrls: actual.size, knownIdenticalShellDuplicates: duplicateShellEntries,
   precacheBytes: [...actual].reduce((sum, name) => sum + statSync(file(name)).size, 0),
   shellJsChunks: includedJs.length, shellJsBytes: includedJs.reduce((sum, chunk) => sum + chunk.bytes, 0),

@@ -10,6 +10,7 @@ import { excludeAndroidDownloads } from "./scripts/rustore/exclude-android-downl
 import { privateCleanupWorkerSource, runtimeRequestMatcher } from "./src/lib/pwa/privateCachePolicy";
 import { preservePreviousHome } from "./scripts/pwa/previousHome";
 import { createShellPrecache } from "./scripts/pwa/shellPrecache";
+import { staticMimePlugin } from "./scripts/pwa/staticMime";
 import { rtnEnergyCompiledAssets } from "./scripts/rtn/energy-compiled-assets";
 
 const pwaCacheVersion = "sintagma-1.0.82";
@@ -117,6 +118,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig & {
               // Match the course TTL; bounded eviction and build refresh still apply.
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 },
               cacheableResponse: { statuses: [200] },
+              plugins: [staticMimePlugin],
             },
           },
         ],

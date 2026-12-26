@@ -42,9 +42,8 @@ function page(branded: boolean) {
   </Routes></AuthProvider></MemoryRouter>);
 }
 async function submit(branded: boolean) {
-  await screen.findByRole('tab', { name: 'По email' });
-  if (branded) fireEvent.mouseDown(screen.getByRole('tab', { name: 'По email' }), { button: 0, ctrlKey: false });
-  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'qa@example.invalid' } });
+  if (branded) fireEvent.mouseDown(await screen.findByRole('tab', { name: 'По email' }), { button: 0, ctrlKey: false });
+  fireEvent.change(await screen.findByLabelText(branded ? 'Email' : 'Почта или логин'), { target: { value: 'qa@example.invalid' } });
   fireEvent.change(screen.getByLabelText('Пароль', { exact: true }), { target: { value: 'synthetic-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
 }
