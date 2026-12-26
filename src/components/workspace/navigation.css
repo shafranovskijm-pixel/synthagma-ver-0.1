@@ -3,6 +3,18 @@
   body:has([data-workspace-dock="organization"]) button.support-chat-scope.fixed {
     bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
+  /* The admin home has important controls at the right edge of cards.
+     Reserve the last slot of its dock for the existing help launcher. */
+  body:has(button.support-chat-scope.fixed) [data-workspace-dock="admin"] :is(.ds-dock, .admin-dock) {
+    padding-right: 58px;
+  }
+  body:has([data-workspace-dock="admin"]) button.support-chat-scope.fixed {
+    right: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  body:has([data-workspace-dock="admin"] .ds-open) button.support-chat-scope.fixed {
+    visibility: hidden;
+  }
 }
 body:has([data-workspace-dock]) button.support-chat-scope.fixed > svg {
   stroke: #fff;

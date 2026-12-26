@@ -10,6 +10,7 @@ import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { getStoredThemeId, getThemeById } from "@/constants/admin-themes";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
+import { AdminWorkspaceSidebar } from "./AdminWorkspaceSidebar";
 import type { DirectorTab } from "./director/directorWorkspace";
 
 export type AdminTabType =
@@ -44,7 +45,8 @@ interface NavItem {
   badge?: number;
 }
 
-interface AdminSidebarProps {
+export interface AdminSidebarProps {
+  modern?: boolean;
   activeTab: AdminTabType;
   setActiveTab: (tab: AdminTabType) => void;
   userEmail?: string;
@@ -53,7 +55,11 @@ interface AdminSidebarProps {
   onLogout: () => void;
 }
 
-export function AdminSidebar({
+export function AdminSidebar(props: AdminSidebarProps) {
+  return props.modern ? <AdminWorkspaceSidebar {...props} /> : <ClassicAdminSidebar {...props} />;
+}
+
+function ClassicAdminSidebar({
   activeTab,
   setActiveTab,
   isMobileSidebarOpen,
@@ -102,8 +108,9 @@ export function AdminSidebar({
   const [hiddenIds, setHiddenIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem("admin-sidebar-hidden");
-      if (raw) return JSON.parse(raw);
-    } catch {}
+      const saved = raw && JSON.parse(raw);
+      if (Array.isArray(saved)) return saved;
+    } catch { /* Use the default visibility if storage is unavailable. */ }
     // Дефолт: скрываем вебинары, «База компаний» и «Документы» (перенесены в Продажи)
     return ["webinars-admin", "companies", "documents"];
   });
@@ -111,7 +118,8 @@ export function AdminSidebar({
     const handler = () => {
       try {
         const raw = localStorage.getItem("admin-sidebar-hidden");
-        setHiddenIds(raw ? JSON.parse(raw) : []);
+        const saved = raw && JSON.parse(raw);
+        setHiddenIds(Array.isArray(saved) ? saved : []);
       } catch { setHiddenIds([]); }
     };
     window.addEventListener("admin-sidebar-visibility-change", handler);

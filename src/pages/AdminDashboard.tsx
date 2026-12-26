@@ -1,5 +1,9 @@
 import { invoiceOutputNotificationHref } from '@/lib/invoices/invoiceOutput';
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import { ArrowDown } from "lucide-react";
+import { WorkspaceHero } from "@/components/workspace/WorkspaceHero";
+import { useWorkspaceMode } from "@/components/workspace/WorkspaceMode";
+import "@/components/workspace/navigation.css";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUrlQueryState } from "@/hooks/useUrlNavigation";
@@ -53,6 +57,8 @@ const ADMIN_NOTIFICATION_POLL_MS = 30_000;
 
 const AdminDashboard = () => {
   const { user, signOut } = useAuth();
+  const mode = useWorkspaceMode("admin", user?.id);
+  const listAnchor = useRef<HTMLDivElement>(null);
   const { loading: permissionsLoading, canSeeAdminTab, adminRole } = useStaffPermissions();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -60,7 +66,9 @@ const AdminDashboard = () => {
     && canSeeAdminTab("users") && canSeeAdminTab("organizations");
   const office = useDirectorWorkspace(eligible ? user?.id : undefined);
   const workspace = office.data;
-  const [tab, setActiveTab] = useUrlQueryState<AdminTabType>("tab", workspace ? "director" : "organizations", [
+  const defaultTab = workspace ? "director"
+    : !permissionsLoading && !canSeeAdminTab("organizations") && canSeeAdminTab("sales") ? "sales" : "organizations";
+  const [tab, setActiveTab] = useUrlQueryState<AdminTabType>("tab", defaultTab, [
     ...Object.keys(directorTitles) as DirectorTab[],
     "analytics", "organizations", "users", "companies", "content", "marketplace", "sales", "billing", "finance", "ai", "broadcast", "chats", "referrals", "support", "devtools", "client-errors", "updates", "webinars-admin", "documents", "settings",
   ], { clear: ["organizationId", "organizationSection", "marketplaceSection", "chatSection", "chatTab", "chatId", "visits"] });
@@ -232,8 +240,11 @@ const AdminDashboard = () => {
   };
 
   if (permissionsLoading || office.loading) return <LazyLoadFallback />;
+  const showWelcome = mode.modern && !workspace && !openOrgId && !params.has("organizationId") &&
+    (activeTab === "organizations" || (activeTab === "sales" && defaultTab === "sales"));
   return (
     <div
+      data-workspace-dock={mode.modern ? "admin" : undefined}
       className={`min-h-screen bg-background flex flex-col relative ${workspace ? 'ds-wrap' : activeTheme?.bgClass || ''}`}
       style={!workspace && activeTheme?.id === 'turquoise' ? {
         background: 'linear-gradient(to bottom, #d4f5ef 0%, #8fd8ca 12%, #4db8a8 25%, #2a8a80 40%, #1a5a58 55%, #0f3a3e 70%, #0c2a30 85%, #050e12 100%)',
@@ -250,7 +261,7 @@ const AdminDashboard = () => {
         />
       )}
       {/* Mobile overlay */}
-      {isMobileSidebarOpen && (
+      {isMobileSidebarOpen && workspace && (
         <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
@@ -259,6 +270,7 @@ const AdminDashboard = () => {
 
       {/* Sidebar */}
       {workspace ? <DirectorSidebar
+        mode={mode}
         workspace={workspace}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -266,6 +278,7 @@ const AdminDashboard = () => {
         setIsMobileSidebarOpen={setIsMobileSidebarOpen}
         onLogout={handleSignOut}
       /> : <AdminSidebar
+        modern={mode.modern}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         userEmail={user?.email}
@@ -275,9 +288,12 @@ const AdminDashboard = () => {
       />}
 
       {/* Main Content */}
-      <main className={`flex-1 flex flex-col min-h-screen ${workspace ? "ds-content" : "lg:pl-[88px]"}`}>
+      <main className={`flex-1 flex flex-col min-h-screen min-w-0 ${workspace ? "ds-content" : mode.modern
+        ? "lg:pl-[220px] pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0" : "lg:pl-[88px]"}`}>
         {/* Header with hero banner */}
         <AdminDashboardHeader
+          mode={mode}
+          canSeeAdminTab={canSeeAdminTab}
           compact={!!workspace}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -302,11 +318,25 @@ const AdminDashboard = () => {
               <DirectorActivity initialFilter={visits === "recent" || visits === "day" || visits === "week" ? visits : "all"}
                 openOrg={id => navigate(`/admin?tab=organizations&organizationId=${encodeURIComponent(id)}`)} /> :
               <DirectorReport key={workspace.report.asOf + activeTab} tab={activeTab} data={workspace.report}
+                mode={mode} coverUrl={adminBranding.branding.coverUrl} coverPosition={adminBranding.branding.coverPosition}
                 navigate={goToDirector} metrics={<OverviewMetrics workspace={workspace}
                   onSelect={target => { navigate("/admin?tab=" + target); window.scrollTo(0,0); }} />} />}
           </Suspense> : privateTab || !canSeeAdminTab(activeTab) ? (
             <p role="alert">Нет доступа к этому разделу. Выберите доступный раздел в меню.</p>
           ) : <>
+          {showWelcome && <div className="mb-6">
+            <WorkspaceHero workspaceKey={mode.workspaceKey}
+              eyebrow={adminBranding.branding.customName || "СИНТАГМА"}
+              title={activeTab === "organizations" ? "Организации" : "Продажи"}
+              description={adminBranding.branding.customSubtitle || undefined}
+              coverUrl={adminBranding.branding.coverUrl} coverPosition={adminBranding.branding.coverPosition}>
+              <button type="button" onClick={() => {
+                listAnchor.current?.focus({ preventScroll: true });
+                listAnchor.current?.scrollIntoView({ block: "start" });
+              }}>{activeTab === "organizations" ? "К списку" : "К продажам"} <ArrowDown aria-hidden size={17} /></button>
+            </WorkspaceHero>
+          </div>}
+          {showWelcome && <div ref={listAnchor} tabIndex={-1} className="scroll-mt-16" />}
           {/* Eager: дефолтные «Организации» и «Пользователи» — открываются часто */}
           {activeTab === "organizations" && <OrganizationsManager openOrgId={openOrgId} onOpenOrgHandled={() => setOpenOrgId(null)} />}
           {activeTab === "users" && <UsersManager director={!!workspace} />}
