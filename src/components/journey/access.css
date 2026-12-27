@@ -8,6 +8,14 @@
   --input: 210 7% 25%; --border: 210 7% 21%; --ring: 183 96% 67%;
   --destructive: 5 97% 73%;
 }
+/* The chat launcher is fixed outside the form. Keep Help clear of its hit area. */
+.sj-access .sj-login-end {
+  justify-content: flex-start;
+  column-gap: 24px;
+  padding-inline-end: 72px;
+  flex-wrap: wrap;
+}
+body:has(.sj-access) button.support-chat-scope > svg { color: #fff }
 .sj-access-main {
   flex: 1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.05fr);
   gap: 7%; align-items: start; padding: 48px 0 64px;
