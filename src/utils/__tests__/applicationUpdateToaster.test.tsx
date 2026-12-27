@@ -26,6 +26,7 @@ it("shows a worker already waiting at startup once the real Sonner subscriber mo
   await act(async () => { await vi.advanceTimersByTimeAsync(10); });
 
   const action = screen.getByRole("button", { name: "Обновить" });
+  expect(action.closest("[data-sonner-toast]")).toHaveClass("sintagma-update-notice");
   expect(screen.getByText("Доступна новая версия")).toBeVisible();
   expect(screen.getByLabelText("Ответ")).toHaveValue("Черновик");
   expect(skipWaiting).not.toHaveBeenCalled();

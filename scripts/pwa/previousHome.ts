@@ -40,7 +40,8 @@ export function preservePreviousHome(): Plugin {
     apply: 'build',
     async generateBundle(_, bundle) {
       const stop = new AbortController();
-      const timeout = setTimeout(() => stop.abort(), 90000);
+      // The pinned set now spans over 1,000 files. Keep concurrency and integrity checks unchanged.
+      const timeout = setTimeout(() => stop.abort(), 180000);
       try {
         const missing = Object.keys(hashes).filter(name => !bundle['assets/' + name]);
         const verified = await collectPreviousHome(missing, stop.signal);

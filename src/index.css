@@ -127,6 +127,21 @@
     --sidebar-ring: 40 15% 95%;
   }
 
+  /* Keep the persistent update action clear of the support launcher. An open
+     chat temporarily hides this notice only, without dismissing the update. */
+  body:has(button.support-chat-scope) [data-sonner-toaster][data-y-position="bottom"]:has(.sintagma-update-notice) {
+    bottom: calc(var(--support-update-gap, 5rem) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  @media (max-width: 1023px) {
+    body:has([data-workspace-dock="organization"], [data-workspace-dock="student"]) {
+      --support-update-gap: 8.5rem;
+    }
+  }
+  body:has(div.support-chat-scope) [data-sonner-toast].sintagma-update-notice {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
   /*
    * Виджет поддержки имеет собственный фирменный вид и НЕ зависит от
    * текущей темы организации, light/dark mode или пользовательских
