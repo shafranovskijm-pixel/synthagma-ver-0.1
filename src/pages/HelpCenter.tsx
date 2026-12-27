@@ -453,7 +453,7 @@ export default function HelpCenter({ isModal = false, onOpenSupport }: HelpCente
               { label: "Пользовательское соглашение", href: "/student-agreement" },
               { label: "Политика обработки персональных данных", href: "/personal-data" },
             ].map(d => (
-              <Button key={d.href} variant="outline" size="sm" className="rounded-xl gap-2 hover:bg-gradient-to-r hover:from-teal-500/10 hover:to-cyan-500/10 hover:text-teal-600 hover:border-teal-500/30 transition-all duration-300" onClick={() => navigate(d.href)}>
+              <Button key={d.href} variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-center rounded-xl gap-2 hover:bg-gradient-to-r hover:from-teal-500/10 hover:to-cyan-500/10 hover:text-teal-600 hover:border-teal-500/30 transition-all duration-300" onClick={() => navigate(d.href)}>
                 <FileText className="w-3.5 h-3.5" /> {d.label}
               </Button>
             ))}

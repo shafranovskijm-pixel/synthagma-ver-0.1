@@ -113,7 +113,7 @@ export const applicationUpdates = createApplicationUpdateCoordinator<ServiceWork
     }
     const { failed, update } = notice;
     toast(failed ? 'Обновление не завершено' : 'Доступна новая версия', {
-    id: 'sintagma-application-update', duration: Infinity,
+    id: 'sintagma-application-update', duration: Infinity, className: 'sintagma-update-notice',
     description: failed
       ? 'Автоматическая перезагрузка не выполнена. Проверьте соединение, сохраните изменения и повторите обновление.'
       : 'Сохраните изменения в открытой форме и нажмите «Обновить», когда будете готовы.',
