@@ -343,3 +343,6 @@ verify_jwt = false
 # This endpoint verifies the genuine user or existing opaque cron credential.
 [functions.rtn-answer-request]
 verify_jwt = false
+
+[functions.support-max-hook]
+verify_jwt = false

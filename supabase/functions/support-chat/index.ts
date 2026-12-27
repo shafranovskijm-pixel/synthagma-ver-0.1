@@ -1,7 +1,7 @@
-import { AccessError, checked, readObject, accessErrorResponse, requireUuid } from '../_shared/privileged-access.ts';
+import { AccessError, checked, readObject, accessErrorResponse, requireUuid, type AccessDb } from '../_shared/privileged-access.ts';
 import { platformStudentContext, routeStudentMessage } from "./student-routing.ts";
 import { capCodePoints } from "../_shared/telegram-html.ts";
-import { requireSupportPrincipal, requireSupportConversation } from './authorization.ts';
+import { requireSupportPrincipal, requireSupportConversation, type SupportPrincipal, type SupportConversation } from './authorization.ts';
 import { DSR_SUPPORT_CONTEXT } from "../_shared/data-subject-deadline-rules.ts";
 import { STUDENT_QUOTA_SUPPORT_CONTEXT } from "../_shared/student-quota-rules.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -40,7 +40,7 @@ ${DSR_SUPPORT_CONTEXT}
 • Не давай юридических консультаций, кроме общих ссылок на оферту и пользовательское соглашение.
 
 ЭСКАЛАЦИЯ К ОПЕРАТОРУ:
-Если пользователь просит «оператора», «человека», «жалобу», или вопрос требует ручного вмешательства (вернуть оплату, разблокировать аккаунт, исправить данные), ответь короткой подсказкой: «Передаю ваш вопрос оператору поддержки. Он ответит здесь же в чате».`;
+Если вопрос требует ручного вмешательства, предложи: «Свяжитесь с оператором поддержки в этом чате». Не обещай доставку сообщения или срок ответа.`;
 
 interface RequestBody {
   action?: 'send' | 'history' | 'course_message' | 'notify_student_attachment' | 'telegram_info';
@@ -83,82 +83,91 @@ async function callSupportAI(messages: Array<{ role: string; content: string }>)
   return text || "Извините, не удалось сформировать ответ.";
 }
 
-async function sendToTelegramTopic(
-  topicId: number | null,
-  text: string,
-  conversationId: string,
-  isUser: boolean,
-  userLabel: string,
-  source?: string,
-  contact?: string
-): Promise<{ topic_id?: number; message_id?: number } | null> {
-  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  const chatId = Deno.env.get("TELEGRAM_SUPPORT_CHAT_ID");
-  if (!botToken || !chatId) {
-    console.log("[Telegram] skipped — TELEGRAM_BOT_TOKEN or TELEGRAM_SUPPORT_CHAT_ID missing");
-    return null;
-  }
+// The site is the source of truth. A Telegram mirror must never invalidate a saved question.
+function webTopic(
+  db: AccessDb, principal: SupportPrincipal, conversation: Pick<SupportConversation, "id" | "telegram_topic_id">,
+  userLabel: string, source?: string, contact?: string,
+) {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim();
+  const room = Deno.env.get("TELEGRAM_SUPPORT_CHAT_ID")?.trim();
+  const id = conversation.id;
+  const sourceLabel = source === "organization" ? "Организация"
+    : source === "student" ? "Ученик" : source === "company" ? "Компания"
+    : source === "partner" ? "Партнёр" : "Гость с сайта";
+  let topic = conversation.telegram_topic_id;
+  let ready = false;
+  const validTopic = (value: unknown): value is number =>
+    typeof value === "number" && Number.isSafeInteger(value) && value > 1; // 1 is General.
 
-  let activeTopicId = topicId;
-
-  // Если темы нет — создаём
-  if (!activeTopicId) {
-    const sourceLabel = source === 'organization' ? 'Организация'
-      : source === 'student' ? 'Ученик'
-      : source === 'company' ? 'Компания'
-      : source === 'partner' ? 'Партнёр'
-      : 'Гость с сайта';
-    // Topic lists/previews need a routing label, not a person's name, phone or email.
-    // The existing operator-only system message below keeps the contact for handling the request.
-    const topicName = `💬 ${sourceLabel} · ${conversationId.slice(0, 8)}`;
-
-    const createResp = await fetch(`https://api.telegram.org/bot${botToken}/createForumTopic`, {
-      method: "POST",
+  async function telegram(method: "createForumTopic" | "sendMessage", body: Record<string, unknown>) {
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(4500),
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, name: topicName }),
+      body: JSON.stringify({ ...body, chat_id: room }),
     });
-    const createData = await createResp.json();
-    if (createData.ok) {
-      activeTopicId = createData.result.message_thread_id;
-      ((..._uc027LogArgs: unknown[]) => logExternalOperation("log", "support_topic_created"))(`[Telegram] created topic ${activeTopicId} "${topicName}"`);
-      // Стартовое системное сообщение со ссылкой на админку
-      await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          message_thread_id: activeTopicId,
-          text: `🆕 Новый диалог поддержки\n${sourceLabel}: ${userLabel}${contact ? `\nКонтакт: ${contact}` : ''}\nID: ${conversationId}\n\nОтвечайте здесь — сообщения попадут пользователю в чат на сайте.`,
-        }),
-      });
-    } else {
-      ((..._uc027LogArgs: unknown[]) => logExternalOperation("error", "support_topic_failed"))("[Telegram] createForumTopic failed:", createData.description, "— проверьте: 1) бот админ группы, 2) Topics включены, 3) TELEGRAM_SUPPORT_CHAT_ID правильный (-100…)");
-      // Fallback — шлём в общий чат с разделителем
+    if (!response.ok) throw Error("telegram_http");
+    const result = await response.json();
+    if (result?.ok !== true || !result.result) throw Error("telegram_result");
+    return result.result;
+  }
+
+  async function post(text: string) {
+    if (!validTopic(topic)) throw Error("support_topic");
+    // Recheck identity after any concurrent bind. The service-only RPC also excludes
+    // ambiguous web topics, closed conversations and Telegram/MAX direct sessions.
+    const owned = await requireSupportConversation(db, principal, id);
+    if (owned.id !== id || owned.telegram_topic_id !== topic || owned.status === "closed") throw Error("support_owner");
+    const route = checked(await db.rpc("support_relay_step", {
+      action: "route", payload: { room, topic, web_id: id },
+    }));
+    if (route?.result !== "web") throw Error("support_route");
+    const sent = await telegram("sendMessage", {
+      message_thread_id: topic, text, link_preview_options: { is_disabled: true },
+    });
+    if (!Number.isSafeInteger(sent.message_id) || sent.message_id < 1 ||
+        String(sent.chat?.id) !== room || sent.message_thread_id !== topic) throw Error("telegram_unconfirmed");
+  }
+
+  return async function notify(text: string, isUser = false): Promise<boolean> {
+    if (!token || !room || !/^-[1-9]\d{1,15}$/.test(room) || !Number.isSafeInteger(Number(room))) return false;
+    if (!isUser && !ready) return false;
+    try {
+      if (topic == null && isUser) {
+        const created = await telegram("createForumTopic", { name: `💬 ${sourceLabel} · ${id.slice(0, 8)}` });
+        const candidate = created.message_thread_id;
+        if (!validTopic(candidate)) throw Error("support_create");
+        // Only the winner posts the introduction. Other new topics stay empty.
+        let bind = db.from("support_conversations").update({ telegram_topic_id: candidate })
+          .eq("id", id).is("telegram_topic_id", null).neq("status", "closed");
+        bind = principal.userId ? bind.eq("user_id", principal.userId) : bind.is("user_id", null);
+        const bound = checked<{ id: string; telegram_topic_id: number } | null>(
+          await bind.select("id,telegram_topic_id").maybeSingle(),
+        );
+        if (bound) {
+          if (bound.id !== id || bound.telegram_topic_id !== candidate) throw Error("support_bind");
+          topic = candidate;
+          logExternalOperation("log", "support_topic_created");
+          await post(`🆕 Новый диалог поддержки\n${sourceLabel}: ${capCodePoints(userLabel, 256)}${contact ? `\nКонтакт: ${capCodePoints(contact, 320)}` : ""}\nID: ${id}\n\nОтвечайте в этой теме. Диалог открыт на сайте.`);
+        } else {
+          topic = (await requireSupportConversation(db, principal, id)).telegram_topic_id;
+          if (!validTopic(topic) || topic === candidate) throw Error("support_race");
+        }
+      }
+      const preview = capCodePoints(text, 4030);
+      await post(`${isUser ? "👤" : "🤖"} ${preview}${preview.length < text.length ? "…\nПолный текст в чате на сайте." : ""}`);
+      ready = true;
+      return true;
+    } catch {
+      logExternalOperation("warn", topic == null ? "support_topic_failed" : "support_delivery_failed");
+      return false;
     }
-  }
-
-  const prefix = isUser ? "👤" : "🤖";
-  const body: Record<string, unknown> = {
-    chat_id: chatId,
-    text: `${prefix} ${text}`,
   };
-  if (activeTopicId) body.message_thread_id = activeTopicId;
-
-  const sendResp = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const sendData = await sendResp.json();
-  if (!sendData.ok) {
-    ((..._uc027LogArgs: unknown[]) => logExternalOperation("error", "support_delivery_failed"))("[Telegram] sendMessage error:", sendData);
-    return null;
-  }
-  return { topic_id: activeTopicId ?? undefined, message_id: sendData.result.message_id };
 }
 
 serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, {
+    headers: { ...corsHeaders, "x-sintagma-support-release": "20261227-s06-v1" },
+  });
 
   try {
     const supabase = createClient(
@@ -236,10 +245,12 @@ serve(async (req) => {
         source: body.source ?? 'landing',
         title: body.message.slice(0, 80),
       }).select("id, status, telegram_topic_id, ai_failures_count").single();
-      if (convErr) throw convErr;
+      if (convErr || !newConv?.id) throw new AccessError(503, "Не удалось создать диалог.");
       conv = newConv;
       conversationId = newConv.id;
     }
+    if (!conv || !conversationId) throw new AccessError(503, "Не удалось подтвердить диалог.");
+    if (conv.status === "closed") throw new AccessError(409, "Диалог закрыт. Начните новый диалог.");
 
     // Записываем сообщение пользователя
     const currentMessageId = crypto.randomUUID();
@@ -257,22 +268,11 @@ serve(async (req) => {
 
     if (saveError) throw new AccessError(503, "Не удалось сохранить сообщение.");
     // Дублируем в Telegram
-    const tgContact = body.guestEmail || body.guestPhone || undefined;
-    const tgUser = await sendToTelegramTopic(
-      conv.telegram_topic_id,
-      context ? capCodePoints(context.header + "\n\n" + body.message, 4030) : body.message,
-      conversationId!,
-      true,
-      userLabel,
-      body.source,
-      tgContact
-    ).catch(() => null);
-    if (tgUser?.topic_id && !conv.telegram_topic_id) {
-      await supabase.from("support_conversations")
-        .update({ telegram_topic_id: tgUser.topic_id })
-        .eq("id", conversationId);
-      conv.telegram_topic_id = tgUser.topic_id;
-    }
+    const notify = webTopic(supabase, principal, conv, userLabel, body.source, body.guestEmail || body.guestPhone);
+    const mirrored = await notify(context ? context.header + "\n\n" + body.message : body.message, true);
+    const unconfirmed = "Ваш вопрос сохранён в чате СИНТАГМЫ. Уведомление оператора подтвердить не удалось. Повторно отправлять вопрос не нужно.";
+    const handoff = "Ваш вопрос сохранён в чате СИНТАГМЫ. Ответ оператора можно проверить здесь.";
+    const warning = mirrored ? {} : { notificationUnconfirmed: true };
 
     // Если диалог переведён на оператора — ИИ молчит
     if (conv.status === 'human') {
@@ -280,25 +280,27 @@ serve(async (req) => {
         conversationId,
         aiResponse: null,
         status: 'human',
+        ...warning,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Эскалация по ключевым словам
     if (shouldEscalate(body.message)) {
-      const escalateMsg = "Передаю ваш вопрос оператору поддержки. Он ответит здесь же в чате — обычно в течение рабочего дня.";
-      await supabase.from("support_conversations")
-        .update({ status: 'human' }).eq("id", conversationId);
+      const { error: escalationError } = await supabase.from("support_conversations")
+        .update({ status: 'human' }).eq("id", conversationId).eq("status", "ai");
+      const escalated = !escalationError && await notify("⚠️ Запрошена эскалация — нужен оператор");
+      const escalateMsg = escalated ? handoff : unconfirmed;
       await supabase.from("support_messages").insert({
         conversation_id: conversationId,
         role: "system",
         content: escalateMsg,
         sender_name: "Система",
       });
-      await sendToTelegramTopic(conv.telegram_topic_id, "⚠️ Запрошена эскалация — нужен оператор", conversationId!, false, userLabel);
       return new Response(JSON.stringify({
         conversationId,
         aiResponse: escalateMsg,
-        status: 'human',
+        status: escalationError ? conv.status : 'human',
+        ...(!escalated && { notificationUnconfirmed: true }),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -328,10 +330,10 @@ serve(async (req) => {
       await supabase.from("support_conversations").update({
         ai_failures_count: newFailures,
         status: escalate ? 'human' : conv.status,
-      }).eq("id", conversationId);
+      }).eq("id", conversationId).eq("status", "ai");
 
       const fallbackMsg = escalate
-        ? "Извините, не могу ответить автоматически. Передаю вопрос оператору — он скоро напишет."
+        ? (mirrored ? handoff : unconfirmed)
         : "Извините, временная неполадка. Попробуйте переформулировать вопрос или попросите оператора.";
 
       await supabase.from("support_messages").insert({
@@ -341,10 +343,12 @@ serve(async (req) => {
       });
 
       return new Response(JSON.stringify({
-        conversationId, aiResponse: fallbackMsg, status: escalate ? 'human' : 'ai',
+        conversationId, aiResponse: fallbackMsg, status: escalate ? 'human' : 'ai', ...warning,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    const suggestsOperator = /передаю.*оператор|свяжитесь с оператор|оператор.*ответит/i.test(aiResponse);
+    if (suggestsOperator && !mirrored) aiResponse = unconfirmed;
     // Сохраняем ответ ИИ
     await supabase.from("support_messages").insert({
       conversation_id: conversationId,
@@ -354,17 +358,17 @@ serve(async (req) => {
     await supabase.from("support_conversations").update({ ai_failures_count: 0 }).eq("id", conversationId);
 
     // Дублируем ответ в Telegram
-    await sendToTelegramTopic(conv.telegram_topic_id, aiResponse, conversationId!, false, userLabel);
+    await notify(aiResponse);
 
     // Авто-эскалация если ИИ предложил оператора
     let finalStatus = 'ai';
-    if (/передаю.*оператор|свяжитесь с оператор|оператор.*ответит/i.test(aiResponse)) {
-      await supabase.from("support_conversations").update({ status: 'human' }).eq("id", conversationId);
+    if (suggestsOperator) {
+      await supabase.from("support_conversations").update({ status: 'human' }).eq("id", conversationId).eq("status", "ai");
       finalStatus = 'human';
     }
 
     return new Response(JSON.stringify({
-      conversationId, aiResponse, status: finalStatus,
+      conversationId, aiResponse, status: finalStatus, ...warning,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
   } catch (error) {
