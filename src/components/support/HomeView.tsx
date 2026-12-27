@@ -1,9 +1,10 @@
-import { GraduationCap, Bot, Headset, ChevronDown, Pencil, Send, ExternalLink, X } from "lucide-react";
+import { GraduationCap, Bot, Headset, ChevronDown, MessageCircle, ExternalLink, X } from "lucide-react";
 import { SigmaLogo } from "@/components/ui/SigmaLogo";
 
 import { HeaderBackground } from "@/components/support/HeaderBackground";
 import { VersionFooter } from "@/components/support/VersionFooter";
 import { useChatTheme } from "@/hooks/useChatTheme";
+import { displayedSupportText } from "./privateSupport";
 import type { SupportMessage, SupportStatus } from "@/components/support/utils";
 
 interface Props {
@@ -52,7 +53,7 @@ export function HomeView({ onClose, onWrite, onQuestion, unreadAnswers, unreadSu
 
         <div className="relative z-10 h-full flex flex-col items-center justify-center text-white px-6 pointer-events-none">
           <SigmaLogo size="sm" variant="white" className="scale-90" />
-          <p className="text-xs text-white/80 mt-2 font-medium">{onQuestion ? "Кому вы хотите написать?" : "Мы на связи — поможем за минуту"}</p>
+          <p className="text-xs text-white/80 mt-2 font-medium">{onQuestion ? "Кому вы хотите написать?" : "Поддержка СИНТАГМЫ"}</p>
         </div>
       </div>
 
@@ -79,36 +80,15 @@ export function HomeView({ onClose, onWrite, onQuestion, unreadAnswers, unreadSu
               </span>
             </button>
           </div>
-        ) : <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={onWrite}
-            className="group flex flex-col items-center gap-2.5 p-4 rounded-2xl bg-muted/60 hover:bg-muted transition-all hover:-translate-y-0.5"
-          >
-            <div className="h-11 w-11 rounded-full bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-md shadow-primary/30 group-hover:scale-110 transition-transform">
-              <Pencil className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <div className="text-center">
-              <p className="text-sm font-semibold">Написать</p>
-              <p className="text-[11px] text-muted-foreground">ИИ-помощник</p>
-            </div>
-          </button>
-
-          <a
-            href="https://t.me/+SVTbxqnGmF1iMzIy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex flex-col items-center gap-2.5 p-4 rounded-2xl bg-muted/60 hover:bg-muted transition-all hover:-translate-y-0.5"
-          >
-            <div className="h-11 w-11 rounded-full bg-gradient-to-br from-[#229ED9] to-[#1a7eb0] flex items-center justify-center shadow-md shadow-[#229ED9]/30 group-hover:scale-110 transition-transform">
-              <Send className="h-5 w-5 text-white" />
-            </div>
-            <div className="text-center">
-              <p className="text-sm font-semibold">Telegram</p>
-              <p className="text-[11px] text-muted-foreground">Быстрый ответ</p>
-            </div>
-          </a>
-        </div>}
+        ) : (
+          <div className="space-y-3">
+            <button type="button" onClick={onWrite}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary p-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+              <MessageCircle className="size-5 shrink-0" /> Написать в поддержку
+            </button>
+            <p className="px-1 text-center text-xs text-muted-foreground">Сначала ответит ИИ-помощник. При необходимости можно позвать оператора.</p>
+          </div>
+        )}
 
         {hasHistory && lastMsg && (
           <div className="mt-6">
@@ -130,7 +110,7 @@ export function HomeView({ onClose, onWrite, onQuestion, unreadAnswers, unreadSu
                   {status === "human" ? "Оператор поддержки" : "ИИ-помощник Синтагма"}
                 </p>
                 <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                  {lastMsg.content}
+                  {displayedSupportText(lastMsg)}
                 </p>
               </div>
             </button>

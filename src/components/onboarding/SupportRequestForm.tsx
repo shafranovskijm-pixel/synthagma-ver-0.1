@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { SUPPORT_CHAT_PATH } from "@/components/support/privateSupport";
 import { Send, ImagePlus, X, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,12 +192,12 @@ export function SupportRequestForm() {
         Автоматически прикладывается: URL, браузер, логи ошибок
       </p>
       <a
-        href="https://t.me/+SVTbxqnGmF1iMzIy"
+        href={SUPPORT_CHAT_PATH}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
       >
-        💬 Чат тех. поддержки в Telegram
+        Написать в поддержку
       </a>
     </div>
   );

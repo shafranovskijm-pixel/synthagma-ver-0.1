@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { openPrivateSupport, SUPPORT_CHAT_PATH } from "@/components/support/privateSupport";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FloatingParticles } from "@/components/landing/FloatingParticles";
@@ -34,11 +35,11 @@ const faqs: { q: string; a: string }[] = [
   { q: "Как работает видеоидентификация?", a: "Слушатель делает и подтверждает фото, после чего запись сохраняется в журнале идентификации. Организация может просмотреть статус и историю проверки. Платформа не заявляет автоматическое биометрическое сравнение фото." },
   { q: "Где работать с документами об обучении?", a: "Откройте общий раздел «Документы» и нужный журнал, создайте запись и проверьте доступные действия печати или экспорта. Вкладка «Документы» в карточке ученика предназначена для загрузки исходных документов: паспорта, СНИЛС и документа об образовании." },
   { q: "Как подготовить данные для ФИС ФРДО?", a: "Заполните обязательные ФРДО-поля, затем используйте экспорт ДПО или ПО. Платформа формирует XLSX-файл для последующей загрузки в ФИС ФРДО; прямую отправку в реестр этот раздел не заявляет." },
-  { q: "Сколько стоит платформа?", a: "Платформа работает по подписке. Актуальные тарифы можно узнать в разделе «Тарифы» или связавшись с нами через Telegram." },
+  { q: "Сколько стоит платформа?", a: "Платформа работает по подписке. Актуальные тарифы можно узнать в разделе «Тарифы» или уточнить в чате поддержки." },
   { q: "Как настроить брендирование?", a: "Откройте меню профиля организации → «Профиль» → вкладку «Брендирование» или «Бренд. страницы входа». Загрузите логотип и настройте доступные параметры оформления." },
   { q: "Можно ли импортировать учеников из Excel?", a: "Да. В разделе «Ученики» выберите действие «Импорт учеников» и загрузите подготовленный файл Excel или CSV. Перед подтверждением проверьте сопоставление данных в мастере импорта." },
   { q: "Как ученик получает доступ к курсу?", a: "Если при создании нового аккаунта указаны email, логин и пароль, платформа пытается отправить учётные данные и показывает результат отправки. Доступ также можно передать через отдельную пригласительную ссылку либо контролируемым способом сообщить логин и пароль." },
-  { q: "Как связаться с поддержкой?", a: `Используйте кнопку Telegram ниже или напишите на ${PLATFORM_CONTACTS.supportEmail}. Срок и объём поддержки зависят от тарифа или заказа.` },
+  { q: "Как связаться с поддержкой?", a: `Нажмите «Написать в поддержку» или напишите на ${PLATFORM_CONTACTS.supportEmail}. Срок и объём поддержки зависят от тарифа или заказа.` },
   { q: "Что такое магазин курсов?", a: "Магазин курсов — это маркетплейс, где организации могут покупать готовые курсы у других авторов и использовать их на своей платформе." },
   { q: "Как работают промокоды?", a: "Откройте карточку курса → «Страница курса» → «Промокоды». Там можно создать и настроить доступные для страницы курса промокоды." },
 ];
@@ -65,11 +66,16 @@ const itemVariants = {
 
 interface HelpCenterProps {
   isModal?: boolean;
+  onOpenSupport?: () => void;
 }
 
-export default function HelpCenter({ isModal = false }: HelpCenterProps) {
+export default function HelpCenter({ isModal = false, onOpenSupport }: HelpCenterProps) {
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
+  const openSupport = () => {
+    onOpenSupport?.();
+    if (!openPrivateSupport()) navigate(SUPPORT_CHAT_PATH);
+  };
   const faqRef = useRef<HTMLDivElement>(null);
   const tutorialsRef = useRef<HTMLDivElement>(null);
   const groupDocsRef = useRef<HTMLDivElement>(null);
@@ -397,10 +403,10 @@ export default function HelpCenter({ isModal = false }: HelpCenterProps) {
                   <MessageCircle className="w-7 h-7 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-lg mb-1">Telegram</h3>
-                  <p className="text-muted-foreground text-sm mb-4">Канал для вопросов по работе платформы в рабочее время.</p>
-                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 transition-all" onClick={() => window.open("https://t.me/+SVTbxqnGmF1iMzIy", "_blank")}>
-                    <ExternalLink className="w-3.5 h-3.5" /> Написать в Telegram
+                  <h3 className="font-semibold text-lg mb-1">Личный чат</h3>
+                  <p className="text-muted-foreground text-sm mb-4">Опишите вопрос в чате СИНТАГМЫ. Ответ появится здесь.</p>
+                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 transition-all" onClick={openSupport}>
+                    <MessageCircle className="w-3.5 h-3.5" /> Написать в поддержку
                   </Button>
                 </div>
               </CardContent>
@@ -469,10 +475,10 @@ export default function HelpCenter({ isModal = false }: HelpCenterProps) {
               <div className="absolute bottom-[-30px] left-[-30px] w-[150px] h-[150px] rounded-full bg-cyan-400/10 blur-3xl" />
               <CardContent className="relative p-8 sm:p-12 text-center">
                 <h3 className="text-2xl sm:text-3xl font-bold text-white mb-3">Не нашли ответ?</h3>
-                <p className="text-teal-100/70 mb-6 max-w-md mx-auto">Опишите задачу в Telegram или по email. Срок и объём поддержки зависят от тарифа или заказа.</p>
+                <p className="text-teal-100/70 mb-6 max-w-md mx-auto">Напишите в личный чат или по email. Срок и объём поддержки зависят от тарифа или заказа.</p>
                 <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                  <Button className="rounded-xl gap-2 bg-white text-teal-900 hover:bg-teal-50 shadow-lg" onClick={() => window.open("https://t.me/+SVTbxqnGmF1iMzIy", "_blank")}>
-                    <MessageCircle className="w-4 h-4" /> Telegram
+                  <Button className="rounded-xl gap-2 bg-white text-teal-900 hover:bg-teal-50 shadow-lg" onClick={openSupport}>
+                    <MessageCircle className="w-4 h-4" /> Написать в поддержку
                   </Button>
                   <Button variant="outline" className="rounded-xl gap-2 border-white/20 text-white hover:bg-white/10 backdrop-blur-sm" onClick={() => window.open(`mailto:${PLATFORM_CONTACTS.supportEmail}`)}>
                     <Mail className="w-4 h-4" /> Email
