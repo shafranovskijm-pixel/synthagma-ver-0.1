@@ -1,9 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectPreviousHome } from './previousHome';
+import { brotliCompressSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { collectPreviousHome, retainedAssets } from './previousHome';
 
 const file = 'Index-I-dSP057.js';
 const signal = new AbortController().signal;
 describe('previous public home', () => {
+  it('restores the original #408 registration bytes and the complete #411 set without HTTP', () => {
+    const files = retainedAssets();
+    expect(files.size).toBe(1328);
+    expect(files.has('RegisterOrganization-UnGkXj38.js')).toBe(true);
+    expect(createHash('sha256').update(files.get('RegisterOrganization-CYBDPLn5.js')!).digest('hex'))
+      .toBe('8eb82b59c96ab38001ee5dc9e5f558ad2c7868ff68c02dfef17bdbd8540f5faa');
+  });
+  it('rejects incomplete archives, arbitrary names and unverified contents', () => {
+    expect(() => retainedAssets(brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete');
+    for (const file of ['../other.js', 'RegisterOrganization-CYBDPLn5.js']) {
+      const record = Buffer.concat([Buffer.from([file.length, 0, 0, 0, 1]), Buffer.from(file), Buffer.from('x')]);
+      expect(() => retainedAssets(brotliCompressSync(record))).toThrow('Unverified');
+      expect(() => retainedAssets(brotliCompressSync(record.subarray(0, -1)))).toThrow('Invalid');
+    }
+  });
   it('only reads the explicitly pinned static release', async () => {
     const read = vi.fn();
     await expect(collectPreviousHome(['../account'], signal, read)).rejects.toThrow('name');

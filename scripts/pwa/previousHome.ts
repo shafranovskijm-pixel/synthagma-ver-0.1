@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { brotliDecompressSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import hashes from './previousHome.json';
 
@@ -7,6 +9,34 @@ import hashes from './previousHome.json';
 // These files remain on demand only, outside the new worker's install list.
 const origin = 'https://xn--80aaiswd0ak.xn--p1ai';
 const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+const publicName = /^[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(?:js|css)$/;
+
+// Immutable public assets from the 27 Dec rollout, outside public/ and the
+// worker install list. Each record is [name length u8][size u32 BE][name][bytes].
+// The reviewed hash list remains authoritative. Never extract paths to disk.
+export function retainedAssets(
+  packed = readFileSync(new URL('./retained-20261227.br', import.meta.url)),
+) {
+  const bytes = brotliDecompressSync(packed, { maxOutputLength: 112 * 1024 * 1024 });
+  const permitted = new Map(Object.entries(hashes));
+  const assets = new Map<string, Uint8Array>();
+  for (let cursor = 0; cursor < bytes.length;) {
+    const length = bytes.readUInt8(cursor);
+    const size = bytes.readUInt32BE(cursor + 1);
+    cursor += 5;
+    if (!size || !length || cursor + length + size > bytes.length) throw Error('Invalid public archive record');
+    const name = bytes.toString('utf8', cursor, cursor + length);
+    cursor += length;
+    const data = bytes.subarray(cursor, cursor + size);
+    cursor += size;
+    if (!publicName.test(name) || assets.has(name) || !permitted.has(name) || digest(data) !== permitted.get(name)) {
+      throw Error('Unverified public archive record');
+    }
+    assets.set(name, data);
+  }
+  if (assets.size !== 1328) throw Error('Incomplete 27 Dec archive');
+  return assets;
+}
 
 export async function collectPreviousHome(
   names: string[], signal: AbortSignal, read = fetch,
@@ -17,7 +47,7 @@ export async function collectPreviousHome(
   async function next() {
     while (pending.length) {
       const file = pending.pop()!;
-      if (!permitted.has(file) || !/^[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(?:js|css)$/.test(file)) throw Error('Unexpected legacy name');
+      if (!permitted.has(file) || !publicName.test(file)) throw Error('Unexpected legacy name');
       const response = await read(origin + '/assets/' + file, {
         credentials: 'omit', redirect: 'error', signal,
       });
@@ -43,15 +73,22 @@ export function preservePreviousHome(): Plugin {
       // The pinned set now spans over 1,000 files. Keep concurrency and integrity checks unchanged.
       const timeout = setTimeout(() => stop.abort(), 180000);
       try {
+        const archived = retainedAssets();
         const missing = Object.keys(hashes).filter(name => !bundle['assets/' + name]);
-        const verified = await collectPreviousHome(missing, stop.signal);
+        const verified = await collectPreviousHome(missing.filter(name => !archived.has(name)), stop.signal);
+        for (const name of missing) {
+          const bytes = archived.get(name);
+          if (bytes) verified.set(name, bytes);
+        }
         for (const [file, source] of verified) {
           this.emitFile({ type: 'asset', fileName: 'assets/' + file, source });
         }
         this.info('Previous public home preserved: ' + verified.size + ' verified assets');
       } catch (error) {
         // A partial release would strand old tabs. Keep the last deployment live.
-        this.error('Cannot verify previous public assets: ' + (error as Error).message);
+        const message = 'Cannot verify previous public assets: ' + (error as Error).message;
+        this.warn(message);
+        this.error(message);
       } finally {
         clearTimeout(timeout);
         stop.abort();
