@@ -116,7 +116,7 @@ export function fromTelegram(update: unknown, room: string): Input | null {
   }
   if (
     !validRoom(room) || String(chat.id) !== room || chat.type !== "supergroup" ||
-    !positive(m.message_thread_id) || m.is_topic_message === false || chat.is_forum === false ||
+    !positive(m.message_thread_id) || m.message_thread_id === 1 || m.is_topic_message === false || chat.is_forum === false ||
     m.sender_chat || forwarded || /^(👤 |🤖 )/.test(text)
   ) return null;
   const name = [clean(sender.first_name), clean(sender.last_name)].filter(Boolean).join(" ").slice(0, 128) ||

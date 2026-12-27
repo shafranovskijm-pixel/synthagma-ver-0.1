@@ -107,11 +107,11 @@ export function makeGateway(config: Providers, request: typeof fetch = fetch): G
     async topic(name) {
       const result = await tg("createForumTopic", { chat_id: config.room, name });
       const topic = dict(result.data.result).message_thread_id;
-      if (ok(result) && positive(topic)) return topic;
+      if (ok(result) && positive(topic) && topic > 1) return topic;
       return rejected(result);
     },
     async group(topic, text) {
-      if (!positive(topic)) return { status: "failed" };
+      if (!positive(topic) || topic === 1) return { status: "failed" };
       return await tgText(Number(config.room), text, topic);
     },
     async personal(source, peer, text, settings = false) {

@@ -131,6 +131,8 @@ it("does not deliver to an unverified external topic or a missing topic", async 
   const post = vi.fn();
   const client = makeGateway({ room, telegram: "fake" }, post);
   expect(await client.group(0, "no general chat")).toEqual({ status: "failed" });
+  expect(await client.group(1, "reserved general topic")).toEqual({ status: "failed" });
+  expect(fromTelegram(incoming(-500000, "supergroup", "general", 1, 654), room)).toBeNull();
   expect(post).not.toHaveBeenCalled();
 });
 it("requires MAX webhook authentication and committed storage before HTTP 200", async () => {

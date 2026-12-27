@@ -6,7 +6,7 @@ create table support_relay_private.sessions (
   room text not null check (room ~ '^-[1-9][0-9]{0,15}$'),
   channel text not null check (channel in ('telegram','max')),
   peer text not null check (peer ~ '^[1-9][0-9]{0,18}$'),
-  topic bigint check (topic > 0),
+  topic bigint check (topic > 1),
   active boolean not null default true,
   started bigint not null check(started>=0),
   changed bigint not null check(changed>=started),
@@ -109,7 +109,7 @@ begin
     return jsonb_build_object('result','ok');
   end if;
   if action in ('route','reply') then
-    if topic_id is null or topic_id<1 then return jsonb_build_object('result','unknown'); end if;
+    if topic_id is null or topic_id<=1 then return jsonb_build_object('result','unknown'); end if;
     select * into current_session from support_relay_private.sessions where room=room_key and topic=topic_id for update;
     if (select count(*) from public.support_conversations where telegram_topic_id=topic_id)>1 then
       return jsonb_build_object('result','conflict');
@@ -265,7 +265,7 @@ begin
     end if;
     if cancelled then return jsonb_build_object('result','cancelled'); end if;
     if action='bind' then
-      if entry.kind<>'in' or topic_id is null or topic_id<=0 or current_session.topic is not null or
+      if entry.kind<>'in' or topic_id is null or topic_id<=1 or current_session.topic is not null or
         exists(select 1 from public.support_conversations where telegram_topic_id=topic_id) or
         exists(select 1 from support_relay_private.sessions where topic=topic_id and room=room_key)
         then return jsonb_build_object('result','conflict'); end if;
