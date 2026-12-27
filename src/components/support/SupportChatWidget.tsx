@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { isSupportEntry, SUPPORT_CHAT_EVENT } from "./privateSupport";
 import { supabase } from "@/integrations/supabase/client";
 import { supportChatInvocationHeaders } from "./invokeSupportChat";
+import { emptyThread, receiveMessages } from "./supportThread";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { useChatTheme } from "@/hooks/useChatTheme";
@@ -38,10 +39,11 @@ function SupportChatWidgetInner() {
   const [techCourse, setTechCourse] = useState("");
   const { recipient } = useStudentRecipient(open && view === "chat" ? student : undefined);
   const techCourseId = recipient?.courses.find(course => course.id === techCourse)?.id;
-  const [messages, setMessages] = useState<SupportMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [thread, setThread] = useState(emptyThread);
+  const { conversationId, input, preview } = thread;
+  const messages = preview && preview.state !== "unknown" ? [...thread.messages, preview.row] : thread.messages;
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [conversationId, setConversationId] = useState<string | null>(null);
   const [needsGuestInfo, setNeedsGuestInfo] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestContact, setGuestContact] = useState("");
@@ -50,6 +52,7 @@ function SupportChatWidgetInner() {
   const endRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(true);
   const historySequenceRef = useRef(0);
+  const statusRevision = useRef(0);
   useEffect(() => { activeRef.current = true; return () => { activeRef.current = false; }; }, []);
 
   const { theme } = useChatTheme();
@@ -139,7 +142,9 @@ function SupportChatWidgetInner() {
 
   const loadHistory = useCallback(async (convId: string): Promise<'loaded' | 'denied' | 'unavailable' | 'stale'> => {
     const sequence = ++historySequenceRef.current;
+    const revision = statusRevision.current;
     const { data, error } = await supabase.functions.invoke('support-chat', {
+      timeout: 10_000,
       headers: supportChatInvocationHeaders(Boolean(user)),
       body: { action: 'history', conversationId: convId, guestToken: user ? undefined : getGuestToken() },
     });
@@ -149,8 +154,9 @@ function SupportChatWidgetInner() {
       return statusCode && [401, 403, 404].includes(statusCode) ? 'denied' : 'unavailable';
     }
     if (data?.conversationId !== convId || !Array.isArray(data?.messages)) return 'unavailable';
-    setMessages(data.messages as SupportMessage[]);
-    setStatus(data.status as SupportStatus);
+    setThread(prev => receiveMessages(prev, convId, data.messages));
+    setHistoryFailed(false);
+    if (revision === statusRevision.current) setStatus(data.status as SupportStatus);
     setUnread(data.unread_for_user ?? 0);
     return 'loaded';
   }, [user?.id]);
@@ -165,7 +171,6 @@ function SupportChatWidgetInner() {
         if (error) throw error;
         if (!cancelled && activeRef.current && data) {
           if (await loadHistory(data.id) !== "loaded") throw new Error("History unavailable");
-          if (!cancelled && activeRef.current) setConversationId(data.id);
         }
       } else {
         const stored = localStorage.getItem(CONVERSATION_ID_KEY);
@@ -174,8 +179,7 @@ function SupportChatWidgetInner() {
           if (cancelled || !activeRef.current) return;
           if (outcome === 'denied') {
             if (localStorage.getItem(CONVERSATION_ID_KEY) === stored) localStorage.removeItem(CONVERSATION_ID_KEY);
-          } else if (outcome === 'loaded') setConversationId(stored);
-          else throw new Error("History unavailable");
+          } else if (outcome !== 'loaded') throw new Error("History unavailable");
         }
       }
       if (!cancelled && activeRef.current) setRestore("ready");
@@ -183,14 +187,14 @@ function SupportChatWidgetInner() {
       // Do not open a second conversation just because the previous one could not be read.
       if (!cancelled && activeRef.current) setRestore("failed");
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; ++historySequenceRef.current; };
   }, [user?.id, authLoading, loadHistory, retry]);
 
   // Anonymous Postgres subscriptions have no guest-token authorization. Use the same protected history endpoint while visible.
   useEffect(() => {
     if (user || !open || view !== 'chat' || !conversationId) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden && activeRef.current) void loadHistory(conversationId).catch(() => {});
+      if (!document.hidden && activeRef.current && !sending.current) void loadHistory(conversationId).catch(() => {});
     }, 10000);
     return () => window.clearInterval(timer);
   }, [user, open, view, conversationId, loadHistory]);
@@ -198,25 +202,29 @@ function SupportChatWidgetInner() {
   // Realtime subscriptions
   useEffect(() => {
     if (!conversationId || !user) return;
+    let listening = true;
     const channel = supabase
       .channel(`support-msg-${conversationId}-${Date.now()}-${Math.random().toString(36).slice(2,8)}`)
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "support_messages",
         filter: `conversation_id=eq.${conversationId}`,
       }, (payload) => {
-        const newMsg = payload.new as SupportMessage;
-        setMessages(prev => prev.find(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
+        const newMsg = payload.new as SupportMessage & { conversation_id: string };
+        if (!listening || newMsg.conversation_id !== conversationId) return;
+        setThread(prev => prev.conversationId === conversationId ? receiveMessages(prev, conversationId, [newMsg]) : prev);
         if ((!open || view !== "chat") && newMsg.role !== "user") setUnread(u => u + 1);
       })
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "support_conversations",
         filter: `id=eq.${conversationId}`,
       }, (payload) => {
+        if (!listening) return;
         const updated = payload.new as { status: string };
+        ++statusRevision.current;
         setStatus(updated.status as SupportStatus);
       })
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { listening = false; supabase.removeChannel(channel); };
   }, [conversationId, open, user, view]);
 
   // Auto-scroll on new message (только при изменении кол-ва сообщений)
@@ -238,22 +246,31 @@ function SupportChatWidgetInner() {
     }
   }, [open, passiveEntry, view, conversationId, unread, user]);
 
+  const refreshThread = useCallback(async (id: string) => {
+    const result = await loadHistory(id).catch(() => "unavailable");
+    if (activeRef.current && result !== "stale") setHistoryFailed(result !== "loaded");
+  }, [loadHistory]);
+
   const handleSend = useCallback(async (override?: string) => {
     const text = (override ?? input).trim();
     if (!text || isLoading || sending.current || authLoading || restore !== "ready" || status === "closed") return;
 
     sending.current = true;
+    ++historySequenceRef.current;
+    const revision = statusRevision.current;
     setIsLoading(true);
-    const optimistic: SupportMessage = {
-      id: `tmp_${Date.now()}`,
+    const row: SupportMessage = {
+      id: "sending",
       role: "user",
       content: text,
       created_at: new Date().toISOString(),
     };
-    setMessages(prev => [...prev, optimistic]);
-    if (!override) setInput("");
+    setThread(prev => ({
+      ...prev, preview: { row, student: Boolean(student), draft: override ? undefined : input, state: "sending" },
+    }));
     setView("chat");
 
+    let id = conversationId;
     try {
       const { data, error } = await supabase.functions.invoke("support-chat", {
         headers: supportChatInvocationHeaders(Boolean(user)),
@@ -270,25 +287,27 @@ function SupportChatWidgetInner() {
       });
       if (error) throw error;
       if (!activeRef.current) return;
-      if (data?.conversationId && !conversationId) {
-        setConversationId(data.conversationId);
-        if (!user) localStorage.setItem(CONVERSATION_ID_KEY, data.conversationId);
-        void loadHistory(data.conversationId).catch(() => {});
+      if (!data?.conversationId || (conversationId && data.conversationId !== conversationId)) {
+        throw new Error("Unexpected support conversation");
       }
-      if (data?.status) setStatus(data.status);
-    } catch (e) {
+      id = data.conversationId;
+      setThread(prev => ({
+        ...prev, conversationId: data.conversationId,
+        input: !override && prev.input === input ? "" : prev.input,
+        preview: prev.preview && { ...prev.preview, draft: undefined, state: "saved" },
+      }));
+      if (!user && !conversationId) localStorage.setItem(CONVERSATION_ID_KEY, data.conversationId);
+      if (data.status && revision === statusRevision.current) setStatus(data.status);
+    } catch {
       if (!activeRef.current) return;
-      console.error("support-chat error:", e);
-      setMessages(prev => [...prev, {
-        id: `err_${Date.now()}`, role: "system",
-        content: "Не удалось отправить. Попробуйте ещё раз.",
-        created_at: new Date().toISOString(),
-      }]);
+      // The write may have succeeded before the connection failed. Never replay it.
+      setThread(prev => prev.preview ? { ...prev, preview: { ...prev.preview, state: "unknown" } } : prev);
     } finally {
+      if (activeRef.current && id) await refreshThread(id);
       sending.current = false;
       if (activeRef.current) setIsLoading(false);
     }
-  }, [input, isLoading, authLoading, restore, status, conversationId, user, location.pathname, guestName, guestContact, loadHistory, student, techCourseId]);
+  }, [input, isLoading, authLoading, restore, status, conversationId, user, location.pathname, guestName, guestContact, refreshThread, student, techCourseId]);
 
   const requestOperator = useCallback(() => {
     if (!user && (!guestName || !guestContact)) {
@@ -388,15 +407,23 @@ function SupportChatWidgetInner() {
                   }}>Повторить</button>
                 </div>
               ) : !user && status === "closed" ? (
-                <button type="button" className="shrink-0 border-b p-3 text-sm underline" onClick={() => {
+                <button type="button" className="shrink-0 border-b p-3 text-sm underline" disabled={isLoading} onClick={() => {
                   // Leave the closed history intact. A new request exists only after an explicit send.
                   ++historySequenceRef.current;
-                  setConversationId(null);
-                  setMessages([]);
+                  setThread(prev => ({ ...emptyThread, input: prev.input }));
+                  setHistoryFailed(false);
                   setStatus("ai");
                   setUnread(0);
                   setNeedsGuestInfo(false);
                 }}>Начать новый диалог</button>
+              ) : (historyFailed || (preview?.state === "unknown" && !isLoading)) ? (
+                <div role="alert" className="shrink-0 border-b p-3 text-sm">
+                  {preview?.state === "unknown"
+                    ? "Отправку не удалось подтвердить. Перед повтором проверьте переписку."
+                    : "Не удалось обновить переписку."}{" "}
+                  {conversationId && <button type="button" className="underline" disabled={isLoading}
+                    onClick={() => void refreshThread(conversationId)}>Обновить переписку</button>}
+                </div>
               ) : recipient && recipient.courses.length > 1 && (
                 <div className="shrink-0 border-b px-3 py-2">
                   <CourseSelector courses={recipient.courses} value={techCourseId ?? ""} onChange={setTechCourse}
@@ -407,8 +434,9 @@ function SupportChatWidgetInner() {
               isLoading={isLoading || authLoading || restore === "loading"}
               unavailable={restore === "failed"}
               status={status}
-              input={input}
-              setInput={setInput}
+              input={preview?.state === "sending" && preview.draft !== undefined ? "" : input}
+              setInput={value => setThread(prev => ({ ...prev, input: value,
+                preview: prev.preview?.state === "unknown" ? undefined : prev.preview }))}
               handleSend={handleSend}
               requestOperator={requestOperator}
               needsGuestInfo={needsGuestInfo}
