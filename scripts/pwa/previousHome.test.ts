@@ -6,9 +6,13 @@ import { collectPreviousHome, retainedAssets } from './previousHome';
 const file = 'Index-I-dSP057.js';
 const signal = new AbortController().signal;
 describe('previous public home', () => {
-  it('restores the original #408 registration bytes and the complete #411 set without HTTP', () => {
+  it('restores #408 and both deployed websites from the pinned files without HTTP', () => {
     const files = retainedAssets();
-    expect(files.size).toBe(1328);
+    expect(files.size).toBe(1794);
+    expect(files.has('RegisterOrganization-DGLkfHF3.js')).toBe(true);
+    expect(files.has('index-CsZwAlN7.js')).toBe(true);
+    expect(files.has('RegisterOrganization-V9w2ax0H.js')).toBe(true);
+    expect(files.has('index-BBr3avxF.js')).toBe(true);
     expect(files.has('RegisterOrganization-UnGkXj38.js')).toBe(true);
     expect(createHash('sha256').update(files.get('RegisterOrganization-CYBDPLn5.js')!).digest('hex'))
       .toBe('8eb82b59c96ab38001ee5dc9e5f558ad2c7868ff68c02dfef17bdbd8540f5faa');
@@ -20,6 +24,10 @@ describe('previous public home', () => {
       expect(() => retainedAssets(brotliCompressSync(record))).toThrow('Unverified');
       expect(() => retainedAssets(brotliCompressSync(record.subarray(0, -1)))).toThrow('Invalid');
     }
+  });
+  it('rejects incomplete archives for either deployed version before any remote reads', () => {
+    expect(() => retainedAssets(undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete website');
+    expect(() => retainedAssets(undefined, undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete Timeweb');
   });
   it('only reads the explicitly pinned static release', async () => {
     const read = vi.fn();

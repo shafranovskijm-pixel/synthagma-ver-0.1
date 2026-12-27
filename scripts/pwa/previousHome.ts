@@ -11,31 +11,42 @@ const origin = 'https://xn--80aaiswd0ak.xn--p1ai';
 const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 const publicName = /^[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(?:js|css)$/;
 
-// Immutable public assets from the 27 Dec rollout, outside public/ and the
+// Immutable public assets from the 27–28 Dec releases, outside public/ and the
 // worker install list. Each record is [name length u8][size u32 BE][name][bytes].
 // The reviewed hash list remains authoritative. Never extract paths to disk.
 export function retainedAssets(
   packed = readFileSync(new URL('./retained-20261227.br', import.meta.url)),
+  publicSite = readFileSync(new URL('./retained-20261228.br', import.meta.url)),
+  timeweb = readFileSync(new URL('./retained-timeweb-20261228.br', import.meta.url)),
 ) {
-  const bytes = brotliDecompressSync(packed, { maxOutputLength: 112 * 1024 * 1024 });
   const permitted = new Map(Object.entries(hashes));
   const assets = new Map<string, Uint8Array>();
-  for (let cursor = 0; cursor < bytes.length;) {
-    const length = bytes.readUInt8(cursor);
-    const size = bytes.readUInt32BE(cursor + 1);
-    cursor += 5;
-    if (!size || !length || cursor + length + size > bytes.length) throw Error('Invalid public archive record');
-    const name = bytes.toString('utf8', cursor, cursor + length);
-    cursor += length;
-    const data = bytes.subarray(cursor, cursor + size);
-    cursor += size;
-    if (!publicName.test(name) || assets.has(name) || !permitted.has(name) || digest(data) !== permitted.get(name)) {
-      throw Error('Unverified public archive record');
-    }
-    assets.set(name, data);
-  }
-  if (assets.size !== 1328) throw Error('Incomplete 27 Dec archive');
+  // Keep the original archive intact. Each additional archive has its own cap.
+  add(packed, 112, 1328, '27 Dec');
+  add(publicSite, 16, 220, 'website');
+  add(timeweb, 32, 246, 'Timeweb');
+  if (assets.size !== permitted.size) throw Error('Incomplete public asset coverage');
   return assets;
+
+  function add(data: Buffer, limitMiB: number, expected: number, label: string) {
+    const bytes = brotliDecompressSync(data, { maxOutputLength: limitMiB * 1024 * 1024 });
+    const before = assets.size;
+    for (let cursor = 0; cursor < bytes.length;) {
+      const length = bytes.readUInt8(cursor);
+      const size = bytes.readUInt32BE(cursor + 1);
+      cursor += 5;
+      if (!size || !length || cursor + length + size > bytes.length) throw Error('Invalid public archive record');
+      const name = bytes.toString('utf8', cursor, cursor + length);
+      cursor += length;
+      const data = bytes.subarray(cursor, cursor + size);
+      cursor += size;
+      if (!publicName.test(name) || assets.has(name) || !permitted.has(name) || digest(data) !== permitted.get(name)) {
+        throw Error('Unverified public archive record');
+      }
+      assets.set(name, data);
+    }
+    if (assets.size - before !== expected) throw Error('Incomplete ' + label + ' archive');
+  }
 }
 
 export async function collectPreviousHome(
