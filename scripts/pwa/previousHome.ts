@@ -20,6 +20,7 @@ export function retainedAssets(
   timeweb = readFileSync(new URL('./retained-timeweb-20261228.br', import.meta.url)),
   release413 = readFileSync(new URL('./retained-stage-413.br', import.meta.url)),
   release414 = readFileSync(new URL('./retained-stage-414.br', import.meta.url)),
+  release415 = readFileSync(new URL('./retained-stage-415.br', import.meta.url)),
 ) {
   const permitted = new Map(Object.entries(hashes));
   const assets = new Map<string, Uint8Array>();
@@ -29,6 +30,7 @@ export function retainedAssets(
   add(timeweb, 32, 246, 'Timeweb');
   add(release413, 16, 220, '#413');
   add(release414, 16, 225, '#414');
+  add(release415, 16, 225, '#415');
   if (assets.size !== permitted.size) throw Error('Incomplete public asset coverage');
   return assets;
 
