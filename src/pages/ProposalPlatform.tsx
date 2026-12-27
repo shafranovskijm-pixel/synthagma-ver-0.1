@@ -55,6 +55,35 @@ export default function ProposalPlatform() {
       </Helmet>
 
       <style>{`
+        /* The shared signature and print layout also serve formal documents.
+           Adapt only this web page, never the printed document or exported PDF. */
+        @media screen {
+          .sj-proposal { overflow-wrap: anywhere; }
+          .sj-proposal .proposal-plans { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+          .sj-proposal .proposal-plan-heading { flex-wrap: wrap; row-gap: .25rem; }
+          .sj-proposal [data-signature-block] {
+            background: #fff;
+            border-radius: 12px;
+            padding: 1rem;
+            color-scheme: light;
+          }
+          .sj-proposal [data-signature-block] > div { grid-template-columns: minmax(0, 1fr) auto; }
+          .sj-proposal .proposal-actions a {
+            white-space: normal;
+            height: auto;
+            min-height: 2.75rem;
+            max-width: 100%;
+            text-align: center;
+            padding: .75rem 1rem;
+          }
+        }
+        @media screen and (max-width: 479px) {
+          .sj-proposal { padding-top: 1.5rem; }
+          .sj-proposal [data-proposal-section].rounded-3xl { padding: 1rem; }
+          .sj-proposal .proposal-actions a { width: 100%; }
+          .sj-proposal [data-signature-block] > div { grid-template-columns: minmax(0, 1fr); }
+          .sj-proposal [data-signature-block] > div > div:last-child { justify-self: end; margin-bottom: 0; }
+        }
         @media print {
           .proposal-print-hide { display: none !important; }
           body { background: #fff !important; }
@@ -62,12 +91,12 @@ export default function ProposalPlatform() {
         }
       `}</style>
 
-      <main className="min-h-screen bg-background py-10">
+      <main className="sj-proposal min-h-screen bg-background py-10">
         <div className="container mx-auto max-w-4xl px-4 sm:px-6">
           {/* Шапка с действиями */}
           <header className="proposal-print-hide mb-12 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <SigmaLogo size="md" />
+              <Link to="/" className="inline-flex" aria-label="СИНТАГМА, на главную"><SigmaLogo size="md" /></Link>
               <div className="mt-1 text-xs text-muted-foreground">Образовательная платформа</div>
               <div className="mt-4 text-xs uppercase tracking-widest text-accent">Коммерческое предложение</div>
               <div className="mt-1 text-sm text-muted-foreground">Дата формирования: {today}</div>
@@ -160,13 +189,13 @@ export default function ProposalPlatform() {
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Актуальные публичные тарифы. Цены за месяц, при оплате за год — скидка 15%.
             </p>
-            <div className="mt-7 grid gap-4 sm:grid-cols-2">
+            <div className="proposal-plans mt-7 grid gap-4 sm:grid-cols-2">
               {plans.map((p) => (
                 <div
                   key={p.id}
                   className={`rounded-2xl border p-5 ${p.recommended ? "border-accent bg-accent/5" : "border-border bg-card"}`}
                 >
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="proposal-plan-heading flex items-baseline justify-between gap-3">
                     <div className="font-display text-lg font-semibold">{p.name}</div>
                     <div className="text-right">
                       <div className="font-display text-lg font-medium">{p.priceLabel}</div>
@@ -226,7 +255,7 @@ export default function ProposalPlatform() {
                 </li>
               ))}
             </ol>
-            <div className="proposal-print-hide mt-8 flex flex-wrap gap-3">
+            <div className="proposal-print-hide proposal-actions mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="gap-2">
                 <Link to="/register-organization">
                   Зарегистрироваться <ArrowRight className="h-4 w-4" aria-hidden="true" />

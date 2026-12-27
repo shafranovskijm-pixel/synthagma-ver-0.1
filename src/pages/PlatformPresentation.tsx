@@ -12,7 +12,7 @@ import {
   PresentationLMS,
   PresentationAI,
   PresentationDocuments,
-  
+
   PresentationSafety,
   PresentationCabinets,
   PresentationMarketplace,
@@ -49,7 +49,7 @@ function Section({ children, className = "" }: { children: React.ReactNode; clas
 /* ─── Main Component ─── */
 export default function PlatformPresentation() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <LandingHeader />
 
       <PresentationHero Section={Section} heroBg={heroBg} />

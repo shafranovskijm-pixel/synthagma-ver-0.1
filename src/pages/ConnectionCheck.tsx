@@ -9,6 +9,9 @@ import { collectDeviceInfo, buildDeviceInfoReport, type DeviceInfo } from '@/uti
 import { DeviceInfoCard } from '@/components/diagnostics/DeviceInfoCard';
 import { getProxyStatus, resetProxyChannel } from '@/utils/proxyFetch';
 
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
+
 export default function ConnectionCheck() {
   const [results, setResults] = useState<ProbeResult[]>([]);
   const [running, setRunning] = useState(false);
@@ -37,7 +40,6 @@ export default function ConnectionCheck() {
 
   useEffect(() => {
     run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const summary = done ? summarizeDiagnostics(results) : null;
@@ -69,13 +71,14 @@ export default function ConnectionCheck() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 p-4 sm:p-8">
+    <div className="sj-public sj-light min-h-screen">
+      <PublicHeader />
       <Helmet>
         <title>Проверка соединения — Sintagma</title>
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-3xl mx-auto px-4 py-9 sm:px-8 sm:py-14">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="w-4 h-4" /> На главную
         </Link>
@@ -155,6 +158,7 @@ export default function ConnectionCheck() {
           </div>
         </Card>
       </div>
+      <Footer />
     </div>
   );
 }

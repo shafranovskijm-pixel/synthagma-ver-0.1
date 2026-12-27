@@ -15,7 +15,7 @@ import {
 
 export default function DocumentsIndex() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="sj-public sj-light min-h-screen flex flex-col bg-background">
       <Helmet>
         <title>Документы платформы СИНТАГМА</title>
         <meta
@@ -35,7 +35,7 @@ export default function DocumentsIndex() {
         <link rel="canonical" href="https://xn--80aaiswd0ak.xn--p1ai/documents" />
       </Helmet>
 
-      <LandingHeader showStars={false} />
+      <LandingHeader />
 
       <main className="flex-1">
         {/* Hero */}

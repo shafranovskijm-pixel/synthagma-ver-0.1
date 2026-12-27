@@ -8,6 +8,7 @@ import { Footer } from "@/components/landing/Footer";
 import { Hero } from "@/components/landing/Hero";
 import { MobileApp } from "@/components/landing/MobileApp";
 import { RostechnadzorCourses } from "@/components/landing/RostechnadzorCourses";
+import { STUDENT_MONTHLY_QUOTA_LABEL } from "@/lib/studentQuotaRules";
 import { Testimonials } from "@/components/landing/Testimonials";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { getPublicPlanSummaries } from "@/lib/proposal/proposalContent";
@@ -16,6 +17,9 @@ import Install from "@/pages/Install";
 import { ANDROID_APP, RUSTORE_PUBLIC_URL } from "@/constants/androidApp";
 
 const storeAvailabilityMocks = vi.hoisted(() => ({ useRuStoreAvailability: vi.fn() }));
+vi.mock("@/hooks/usePublicCourseCatalog", () => ({
+  usePublicCourseCatalog: () => ({ data: undefined, isLoading: true, isError: false, failureCount: 0 }),
+}));
 vi.mock("@/hooks/useRuStoreAvailability", () => storeAvailabilityMocks);
 
 const testimonialQueryMocks = vi.hoisted(() => ({
@@ -82,17 +86,19 @@ describe("truthful landing copy", () => {
 
     const startCard = screen.getByRole("heading", { name: "Старт" }).closest(".group") as HTMLElement;
     const card = within(startCard);
-    expect(card.getByText("Активные ученики")).toBeInTheDocument();
+    expect(card.getByText(STUDENT_MONTHLY_QUOTA_LABEL)).toBeInTheDocument();
     expect(card.getByText("Завершённых обучений в месяц")).toBeInTheDocument();
-    expect(card.getAllByText("100")).toHaveLength(2);
+    // The monthly assignment and completion limits are separate (docs/BILLING_RULES.md).
+    expect(card.getByText("100")).toBeInTheDocument();
+    expect(card.getByText("60")).toBeInTheDocument();
     expect(card.getByText("3 ГБ")).toBeInTheDocument();
 
     const proposal = getPublicPlanSummaries().find(plan => plan.id === "start")!;
     expect(proposal.students).toBe("100");
-    expect(proposal.trainedPerMonth).toBe("100");
+    expect(proposal.trainedPerMonth).toBe("60");
     expect(proposal.storage).toBe("3 ГБ");
     expect(proposal.price).toBe(4490);
-    expect(PLAN_CONTRACT_SUBJECTS.start).toContain("до 100 завершённых обучений в месяц");
+    expect(PLAN_CONTRACT_SUBJECTS.start).toContain("до 60 завершённых обучений в месяц");
   });
 
   it("describes the core workflow without an unconditional launch deadline", () => {

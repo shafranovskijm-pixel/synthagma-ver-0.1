@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Helmet } from "react-helmet-async";
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
 
 const PartnerOffer = () => {
   return (
@@ -9,7 +11,8 @@ const PartnerOffer = () => {
       <Helmet>
         <title>Оферта партнёрской программы — СИНТАГМА</title>
       </Helmet>
-      <div className="min-h-screen bg-background">
+      <div className="sj-public sj-light min-h-screen">
+        <PublicHeader />
         <div className="container mx-auto px-6 py-12 max-w-4xl">
           <Button variant="ghost" asChild className="mb-6">
             <Link to="/partner"><ArrowLeft className="w-4 h-4 mr-2" /> Назад</Link>
@@ -100,6 +103,7 @@ const PartnerOffer = () => {
             <p>9.2. Исполнитель вправе вносить изменения в настоящую Оферту, публикуя обновлённую редакцию на Платформе.</p>
           </div>
         </div>
+        <Footer />
       </div>
     </>
   );

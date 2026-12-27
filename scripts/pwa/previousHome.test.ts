@@ -8,7 +8,8 @@ const signal = new AbortController().signal;
 describe('previous public home', () => {
   it('restores #408 and both deployed websites from the pinned files without HTTP', () => {
     const files = retainedAssets();
-    expect(files.size).toBe(2014);
+    expect(files.size).toBe(2239);
+    expect(files.has('index-BSSqDGBn.js')).toBe(true);
     expect(files.has('index-Z8ZQ7aGy.js')).toBe(true);
     expect(files.has('RegisterOrganization-DGLkfHF3.js')).toBe(true);
     expect(files.has('index-CsZwAlN7.js')).toBe(true);
@@ -29,6 +30,7 @@ describe('previous public home', () => {
   it('rejects incomplete archives for either deployed version before any remote reads', () => {
     expect(() => retainedAssets(undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete website');
     expect(() => retainedAssets(undefined, undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete Timeweb');
+    expect(() => retainedAssets(undefined, undefined, undefined, undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete #414');
     expect(() => retainedAssets(undefined, undefined, undefined, brotliCompressSync(Buffer.alloc(0)))).toThrow('Incomplete #413');
   });
   it('only reads the explicitly pinned static release', async () => {

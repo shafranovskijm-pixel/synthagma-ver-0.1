@@ -17,20 +17,21 @@ describe('registration return intent through the existing handler',()=>{
   state.invoke.mockImplementation(async(name:string)=>({data:name==='register-organization'?{success:true,organization_id:'test-org',user_id:'test-user'}:{},error:null}));
   state.signin.mockResolvedValue({error:null});state.role.mockResolvedValue('organization');
  });
- async function submit(){
+ async function submit(chooseDrivingSchool=false){
   const hook=renderHook(()=>useRegisterOrganization());
+  if(chooseDrivingSchool) act(()=>hook.result.current.setIsDrivingSchool(true));
   act(()=>{hook.result.current.setOrgName('Synthetic school');hook.result.current.setContactName('Synthetic owner');hook.result.current.setEmail('owner@example.test');hook.result.current.setPhone('000');hook.result.current.setPassword('synthetic-only');hook.result.current.setConfirmPassword('synthetic-only');});
   await act(async()=>{await hook.result.current.handleSubmit({preventDefault(){}} as React.FormEvent);});
   return hook;
  }
- it('returns new school to its module after ordinary server registration',async()=>{
-  state.params=new URLSearchParams('module=driving-school');await submit();
-  expect(state.invoke).toHaveBeenCalledWith('register-organization',expect.objectContaining({body:expect.objectContaining({email:'owner@example.test'})}));
+ it('returns a new school to its module after explicit selection and server registration',async()=>{
+  state.params=new URLSearchParams('module=driving-school');await submit(true);
+  expect(state.invoke).toHaveBeenCalledWith('register-organization',expect.objectContaining({body:expect.objectContaining({email:'owner@example.test',is_driving_school:true})}));
   expect(state.navigate).toHaveBeenLastCalledWith('/organization/driving-school',{replace:true});
   expect(state.goal).toHaveBeenCalledExactlyOnceWith('organization_registration_success');
  });
  it('keeps intent when automatic sign-in fails after successful creation',async()=>{
-  state.params=new URLSearchParams('module=driving-school');state.signin.mockResolvedValue({error:{message:'synthetic signin failure'}});await submit();
+  state.params=new URLSearchParams('module=driving-school');state.signin.mockResolvedValue({error:{message:'synthetic signin failure'}});await submit(true);
   expect(state.navigate).toHaveBeenLastCalledWith('/login?next=%2Forganization%2Fdriving-school',expect.objectContaining({replace:true}));
   expect(state.goal).toHaveBeenCalledExactlyOnceWith('organization_registration_success');
  });
@@ -46,6 +47,14 @@ describe('registration return intent through the existing handler',()=>{
   const hook=renderHook(()=>useRegisterOrganization());
   expect(hook.result.current.loginTarget).toBe('/login?next=%2Forganization%2Fdriving-school');
   expect(state.invoke).not.toHaveBeenCalled();
+ });
+ it('keeps ordinary login after a campaign registration without selecting driving school',async()=>{
+  state.params=new URLSearchParams('module=driving-school');
+  state.signin.mockResolvedValue({error:{message:'synthetic signin failure'}});
+  await submit();
+  expect(state.invoke).toHaveBeenCalledWith('register-organization',expect.objectContaining({body:expect.objectContaining({is_driving_school:false})}));
+  expect(state.navigate).toHaveBeenLastCalledWith('/login',expect.objectContaining({replace:true}));
+  expect(state.goal).toHaveBeenCalledExactlyOnceWith('organization_registration_success');
  });
  it('preserves the ordinary existing-account login link',()=>{
   state.params=new URLSearchParams('module=unknown&next=/admin');

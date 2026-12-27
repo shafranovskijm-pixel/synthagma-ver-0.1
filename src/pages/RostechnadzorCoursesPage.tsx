@@ -1,9 +1,9 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LandingHeader } from "@/components/landing/LandingHeader";
-import { StarfieldCanvas } from "@/components/landing/StarfieldCanvas";
 import { Footer } from "@/components/landing/Footer";
 import {
   Shield, BookOpen, ArrowRight, Clock, FileCheck, RefreshCw, FileText, FileDown
@@ -48,6 +48,13 @@ const advantages = [
 
 
 const RostechnadzorCoursesPage = () => {
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (hash !== "#catalog") return;
+    // Scroll after the router resets the page, including a lazy first visit.
+    const frame = requestAnimationFrame(() => document.getElementById("catalog")?.scrollIntoView?.({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, key]);
   const { data: catalog, isLoading: catalogLoading, isError: catalogError, refetch } = usePublicCourseCatalog();
   const fullCatalog = catalogError ? undefined : catalog?.groups;
   const totalCount = catalogError ? 0 : catalog?.totalCount ?? 0;
@@ -60,7 +67,7 @@ const RostechnadzorCoursesPage = () => {
   }));
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <Helmet>
         <title>Бесплатные готовые курсы для организаций | СИНТАГМА</title>
         <meta name="description" content="Собственные готовые курсы СИНТАГМЫ можно бесплатно добавить в кабинет организации. Использование СДО — по выбранному тарифу." />
@@ -79,11 +86,10 @@ const RostechnadzorCoursesPage = () => {
         })}</script>
       </Helmet>
 
-      <LandingHeader showStars />
+      <LandingHeader />
 
       {/* Hero — dark style with starfield */}
-      <section className="relative py-20 md:py-28 overflow-hidden bg-[#0a0e1a]">
-        <StarfieldCanvas />
+      <section className="sj-page-hero relative overflow-hidden">
 
         <div className="container mx-auto px-6 relative z-10">
           <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-4xl mx-auto text-center">
@@ -94,25 +100,21 @@ const RostechnadzorCoursesPage = () => {
             <motion.h1 variants={fadeUp} className="font-display text-4xl md:text-5xl lg:text-6xl font-medium mb-6 tracking-tight text-white">
               {totalCount ? `${totalCount} курсов — бесплатно` : "Бесплатные готовые курсы"}{" "}
               <br className="hidden sm:block" />
-              <span className="text-white/50">для вашей организации</span>
+              <span className="sj-accent">для вашей организации</span>
             </motion.h1>
-            <motion.p variants={fadeUp} className="text-lg md:text-xl text-white/50 max-w-2xl mx-auto mb-10 leading-relaxed">
+            <motion.p variants={fadeUp} className="text-lg md:text-xl text-white/75 max-w-2xl mx-auto mb-10 leading-relaxed">
               Выберите программу в каталоге{directionsCount ? ` по ${directionsCount} направлениям` : ""},
               проверьте её материалы и бесплатно добавьте подходящий курс в кабинет организации. Использование СДО — по выбранному тарифу.
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-wrap items-center justify-center gap-4">
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-gradient rounded-xl px-8 h-12 gap-2 group">
+              <Button asChild size="lg" className="btn-gradient rounded-xl px-8 h-12 gap-2 group"><Link to="/register-organization">
                   Зарегистрировать организацию
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
-              <a href="#catalog">
-                <Button size="lg" variant="outline" className="rounded-xl px-8 h-12 gap-2">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="rounded-xl px-8 h-12 gap-2"><a href="#catalog">
                   <BookOpen className="w-4 h-4" />
                   Смотреть каталог
-                </Button>
-              </a>
+                </a></Button>
             </motion.div>
 
             {/* Stats row */}
@@ -248,12 +250,10 @@ const RostechnadzorCoursesPage = () => {
               и подготовьте программу к назначению ученикам.
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-wrap items-center justify-center gap-4">
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-gradient rounded-xl px-8 h-12 gap-2 group">
+              <Button asChild size="lg" className="btn-gradient rounded-xl px-8 h-12 gap-2 group"><Link to="/register-organization">
                   Зарегистрировать организацию
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

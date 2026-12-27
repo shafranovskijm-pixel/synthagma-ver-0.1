@@ -1,5 +1,7 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams, Link } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { QRCodeSVG } from "qrcode.react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CheckCircle2, XCircle, ShieldAlert, Search, ArrowLeft, FileCheck2, Printer, QrCode } from "lucide-react";
+import { CheckCircle2, XCircle, Search, FileCheck2, Printer, QrCode } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { ru } from "date-fns/locale";
 
@@ -91,30 +93,20 @@ export default function VerifyDocument() {
   const statusInfo = doc ? STATUS_LABELS[doc.status] ?? { label: doc.status, color: "bg-muted" } : null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="sj-public sj-light min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       <Helmet>
         <title>Проверка подлинности документа об образовании | Синтагма</title>
         <meta name="description" content="Публичный реестр документов об образовании. Проверьте подлинность удостоверения, диплома или свидетельства по регистрационному номеру." />
       </Helmet>
 
-      <header className="border-b bg-background/80 backdrop-blur sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" />
-            На главную
-          </Link>
-          <div className="flex items-center gap-2 text-primary font-semibold">
-            <ShieldAlert className="w-5 h-5" />
-            Реестр документов
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="container mx-auto px-4 py-12 max-w-3xl">
         <div className="text-center mb-10 space-y-3">
           <div className="inline-flex w-16 h-16 rounded-2xl bg-primary/10 items-center justify-center mb-2">
             <FileCheck2 className="w-8 h-8 text-primary" />
           </div>
+          <p className="sj-caption">Реестр документов</p>
           <h1 className="text-3xl md:text-4xl font-bold">Проверка подлинности документа</h1>
           <p className="text-muted-foreground max-w-xl mx-auto">
             Введите регистрационный номер с документа об образовании, чтобы убедиться в его подлинности.
@@ -254,6 +246,7 @@ export default function VerifyDocument() {
           Персональные данные владельца документа отображаются в обезличенном виде в соответствии с 152-ФЗ.
         </p>
       </main>
+      <Footer />
     </div>
   );
 }

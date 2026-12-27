@@ -1,21 +1,16 @@
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Building2, Mail, Phone, MapPin, FileText, Shield, Users, Target, Lightbulb, Award } from "lucide-react";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { Footer } from "@/components/landing/Footer";
-import { StarfieldCanvas } from "@/components/landing/StarfieldCanvas";
-import { TypewriterText } from "@/components/ui/TypewriterText";
 import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
-import missionImg from "/images/about/mission.png";
-import innovationImg from "/images/about/innovation.png";
-import complianceImg from "/images/about/compliance.png";
 import requisitesBg from "/images/about/requisites-bg.jpg";
 
 const About = () => {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <Helmet>
         <title>О платформе СИНТАГМА — СДО нового поколения</title>
         <meta name="description" content="Узнайте больше о платформе СИНТАГМА: история создания, команда разработчиков, преимущества для образовательных организаций." />
@@ -28,32 +23,7 @@ const About = () => {
       </Helmet>
       <LandingHeader />
 
-      {/* Hero Section with starfield */}
-      <section className="relative py-20 overflow-hidden bg-[#0a0e1a]">
-        <StarfieldCanvas />
-        {/* Upward-flying stars into header */}
-        <div className="absolute top-0 left-0 right-0 h-24 z-10 overflow-hidden pointer-events-none">
-          {[...Array(12)].map((_, i) => {
-            const left = 6 + (i * 8) % 88;
-            const size = 1 + (i % 3) * 0.5;
-            const duration = 2 + (i % 4) * 0.6;
-            const delay = (i * 0.35) % 2.5;
-            return (
-              <div
-                key={i}
-                className="absolute rounded-full"
-                style={{
-                  left: `${left}%`,
-                  bottom: 0,
-                  width: size,
-                  height: size,
-                  background: `rgba(255,255,255,${0.2 + (i % 3) * 0.1})`,
-                  animation: `star-rise ${duration}s ease-out ${delay}s infinite`,
-                }}
-              />
-            );
-          })}
-        </div>
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <div className="max-w-4xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 mb-6">
@@ -61,71 +31,30 @@ const About = () => {
               <span className="text-sm font-medium text-white/80">О компании</span>
             </div>
             <h1 className="font-display text-4xl md:text-5xl font-bold mb-6 text-white">
-              <TypewriterText text="СИНТАГМА — современная платформа для образования" speed={45} delay={300} />
+              СИНТАГМА для <span className="sj-accent">учебных центров</span>
             </h1>
             <p className="text-xl text-white/70 max-w-2xl mx-auto">
-              Мы создаём инновационные решения для дистанционного обучения и автоматизации документооборота образовательных организаций
+              Помогаем запустить обучение по готовой программе или создать новый курс с ИИ, зачислить слушателей и подготовить документы группы.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Mission & Values — Comic-style cards */}
-      <section className="py-16">
-        <div className="container mx-auto px-6">
-          <div className="grid md:grid-cols-3 gap-0 max-w-5xl mx-auto">
-            {/* Card 1 — Наша миссия */}
-            <div className="relative border-2 border-foreground/20 rounded-tl-3xl rounded-bl-3xl md:rounded-bl-3xl p-8 bg-gradient-to-br from-primary/5 to-primary/10 overflow-hidden group hover:scale-[1.03] transition-transform duration-300 z-10">
-              <div className="absolute -top-1 -right-1 w-8 h-8 border-b-2 border-l-2 border-foreground/20 rounded-bl-xl bg-background" />
-              <img src={missionImg} alt="Иллюстрация миссии компании СИНТАГМА" className="absolute -bottom-6 -right-6 w-32 h-32 opacity-15 group-hover:opacity-25 transition-opacity duration-500" loading="lazy" width={512} height={512} />
-              <div className="w-14 h-14 rounded-2xl bg-primary/15 flex items-center justify-center mb-5 rotate-[-3deg] group-hover:rotate-0 transition-transform">
-                <Target className="w-7 h-7 text-primary" />
-              </div>
-              <h3 className="font-display text-xl font-bold mb-3 tracking-tight">Наша миссия</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Сделать качественное образование доступным для каждого, предоставляя современные инструменты для обучения и управления образовательным процессом.
-              </p>
-              <div className="absolute bottom-3 right-4 flex gap-1 opacity-30">
-                {[...Array(4)].map((_, i) => <div key={i} className="w-1.5 h-1.5 rounded-full bg-primary" />)}
-              </div>
-            </div>
-
-            {/* Card 2 — Инновации */}
-            <div className="relative border-2 border-foreground/20 p-8 bg-gradient-to-br from-accent/5 to-accent/10 overflow-hidden group hover:scale-[1.03] transition-transform duration-300 z-20 -mx-px">
-              <div className="absolute -top-1 -right-1 w-8 h-8 border-b-2 border-l-2 border-foreground/20 rounded-bl-xl bg-background" />
-              <img src={innovationImg} alt="Иллюстрация инноваций СИНТАГМА в образовании" className="absolute -bottom-6 -right-6 w-32 h-32 opacity-15 group-hover:opacity-25 transition-opacity duration-500" loading="lazy" width={512} height={512} />
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-3 overflow-hidden">
-                <div className="w-4 h-4 bg-accent/10 border-2 border-foreground/20 rotate-45 transform origin-bottom-left translate-y-1 translate-x-1" />
-              </div>
-              <div className="w-14 h-14 rounded-2xl bg-accent/15 flex items-center justify-center mb-5 rotate-[2deg] group-hover:rotate-0 transition-transform">
-                <Lightbulb className="w-7 h-7 text-accent" />
-              </div>
-              <h3 className="font-display text-xl font-bold mb-3 tracking-tight">Инновации</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Используем передовые технологии, включая искусственный интеллект, для создания интерактивного и эффективного образовательного контента.
-              </p>
-              <div className="absolute bottom-3 right-4 flex gap-1 opacity-30">
-                {[...Array(4)].map((_, i) => <div key={i} className="w-1.5 h-1.5 rounded-full bg-accent" />)}
-              </div>
-            </div>
-
-            {/* Card 3 — Соответствие */}
-            <div className="relative border-2 border-foreground/20 rounded-tr-3xl rounded-br-3xl p-8 bg-gradient-to-br from-sigma-green/5 to-sigma-green/10 overflow-hidden group hover:scale-[1.03] transition-transform duration-300 z-10">
-              <div className="absolute -top-1 -right-1 w-8 h-8 border-b-2 border-l-2 border-foreground/20 rounded-bl-xl bg-background" />
-              <img src={complianceImg} alt="Иллюстрация раздела о работе образовательной организации" className="absolute -bottom-6 -right-6 w-32 h-32 opacity-15 group-hover:opacity-25 transition-opacity duration-500" loading="lazy" width={512} height={512} />
-              <div className="w-14 h-14 rounded-2xl bg-sigma-green/15 flex items-center justify-center mb-5 rotate-[3deg] group-hover:rotate-0 transition-transform">
-                <Shield className="w-7 h-7 text-sigma-green" />
-              </div>
-              <h3 className="font-display text-xl font-bold mb-3 tracking-tight">Соответствие</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Платформа помогает организовать дистанционное обучение, документооборот и подготовку данных для ФИС ФРДО. Соответствие процессов требованиям законодательства обеспечивает образовательная организация.
-              </p>
-              <div className="absolute bottom-3 right-4 flex gap-1 opacity-30">
-                {[...Array(4)].map((_, i) => <div key={i} className="w-1.5 h-1.5 rounded-full bg-sigma-green" />)}
-              </div>
-            </div>
-          </div>
-        </div>
+      <section className="sj-directory sj-values" aria-label="Как устроена работа">
+        <ul>
+          <li><div>
+            <Target size={23} aria-hidden />
+            <div><h3>Готовые программы</h3><p>Учебный центр может взять курс в магазине, проверить материалы и адаптировать их под задачу заказчика.</p></div>
+          </div></li>
+          <li><div>
+            <Lightbulb size={23} aria-hidden />
+            <div><h3>Курс с ИИ</h3><p>ИИ помогает собрать план, уроки и вопросы для тестов. Методист проверяет материал перед публикацией.</p></div>
+          </div></li>
+          <li><div>
+            <Shield size={23} aria-hidden />
+            <div><h3>Документы</h3><p>СИНТАГМА помогает подготовить документы группы и данные для ФИС ФРДО. Соответствие процессов требованиям законодательства обеспечивает образовательная организация.</p></div>
+          </div></li>
+        </ul>
       </section>
 
       {/* What We Do */}
@@ -282,31 +211,20 @@ const About = () => {
         <div className="container mx-auto px-6 text-center">
           <h2 className="font-display text-3xl font-bold mb-4">Готовы начать?</h2>
           <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-            Присоединяйтесь к СИНТАГМЕ и автоматизируйте образовательный процесс вашей организации
+            Выберите готовую программу или соберите первый курс для своей группы.
           </p>
-          <div className="flex items-center justify-center gap-4">
-            <Link to="/register-organization">
-              <Button className="btn-gradient rounded-xl px-8 py-6 text-lg">
-                Зарегистрировать организацию
-              </Button>
-            </Link>
-            <Link to="/">
-              <Button variant="outline" className="rounded-xl px-8 py-6 text-lg">
-                Подробнее о платформе
-              </Button>
-            </Link>
+          <div className="flex flex-col items-center justify-center gap-4 md:flex-row md:flex-wrap">
+            <Button asChild className="btn-gradient h-auto min-h-12 w-full max-w-full whitespace-normal rounded-xl px-4 py-3 text-base md:w-auto md:px-8 md:text-lg">
+              <Link to="/register-organization">Зарегистрировать организацию</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-auto min-h-12 w-full max-w-full whitespace-normal rounded-xl px-4 py-3 text-base md:w-auto md:px-8 md:text-lg">
+              <Link to="/">Подробнее о платформе</Link>
+            </Button>
           </div>
         </div>
       </section>
 
       <Footer />
-
-      <style>{`
-        @keyframes star-rise {
-          0% { transform: translateY(0); opacity: 0.6; }
-          100% { transform: translateY(-80px); opacity: 0; }
-        }
-      `}</style>
     </div>
   );
 };

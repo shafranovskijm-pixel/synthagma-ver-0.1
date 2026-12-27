@@ -1,9 +1,9 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { Link } from "react-router-dom";
 import { PublicPageMetadata } from "@/components/PublicPageMetadata";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
-import { ArrowLeft, Store, Search, ShoppingCart, Users, BookOpen, Send, Star, BarChart3 } from "lucide-react";
+import { Store, Search, ShoppingCart, Users, BookOpen, Send, Star, BarChart3 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Footer } from "@/components/landing/Footer";
 
@@ -18,29 +18,16 @@ const stagger = {
 
 const FeatureCourseStore = () => {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <PublicPageMetadata
         title="Магазин курсов для организаций и слушателей — СИНТАГМА"
         description="Магазин курсов СИНТАГМА: публикация и поиск курсов, заявки слушателей, настройка цен и управление размещёнными программами обучения."
         path="/feature/course-store"
       />
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <SigmaLogo size="sm" />
-          </Link>
-          <Link to="/#pricing">
-            <Button variant="ghost" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              К тарифам
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader feature />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-primary/5" />
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-4xl mx-auto text-center">
             <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10 border border-accent/20 mb-6">
@@ -51,7 +38,7 @@ const FeatureCourseStore = () => {
               Дополнительный канал продаж ваших курсов
             </motion.h1>
             <motion.p variants={fadeUp} className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Выложите курс в маркетплейс — его увидят все ученики Синтагмы. Готовая аудитория без затрат на рекламу. Доступно на всех тарифах, включая бесплатный.
+              Опубликуйте программу в магазине. Слушатель сможет изучить описание курса и отправить заявку в ваш учебный центр.
             </motion.p>
           </motion.div>
         </div>
@@ -70,7 +57,7 @@ const FeatureCourseStore = () => {
                   </div>
                   <h3 className="font-display text-xl font-medium mb-3">Для организаций</h3>
                   <p className="text-muted-foreground text-sm">
-                    Выложите курс в маркетплейс — его увидят все ученики Синтагмы. Это дополнительный канал продаж без затрат на рекламу. Устанавливайте свои цены, получайте заявки и расширяйте аудиторию.
+                    Укажите, чему научится слушатель, сколько длится обучение и на каких условиях можно записаться. Заявки поступят в кабинет организации.
                   </p>
                 </CardContent>
               </Card>
@@ -100,7 +87,7 @@ const FeatureCourseStore = () => {
             </motion.p>
             <motion.div variants={fadeUp} className="grid sm:grid-cols-2 gap-4">
               {[
-                { icon: BookOpen, text: "Организация публикует курс — он сразу виден всей аудитории платформы" },
+                { icon: BookOpen, text: "Учебный центр выбирает курс для публикации и заполняет карточку" },
                 { icon: Search, text: "Слушатели находят курс по нужной теме и отправляют заявку" },
                 { icon: Send, text: "Организация получает уведомление и обрабатывает заявку" },
                 { icon: Star, text: "Гибкие цены — разные тарифы для организаций и частных слушателей" },
@@ -127,14 +114,12 @@ const FeatureCourseStore = () => {
               Расширьте аудиторию ваших курсов
             </motion.h2>
             <motion.p variants={fadeUp} className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              Выложите свой первый курс в маркетплейс — это бесплатно
+              Начните с карточки первого курса
             </motion.p>
             <motion.div variants={fadeUp}>
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8">
+              <Button asChild size="lg" className="btn-accent px-8"><Link to="/register-organization">
                   Попробовать бесплатно
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

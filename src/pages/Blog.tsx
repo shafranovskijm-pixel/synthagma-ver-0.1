@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
-import { StarfieldCanvas } from "@/components/landing/StarfieldCanvas";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowLeft, Calendar, Clock, ArrowRight, BookOpen, TrendingUp, Shield, Lightbulb, Mail } from "lucide-react";
+import { Calendar, Clock, ArrowRight, BookOpen, TrendingUp, Shield, Lightbulb, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +12,6 @@ import { ru } from "date-fns/locale";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { Footer } from "@/components/landing/Footer";
-import { TypewriterText } from "@/components/ui/TypewriterText";
 
 interface BlogPost {
   id: string;
@@ -39,66 +37,12 @@ const categoryIcons: Record<string, React.ReactNode> = {
   "Методология": <TrendingUp className="h-4 w-4" />,
   "Новости": <BookOpen className="h-4 w-4" /> };
 
-const defaultPosts: BlogPost[] = [
-  {
-    id: "1",
-    title: "Как организовать эффективное дистанционное обучение в 2026 году",
-    slug: "effective-distance-learning-2026",
-    excerpt: "Рассказываем о ключевых трендах и лучших практиках организации онлайн-обучения для корпоративных клиентов и образовательных учреждений.",
-    content: null,
-    category: "Тренды",
-    author: "Команда СИНТАГМА",
-    image_url: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=400&fit=crop",
-    is_featured: true,
-    read_time: "7 мин",
-    created_at: "2026-01-10T10:00:00Z",
-    published_at: "2026-01-10T10:00:00Z" },
-  {
-    id: "2",
-    title: "Автоматизация документооборота: от заявки до диплома",
-    slug: "document-automation-guide",
-    excerpt: "Полный гайд по настройке автоматического формирования документов — договоры, акты, удостоверения и выгрузка в ФРДО.",
-    content: null,
-    category: "Гайды",
-    author: "Команда СИНТАГМА",
-    image_url: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=800&h=400&fit=crop",
-    is_featured: true,
-    read_time: "12 мин",
-    created_at: "2026-01-08T10:00:00Z",
-    published_at: "2026-01-08T10:00:00Z" },
-  {
-    id: "3",
-    title: "Безопасность данных слушателей: чек-лист для образовательных организаций",
-    slug: "student-data-security-checklist",
-    excerpt: "Проверьте, соответствует ли ваша система требованиям 152-ФЗ и защищены ли персональные данные ваших учеников.",
-    content: null,
-    category: "Безопасность",
-    author: "Команда СИНТАГМА",
-    image_url: "https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&h=400&fit=crop",
-    is_featured: false,
-    read_time: "5 мин",
-    created_at: "2026-01-05T10:00:00Z",
-    published_at: "2026-01-05T10:00:00Z" },
-  {
-    id: "4",
-    title: "ИИ-помощник в обучении: возможности и ограничения",
-    slug: "ai-assistant-in-learning",
-    excerpt: "Как использовать искусственный интеллект для генерации курсов, проверки тестов и персонализации обучения.",
-    content: null,
-    category: "Технологии",
-    author: "Команда СИНТАГМА",
-    image_url: "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=400&fit=crop",
-    is_featured: false,
-    read_time: "8 мин",
-    created_at: "2026-01-02T10:00:00Z",
-    published_at: "2026-01-02T10:00:00Z" },
-];
-
 const categories = ["Все", "Тренды", "Гайды", "Безопасность", "Технологии", "Интеграции", "Методология", "Новости"];
 
 const Blog = () => {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("Все");
   const [email, setEmail] = useState("");
   const [isSubscribing, setIsSubscribing] = useState(false);
@@ -108,6 +52,8 @@ const Blog = () => {
   }, []);
 
   const fetchPosts = async () => {
+    setIsLoading(true);
+    setLoadError(false);
     try {
       const { data, error } = await supabase
         .from("blog_posts")
@@ -116,19 +62,18 @@ const Blog = () => {
         .order("published_at", { ascending: false });
 
       if (error) throw error;
-      
-      // Use database posts if available, otherwise use default posts
-      setPosts(data && data.length > 0 ? data : defaultPosts);
-    } catch (error) {
-      console.error("Error fetching posts:", error);
-      setPosts(defaultPosts);
+
+      setPosts(data ?? []);
+    } catch {
+      setPosts([]);
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const filteredPosts = selectedCategory === "Все" 
-    ? posts 
+  const filteredPosts = selectedCategory === "Все"
+    ? posts
     : posts.filter(post => post.category === selectedCategory);
 
   const featuredPosts = filteredPosts.filter(post => post.is_featured);
@@ -147,7 +92,7 @@ const Blog = () => {
       toast.error("Введите email");
       return;
     }
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       toast.error("Введите корректный email");
@@ -170,7 +115,7 @@ const Blog = () => {
         toast.success("Вы успешно подписались на рассылку!");
         setEmail("");
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error subscribing:", error);
       toast.error("Ошибка при подписке");
     } finally {
@@ -180,14 +125,14 @@ const Blog = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="sj-public min-h-screen bg-background flex items-center justify-center">
         <SigmaSpinner size="lg" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <Helmet>
         <title>Блог СИНТАГМА — Новости и статьи об онлайн-образовании</title>
         <meta name="description" content="Актуальные статьи о дистанционном обучении, законодательстве в сфере ДПО, best practices для образовательных организаций." />
@@ -202,8 +147,7 @@ const Blog = () => {
       <LandingHeader />
 
       {/* Hero Section */}
-      <section className="relative py-20 md:py-28 overflow-hidden bg-[#0a0e1a]">
-        <StarfieldCanvas />
+      <section className="sj-page-hero relative overflow-hidden">
 
         <div className="container mx-auto px-6 relative z-10">
           <motion.div
@@ -216,10 +160,7 @@ const Blog = () => {
               Блог
             </span>
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-medium mb-6 tracking-tight text-white">
-              <TypewriterText text="Знания для " speed={60} delay={300} />
-              <span className="text-white/50">
-                <TypewriterText text="профессионалов" speed={60} delay={1000} />
-              </span>
+              Знания для <span className="sj-accent">профессионалов</span>
             </h1>
             <motion.div
               initial={{ scaleX: 0 }}
@@ -231,8 +172,8 @@ const Blog = () => {
               <div className="w-16 h-px bg-[hsl(174,72%,46%)]" />
               <div className="w-2 h-2 rounded-full bg-[hsl(174,72%,46%)]/40" />
             </motion.div>
-            <p className="text-lg text-white/50 max-w-2xl mx-auto leading-relaxed">
-              Статьи, гайды и новости о дистанционном обучении, автоматизации образовательных процессов и современных EdTech-технологиях
+            <p className="text-lg text-white/75 max-w-2xl mx-auto leading-relaxed">
+              Как запустить курс, организовать обучение и подготовить документы для выпуска группы.
             </p>
           </motion.div>
         </div>
@@ -255,6 +196,7 @@ const Blog = () => {
                       ? 'bg-foreground text-background'
                       : 'border border-border/60 text-muted-foreground hover:border-accent/50 hover:text-foreground'
                   }`}
+                  aria-pressed={selectedCategory === category}
                   onClick={() => setSelectedCategory(category)}
                 >
                   {category}
@@ -385,7 +327,22 @@ const Blog = () => {
       {filteredPosts.length === 0 && (
         <section className="py-16">
           <div className="container mx-auto px-4 text-center">
-            <p className="text-muted-foreground">Нет статей в этой категории</p>
+            {loadError ? (
+              <>
+                <p role="alert" className="text-muted-foreground mb-4">Не удалось загрузить статьи. Проверьте соединение и попробуйте ещё раз.</p>
+                <Button type="button" onClick={fetchPosts}>Загрузить ещё раз</Button>
+              </>
+            ) : posts.length ? (
+              <>
+                <p role="status" className="text-muted-foreground mb-4">В этой категории пока нет статей.</p>
+                <Button type="button" onClick={() => setSelectedCategory("Все")}>Все статьи</Button>
+              </>
+            ) : (
+              <>
+                <p role="status" className="text-muted-foreground mb-4">Здесь появятся статьи о работе с платформой.</p>
+                <Button asChild><Link to="/help">Открыть справку</Link></Button>
+              </>
+            )}
           </div>
         </section>
       )}

@@ -1,3 +1,5 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -29,44 +31,44 @@ const BlogPostPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const [post, setPost] = useState<BlogPost | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (slug) {
-      fetchPost();
-    }
-  }, [slug]);
+    let cancelled = false;
+    setIsLoading(true);
+    setLoadError(false);
+    setPost(null);
 
-  const fetchPost = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("blog_posts")
-        .select("*")
-        .eq("slug", slug)
-        .eq("is_published", true)
-        .single();
-
-      if (error) {
-        if (error.code === "PGRST116") {
-          setNotFound(true);
-        } else {
-          throw error;
-        }
-      } else {
-        setPost(data);
-        // Increment view count
-        await supabase
+    async function fetchPost() {
+      try {
+        if (!slug) return;
+        const { data, error } = await supabase
           .from("blog_posts")
-          .update({ views_count: (data.views_count || 0) + 1 })
-          .eq("id", data.id);
+          .select("*")
+          .eq("slug", slug)
+          .eq("is_published", true)
+          .single();
+        if (cancelled || error?.code === "PGRST116") return;
+        if (error) throw error;
+        if (!data) return;
+        setPost(data);
+        setIsLoading(false);
+        // A failed view counter must not hide an article that already loaded.
+        try {
+          await supabase.from("blog_posts").update({ views_count: (data.views_count || 0) + 1 }).eq("id", data.id);
+        } catch {
+          return;
+        }
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    } catch (error) {
-      console.error("Error fetching post:", error);
-      setNotFound(true);
-    } finally {
-      setIsLoading(false);
     }
-  };
+    void fetchPost();
+    return () => { cancelled = true; };
+  }, [slug, retry]);
 
   const formatDate = (dateString: string) => {
     try {
@@ -78,36 +80,35 @@ const BlogPostPage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="sj-public sj-light min-h-screen bg-background flex items-center justify-center">
         <SigmaSpinner size="lg" />
       </div>
     );
   }
 
-  if (notFound || !post) {
+  if (!post) {
     return (
-      <div className="min-h-screen bg-background">
-        <header className="border-b border-border/40 bg-background/95 backdrop-blur sticky top-0 z-50">
-          <div className="container mx-auto px-4 py-4">
-            <Link to="/blog" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              <span>Назад к блогу</span>
-            </Link>
-          </div>
-        </header>
+      <div className="sj-public sj-light min-h-screen bg-background">
+        <PublicHeader backToBlog />
         <div className="container mx-auto px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold mb-4">Статья не найдена</h1>
-          <p className="text-muted-foreground mb-8">Возможно, она была удалена или ещё не опубликована</p>
-          <Button asChild>
-            <Link to="/blog">Вернуться к блогу</Link>
-          </Button>
+          <h1 className="text-2xl font-bold mb-4">{loadError ? "Не удалось загрузить статью" : "Статья не найдена"}</h1>
+          <p role="status" className="text-muted-foreground mb-8">
+            {loadError ? "Проверьте соединение и попробуйте ещё раз." : "Возможно, статью удалили или ещё не опубликовали."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {loadError && <Button type="button" onClick={() => setRetry(value => value + 1)}>Загрузить ещё раз</Button>}
+            <Button asChild variant={loadError ? "outline" : "default"}>
+              <Link to="/blog">Вернуться к блогу</Link>
+            </Button>
+          </div>
         </div>
+        <Footer />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <Helmet>
         <title>{`${post.title} · Синтагма`}</title>
         {post.excerpt && <meta name="description" content={post.excerpt.slice(0, 160)} />}
@@ -142,18 +143,7 @@ const BlogPostPage = () => {
       </Helmet>
 
       {/* Header */}
-      <header className="border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <Link to="/blog" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            <span>Назад к блогу</span>
-          </Link>
-          <Link to="/" className="text-xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-            СИНТАГМА
-          </Link>
-          <div className="w-24" />
-        </div>
-      </header>
+      <PublicHeader backToBlog />
 
       {/* Hero Image */}
       {post.image_url && (
@@ -268,11 +258,7 @@ const BlogPostPage = () => {
       </article>
 
       {/* Footer */}
-      <footer className="py-8 border-t border-border/40">
-        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© 2026 СИНТАГМА. Все права защищены.</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 };

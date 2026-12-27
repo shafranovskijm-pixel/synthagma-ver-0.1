@@ -45,7 +45,7 @@ export function RestoreRadio({ menu = false }: { menu?: boolean }) {
     : <button type="button" className="flex items-center gap-2 w-full text-sm p-2 rounded-lg hover:bg-muted" onClick={() => setRadioButtonHidden(false)}>{content}</button>;
 }
 
-export function RadioPlayerButton() {
+export function RadioPlayerButton({ publicHeader = false }: { publicHeader?: boolean } = {}) {
   const {
     stations, currentStation, playing, loading,
     volume, setVolume, nowPlaying, toggle, selectStation,
@@ -79,7 +79,12 @@ export function RadioPlayerButton() {
         <TooltipContent>Радио</TooltipContent>
       </Tooltip>
 
-      <PopoverContent align="end" className="w-80 p-0 rounded-2xl overflow-hidden">
+      <PopoverContent
+        align="end"
+        className="w-80 p-0 rounded-2xl overflow-hidden"
+        collisionPadding={publicHeader ? 12 : undefined}
+        style={publicHeader ? { maxWidth: "var(--radix-popover-content-available-width, calc(100vw - 24px))" } : undefined}
+      >
         {/* Now playing header */}
         <div className="bg-primary/10 p-4">
           <div className="flex items-center gap-3">

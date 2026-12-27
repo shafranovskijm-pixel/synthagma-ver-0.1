@@ -35,7 +35,7 @@ const features = [
   {
     icon: ShoppingCart,
     title: "Магазин курсов",
-    description: "Дополнительный канал продаж — курсы видны всем ученикам.",
+    description: "Публикация программ и сбор заявок слушателей.",
     link: "/feature/course-store",
     gradient: "from-amber-500/25 via-orange-500/10 to-transparent",
   },
@@ -102,7 +102,30 @@ const features = [
   },
 ];
 
-export function Features() {
+export function Features({ overview = false }: { overview?: boolean } = {}) {
+  if (overview) {
+    return (
+      <section id="features" className="sj-directory" aria-labelledby="features-title">
+        <h2 className="font-display" id="features-title">Инструменты учебного центра</h2>
+        <ul>
+          {features.map(({ icon: Glyph, title, description, link }) => {
+            const body = (
+              <>
+                <Glyph size={23} strokeWidth={1.7} aria-hidden />
+                <div><h3>{title}</h3><p>{description}</p></div>
+                {link && <ArrowRight size={18} aria-hidden />}
+              </>
+            );
+            return (
+              <li key={title}>
+                {link ? <Link to={link}>{body}</Link> : <div>{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
   const doubled = [...features, ...features];
 
   return (

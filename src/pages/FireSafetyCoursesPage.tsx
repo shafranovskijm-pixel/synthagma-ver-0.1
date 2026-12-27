@@ -108,7 +108,7 @@ export default function FireSafetyCoursesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <Helmet>
         <title>Обучение пожарной безопасности 2026 — курсы ДПО по Приказу МЧС 806/1120</title>
         <meta
@@ -125,7 +125,7 @@ export default function FireSafetyCoursesPage() {
       <LandingHeader />
 
       {/* Hero */}
-      <section className="relative overflow-hidden pt-28 pb-16 md:pt-36 md:pb-20">
+      <section className="relative overflow-hidden pt-14 pb-16 md:pt-20 md:pb-20">
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-background to-background" />
         <div className="absolute top-20 right-10 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
         <div className="container mx-auto px-6 relative z-10">
@@ -142,17 +142,13 @@ export default function FireSafetyCoursesPage() {
               Удостоверение с внесением в ФРДО, срок обучения 1–2 недели.
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-wrap items-center justify-center gap-3">
-              <Link to="/register-organization">
-                <Button size="lg" className="rounded-xl h-12 px-6 gap-2">
+              <Button asChild size="lg" className="rounded-xl h-12 px-6 gap-2"><Link to="/register-organization">
                   Обучить сотрудников
                   <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
-              <a href="#programs">
-                <Button size="lg" variant="outline" className="rounded-xl h-12 px-6">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="rounded-xl h-12 px-6"><a href="#programs">
                   Смотреть программы
-                </Button>
-              </a>
+                </a></Button>
             </motion.div>
           </motion.div>
         </div>
@@ -328,12 +324,10 @@ export default function FireSafetyCoursesPage() {
               Зарегистрируйте организацию — получите доступ ко всем программам ПБ и другим 300+ курсам.
             </motion.p>
             <motion.div variants={fadeUp}>
-              <Link to="/register-organization">
-                <Button size="lg" className="rounded-xl h-12 px-8 gap-2">
+              <Button asChild size="lg" className="rounded-xl h-12 px-8 gap-2"><Link to="/register-organization">
                   Зарегистрировать организацию
                   <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

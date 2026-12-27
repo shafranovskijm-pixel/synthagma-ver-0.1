@@ -29,7 +29,7 @@ export default function ProposalContract() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <Helmet>
         <title>Проект договора СИНТАГМЫ — доступ к платформе</title>
         <meta

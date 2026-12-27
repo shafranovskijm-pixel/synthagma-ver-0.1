@@ -1,6 +1,8 @@
 import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
 
 const NotFound = () => {
   const location = useLocation();
@@ -10,18 +12,23 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted">
+    <div className="sj-public flex min-h-screen flex-col">
+      <PublicHeader />
       <Helmet>
         <title>Страница не найдена — СИНТАГМА</title>
         <meta name="robots" content="noindex, follow" />
       </Helmet>
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-muted-foreground">Страница не найдена</p>
-        <a href="/" className="text-primary underline hover:text-primary/90">
-          Вернуться на главную
-        </a>
-      </div>
+      <main className="sj-page-hero flex flex-1 items-center justify-center px-6 text-center">
+        <div>
+          <h1 className="sj-accent">404</h1>
+          <p className="mt-5">Страница не найдена</p>
+          <div className="sj-hero-links">
+            <a href="/">Вернуться на главную</a>
+            <a href="/help">Открыть справку</a>
+          </div>
+        </div>
+      </main>
+      <Footer />
     </div>
   );
 };

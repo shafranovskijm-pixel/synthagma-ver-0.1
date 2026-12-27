@@ -1,9 +1,9 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { Link } from "react-router-dom";
 import { PublicPageMetadata } from "@/components/PublicPageMetadata";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
-import { ArrowLeft, Sparkles, Brain, FileText, Mic } from "lucide-react";
+import { Sparkles, Brain, FileText, Mic } from "lucide-react";
 import { motion } from "framer-motion";
 import { Footer } from "@/components/landing/Footer";
 import { CourseEditorDemo } from "@/components/landing/CourseEditorDemo";
@@ -90,29 +90,16 @@ const aiFeatures = [
 
 const FeatureAICourses = () => {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <PublicPageMetadata
         title="Создание курсов с помощью ИИ — СИНТАГМА"
         description="Обзор ИИ-функций конструктора курсов СИНТАГМА: создание структуры, уроков и тестов, озвучка текста и демонстрация редактора."
         path="/feature/ai-courses"
       />
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <SigmaLogo size="sm" />
-          </Link>
-          <Link to="/#pricing">
-            <Button variant="ghost" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              К тарифам
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader feature />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5" />
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-4xl mx-auto text-center">
             <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
@@ -123,7 +110,7 @@ const FeatureAICourses = () => {
               Создавайте курсы с помощью ИИ
             </motion.h1>
             <motion.p variants={fadeUp} className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Генерируйте структуру, контент и тесты за минуты. Озвучивайте уроки профессиональными голосами. Всё — прямо в конструкторе курсов.
+              Задайте тему и подробность уроков. Выберите количество вопросов в промежуточных и итоговом тестах. Проверьте черновик и добавьте его в редактор.
             </motion.p>
           </motion.div>
         </div>
@@ -225,17 +212,13 @@ const FeatureAICourses = () => {
               ИИ-функции доступны на тарифе Максимальный
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8 gap-2">
+              <Button asChild size="lg" className="btn-accent px-8 gap-2"><Link to="/register-organization">
                   <Sparkles className="w-4 h-4" />
                   Попробовать бесплатно
-                </Button>
-              </Link>
-              <Link to="/#pricing">
-                <Button size="lg" variant="outline" className="px-8">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="px-8"><Link to="/#pricing">
                   Сравнить тарифы
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>
