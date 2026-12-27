@@ -335,7 +335,7 @@ export function StudentProfileContent({ effectiveUserId, isAdminView = false, pe
       )}
 
       {/* Help */}
-      {activeTab === "help" && <HelpCenter />}
+      {activeTab === "help" && <HelpCenter embeddedFor="student" />}
     </div>
   );
 }

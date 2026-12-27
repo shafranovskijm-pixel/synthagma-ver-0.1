@@ -1,8 +1,9 @@
+import "./journey.css";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MessageCircle, Phone, Plus, Send } from "lucide-react";
 import { PLATFORM_CONTACTS } from "../../../supabase/functions/_shared/platform-support-contacts";
-import { Icon } from "./Icons";
+import { Icon, Icons } from "./Icons";
 
 const { primaryPhone, supportEmail, ownerEmail } = PLATFORM_CONTACTS;
 const newsChannels = [
@@ -64,11 +65,11 @@ function FooterPanel({ title, children }: { title: string; children: React.React
   );
 }
 
-export function JourneyFooter() {
+export function JourneyFooter({ subpage = false }: { subpage?: boolean } = {}) {
   return (
     <footer className="wrap">
       <nav className="footer" aria-label="Ссылки в подвале">
-        <a className="brand font-display" href="#home"><span className="mark" aria-hidden="true">Σ</span>СИНТАГМА</a>
+        <a className="brand font-display" href={subpage ? "/" : "#home"}><span className="mark" aria-hidden="true">Σ</span>СИНТАГМА</a>
         <div className="news-links" role="group" aria-label="Новости СИНТАГМЫ">
           <span aria-hidden="true">Новости</span>
           {newsChannels.map(({ name, href, icon: ChannelIcon }) => (
@@ -79,17 +80,18 @@ export function JourneyFooter() {
           ))}
         </div>
         <Link to="/rostechnadzor-courses#catalog">Магазин курсов</Link>
-        <a href="#pricing">Тарифы</a>
+        <a href={subpage ? "/#pricing" : "#pricing"}>{subpage ? "Стоимость" : "Тарифы"}</a>
         <FooterPanel title="Помощь">
           <Link to="/help">Инструкции и обучение <Icon name="right" /></Link>
           <Link to="/connection-check">Проверить соединение <Icon name="right" /></Link>
           <h3>Поддержка</h3>
-          <a href={primaryPhone.href}><span>{primaryPhone.display}</span> <Icon name="diagonal" /></a>
-          <a href={`mailto:${supportEmail}`}>{supportEmail} <Icon name="diagonal" /></a>
+          <Link to="/help?chat=support">Личный чат на сайте <Icon name="right" /></Link>
+          <a href={primaryPhone.href}><span>{subpage ? "Позвонить в поддержку" : primaryPhone.display}</span> <Icon name="diagonal" /></a>
+          <a href={`mailto:${supportEmail}`}>{subpage ? "Написать на почту" : supportEmail} <Icon name="diagonal" /></a>
         </FooterPanel>
         <FooterPanel title="Ещё">
           {moreLinks.map(([to, label]) => to === "#product"
-            ? <a key={to} href={to}>{label} <Icon name="right" /></a>
+            ? <a key={to} href={subpage ? "/features" : to}>{label} <Icon name="right" /></a>
             : <Link key={to} id={to === "/install" ? "mobile-app" : undefined} to={to}>{label} <Icon name="right" /></Link>)}
           <a href={`mailto:${ownerEmail}`}>Контакты <Icon name="diagonal" /></a>
           <a href="https://24zxc.ru" target="_blank" rel="noopener noreferrer">Создание сайтов — 24zxc.ru <Icon name="diagonal" /></a>
@@ -104,8 +106,13 @@ export function JourneyFooter() {
         <Link to="/documents/paid-plan-offer">Оферта</Link>
         <Link to="/documents/personal-data-policy">Персональные данные</Link>
         <Link to="/documents">Все документы</Link>
+        {subpage && <Link to="/help">Помощь и обучение</Link>}
         <a href="/login">Войти <Icon name="diagonal" /></a>
       </div>
     </footer>
   );
+}
+
+export function JourneyPageFooter() {
+  return <div className="sj-home sj-page-footer"><Icons /><JourneyFooter subpage /></div>;
 }

@@ -1,0 +1,368 @@
+.sg-help * { box-sizing: border-box }
+.sg-help { --accent: #52f1fa; --muted: #5e666f; --line: #dde1e5; --base: #12161a; --pale: #f4f6f8; --teal: #007185; --serif: JourneyDisplay,Georgia,serif; color-scheme: light }
+.sg-help { margin: 0; color: var(--base); background: #fff; font: 500 16px/1.53 JourneyManrope,Arial,sans-serif; letter-spacing: -.02em; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-wrap: anywhere }
+.sg-help .page-title, .sg-help h2, .sg-help h3, .sg-help p, .sg-help h4, .sg-help figure, .sg-help fieldset, .sg-help ul, .sg-help ol { margin: 0; padding: 0 }
+.sg-help a, .sg-help button, .sg-help input, .sg-help select { font: inherit; color: inherit; letter-spacing: inherit }
+.sg-help a { text-decoration: none }
+.sg-help a, .sg-help button, .sg-help summary { touch-action: manipulation; cursor: pointer; transition: background .18s,color .18s,border-color .18s,transform .15s }
+.sg-help button { border: none; background: none; padding: 0; text-align: inherit }
+.sg-help img, .sg-help svg { display: block; max-width: 100% }
+.sg-help img { height: auto }
+.sg-help [hidden] { display: none!important }
+.sg-help :focus-visible { outline: 3px solid #0094ab; outline-offset: 4px }
+.sg-help ::selection { background: var(--accent); color: #000 }
+.sg-help .wrap { width: min(86.7%,1340px); margin-inline: auto }
+.sg-help .bodywrap { width: min(86.7%,1160px); margin-inline: auto }
+.sg-help svg.lucide { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.23em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
+.sg-help .page-title, .sg-help h2, .sg-help .display { font-family: var(--serif); font-weight: 500; line-height: 1.12; letter-spacing: -.044em; text-wrap: balance }
+.sg-help .page-title { font-size: clamp(54px,6.1vw,94px) }
+.sg-help h2 { font-size: clamp(32px,3.8vw,52px) }
+.sg-help h3 { font-size: 21px; line-height: 1.28; letter-spacing: -.04em; font-weight: 740 }
+.sg-help .accent { background: linear-gradient(100deg,#d9fcff 0%,#85f6ff 35%,#24e3ef 95%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .035em }
+.sg-help .hc-dark { color: #f6f7fa; background: black }
+.sg-help .hc-dark a:hover, .sg-help .hc-dark button:hover { color: var(--accent) }
+.sg-help .hc-dark :focus-visible { outline-color: var(--accent) }
+.sg-help .bar, .sg-help .brand, .sg-help .bar nav, .sg-help .bar aside, .sg-help .pill, .sg-help .btn, .sg-help .txt, .sg-help .text-link { display: flex; align-items: center }
+.sg-help .bar { height: 74px; border-bottom: 1px solid #ffffff20; justify-content: space-between; position: relative }
+.sg-help .bar nav { gap: clamp(24px,3vw,54px); font-size: 14px; color: #c3c6cb; position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; letter-spacing: -.01em }
+.sg-help .bar nav>* { display: flex; align-items: center; min-height: 44px }
+.sg-help .brand { font-family: var(--serif); font-size: 20px; font-weight: 500; letter-spacing: -.025em; gap: 12px; width: max-content; color: white }
+.sg-help .mark { display: grid; place-items: center; background: #141414; color: #fafafa; border: 1px solid #fff3; border-radius: 8px; width: 40px; height: 40px; font: bold 21px/1 Georgia,serif }
+.sg-help .bar aside { gap: 14px }
+.sg-help .pill, .sg-help .btn, .sg-help .txt { width: fit-content; max-width: 100%; justify-content: center; text-align: center; gap: 9px; font-size: 14px; font-weight: 670; line-height: 1.3 }
+.sg-help .pill { border: 1px solid #ffffff50; border-radius: 999px; padding: 10px 20px; gap: 7px }
+.sg-help .pill:hover { border-color: var(--accent) }
+.sg-help .btn { min-height: 48px; padding: 12px 24px; border-radius: 100px; background: #111418; color: #fff }
+.sg-help .btn.cyan { color: #031417; background: var(--accent) }
+.sg-help .btn.cyan:hover { color: #000; background: #99fbff }
+.sg-help .btn:hover { background: #2c333b; color: white }
+.sg-help .btn:active { transform: scale(.982) }
+.sg-help .txt, .sg-help .text-link { min-height: 44px; gap: 6px }
+.sg-help .text-link { font-weight: 700; color: var(--teal); font-size: 14px; width: fit-content }
+.sg-help .text-link:hover { text-decoration: underline; text-underline-offset: 4px }
+.sg-help .center { display: flex; align-items: center }
+.sg-help .between { justify-content: space-between }
+
+@media(max-width:940px) {
+.sg-help .wrap, .sg-help .bodywrap { width: calc(100% - 88px) }
+.sg-help .bar nav { gap: 20px }
+.sg-help .bar { height: 68px }
+.sg-help .brand { font-size: 18px; gap: 10px }
+.sg-help .mark { width: 36px; height: 36px }
+.sg-help .pill { padding: 9px 16px }
+}
+
+@media(max-width:720px) {
+.sg-help .wrap, .sg-help .bodywrap { width: calc(100% - 44px) }
+.sg-help .bar { height: 60px }
+.sg-help .brand { font-size: 16px; gap: 8px }
+.sg-help .mark { width: 33px; height: 33px; font-size: 18px }
+.sg-help .bar nav { display: none }
+.sg-help .pill { padding: 8px 14px; font-size: 13px }
+.sg-help .bar aside { gap: 10px }
+.sg-help .btn { min-height: 46px; font-size: 14px; padding: 12px 20px }
+.sg-help .page-title { font-size: clamp(38px,11.3vw,62px) }
+.sg-help h2 { font-size: clamp(30px,8.35vw,42px) }
+.sg-help h3 { font-size: 19px }
+}
+
+@media(max-width:370px) {
+.sg-help .wrap, .sg-help .bodywrap { width: calc(100% - 32px) }
+.sg-help .brand { font-size: 15px; gap: 6px }
+.sg-help .mark { width: 30px; height: 30px; border-radius: 7px }
+.sg-help .bar aside { gap: 5px }
+.sg-help .pill { padding: 8px 12px }
+}
+
+@media(prefers-reduced-motion:reduce) {
+.sg-help *, .sg-help *::after, .sg-help *::before { transition: none!important; animation: none!important; scroll-behavior: auto!important }
+}
+
+@media(forced-colors:active) {
+.sg-help .accent { color: CanvasText }
+}
+.sg-help .menu { display: none }
+.sg-help .compact { width: 42px; height: 42px; display: grid; place-items: center; flex: none; border-radius: 50%; font-size: 19px }
+.sg-help.embedded { background: white }
+.sg-help.embedded main { max-width: 880px; margin: auto }
+.sg-help.embedded main { background: white; border-radius: 24px; padding-bottom: 10px }
+.sg-help.embedded .hero { border-radius: 24px 24px 0 0; background: #faffff; color: #101419; border-bottom: 1px solid #e8edef }
+.sg-help.embedded .accent { color: #006e7d; background: none }
+.sg-help.embedded .eyebrow, .sg-help.embedded .art { display: none }
+.sg-help.embedded .stage, .sg-help.embedded.searching .stage { display: block; min-height: auto }
+.sg-help.embedded .stage, .sg-help.embedded .bodywrap { width: calc(100% - 76px) }
+.sg-help.embedded .intro, .sg-help.embedded.searching .intro { padding: 32px 0 23px; text-align: left }
+.sg-help.embedded .intro .page-title { font-size: 40px; margin: 0 0 22px }
+.sg-help.embedded .search { width: 100%; height: 54px; border: 1px solid #cfd7dc; background: white }
+.sg-help.embedded .suggest { justify-content: flex-start }
+.sg-help.embedded .suggest button { color: #304048; border: 1px solid #dfe6e9; background: white }
+.sg-help.embedded .suggest button:hover, .sg-help.embedded .suggest button[aria-pressed=true] { color: #005361; border-color: #00aec1 }
+.sg-help.embedded .fastwrap { display: flex; flex-direction: column; gap: 22px; padding: 31px 0 }
+.sg-help.embedded .fastwrap>* { width: 100% }
+.sg-help.embedded h2 { font-size: 31px }
+.sg-help.embedded .quick .row { padding-block: 11px; font-size: 16px }
+.sg-help.embedded .assist { padding: 22px 24px; border-radius: 18px }
+.sg-help.embedded .assist .btn { width: auto; padding-inline: 20px }
+.sg-help.embedded .assist .txt { display: inline-flex; margin: 0 0 0 20px }
+.sg-help.embedded .assist p, .sg-help.embedded .assist h3, .sg-help.embedded .talk-icon { display: none }
+.sg-help.embedded .library { padding: 32px 0 54px }
+.sg-help.embedded .roles { margin: 18px 0 6px }
+
+@media(max-width:720px) {
+.sg-help.embedded { padding: 0 0 42px }
+.sg-help.embedded .stage, .sg-help.embedded .bodywrap { width: calc(100% - 36px) }
+.sg-help.embedded .intro .page-title { font-size: 34px }
+.sg-help.embedded .assist .btn { width: 100% }
+.sg-help.embedded .assist .txt { display: flex; margin: 8px auto -8px }
+.sg-help.embedded .assist { padding-inline: 13px }
+.sg-help.embedded .quick .row { font-size: 15px }
+.sg-help.embedded .intro, .sg-help.embedded.searching .intro { padding: 24px 0 }
+}
+.sg-help .stage { display: grid; grid-template-columns: 58% 42%; align-items: center; min-height: clamp(355px,30vw,490px); position: relative }
+.sg-help .intro { padding: 52px 0 56px; z-index: 1 }
+.sg-help .eyebrow { font-size: clamp(16px,1.35vw,19px); color: #bec2cb; letter-spacing: -.02em; font-weight: 580 }
+.sg-help .return-link { color: var(--accent); margin: -10px 16px -10px 0; padding-block: 10px; white-space: nowrap }
+.sg-help .page-title { margin: 12px 0 33px }
+.sg-help .art { height: 100%; position: relative; overflow: hidden }
+.sg-help .art img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; object-position: 55% 50%; display: block }
+.sg-help .search { width: min(100%,660px); background: #fafbfc; color: #12161a; height: 64px; border-radius: 999px; display: flex; align-items: center; gap: 4px; padding: 0 16px 0 12px }
+.sg-help .search:focus-within { box-shadow: 0 0 0 3px #52f1fa,0 0 0 8px #52f1fa20 }
+.sg-help .search input { flex: 1; min-width: 0; outline: none; border: none; background: none; line-height: 1.55; font-size: 17px; font-weight: 550; padding: 0; height: 100% }
+.sg-help .search input::-webkit-search-cancel-button { display: none }
+.sg-help .search input::placeholder { color: #626973; opacity: 1 }
+.sg-help .search button { color: #414950; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 20px }
+.sg-help .search button:hover { background: #e2e8eb; color: #05191e }
+.sg-help .search button:focus-visible { outline-color: #007185 }
+.sg-help .search kbd { font: 500 15px JourneyManrope; display: grid; place-items: center; width: 29px; height: 29px; color: #686e76; border-radius: 8px; border: 1px solid #d5dadf; margin-right: 3px }
+.sg-help .suggest { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px }
+.sg-help .suggest button { color: #d8dbdf; border: 1px solid #323538; border-radius: 40px; padding: 8px 17px; font-size: 14px; letter-spacing: -.01em; line-height: 1.4; background: #0d0e10 }
+.sg-help .suggest button:hover, .sg-help .suggest [aria-pressed=true] { color: var(--accent); border-color: #52f1fa80 }
+.sg-help .fastwrap { display: grid; grid-template-columns: minmax(0,1.75fr) minmax(300px,1fr); align-items: start; gap: clamp(42px,8vw,130px); padding: clamp(52px,5.3vw,80px) 0 }
+.sg-help .roles { display: flex; align-items: center; gap: 2px; max-width: 100%; width: fit-content; padding: 4px; border-radius: 100px; margin: 26px 0 14px; background: #eff2f4 }
+.sg-help .roles button { font-size: 14px; padding: 9px 18px; font-weight: 630; line-height: 1.4; border-radius: 99px; color: #525c63; text-align: center; min-height: 38px }
+.sg-help .roles button:hover { color: #111 }
+.sg-help .roles button[aria-pressed=true] { background: #16191c; color: white }
+.sg-help .assist { border-radius: 26px; background: radial-gradient(ellipse at 87% -24%,#bcf9ff 0,transparent 58%),linear-gradient(145deg,#eff9fa,#f3f5f7); padding: clamp(30px,3vw,46px) clamp(26px,2.7vw,40px); margin-top: 5px }
+.sg-help .talk-icon { color: #005a66; font-size: 30px; margin-bottom: 30px; width: fit-content }
+.sg-help .talk-icon svg.lucide { stroke-width: 1.35 }
+.sg-help .assist h3 { font-size: clamp(27px,2.5vw,36px) }
+.sg-help .assist p { margin: 14px 0 26px; color: #4b575e; font-size: 15px; line-height: 1.65; max-width: 35ch }
+.sg-help .assist .txt { font-size: 14px; font-weight: 620; margin: 10px auto 0 }
+.sg-help .assist .txt:hover { color: var(--teal) }
+.sg-help .assist .btn { width: 100%; padding-inline: 6px }
+.sg-help .rows { min-width: 0 }
+.sg-help .row { display: flex; align-items: center; width: 100%; padding: 20px 2px; gap: 21px; border-bottom: 1px solid var(--line); text-align: left; font-size: 17px; line-height: 1.42; font-weight: 660; letter-spacing: -.025em; min-height: 66px }
+.sg-help .row:hover { color: var(--teal) }
+.sg-help .row .arrow { margin-left: auto; display: flex; align-items: center; font-size: 18px; transition: transform .2s; color: #5a646e }
+.sg-help .row:hover .arrow { transform: translateX(3px); color: var(--teal) }
+.sg-help .bigicon { display: grid; place-items: center; background: var(--pale); color: #1b2227; width: 46px; height: 46px; flex-shrink: 0; border-radius: 14px; font-size: 20px }
+.sg-help .row:hover .bigicon { background: #e4fbfd; color: var(--teal) }
+.sg-help .row small { display: block; color: #656e77; font-size: 14px; letter-spacing: -.01em; line-height: 1.52; font-weight: 510; margin-top: 4px }
+.sg-help .row .cap { display: block; color: var(--teal); font-size: 12px; font-weight: 690; margin-bottom: 4px; letter-spacing: .01em }
+.sg-help .quick .row { padding-block: 15px; font-size: 18px }
+.sg-help .quick .row:last-child { border: none }
+.sg-help .library { border-top: 1px solid var(--line); padding: clamp(44px,5vw,70px) 0 clamp(80px,8vw,140px) }
+.sg-help .sections { display: flex; gap: 32px; border-bottom: 1px solid var(--line); margin: 18px 0 3px }
+.sg-help .sections button { font-weight: 640; font-size: 16px; line-height: 1.45; color: #5f6872; padding: 14px 0; border-bottom: 2px solid transparent; margin-bottom: -1px }
+.sg-help .sections button[aria-pressed=true] { color: var(--base); border-color: #00b9ce }
+.sg-help .sections button:hover { color: var(--teal) }
+.sg-help .liblist .row { min-height: 74px; padding-block: 19px }
+.sg-help.searching .stage { min-height: auto; grid-template-columns: 1fr }
+.sg-help.searching .intro { padding: 24px 0 30px }
+.sg-help.searching .eyebrow { margin-bottom: 14px; font-size: 15px }
+.sg-help.searching .art { display: none }
+.sg-help.searching .page-title { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(100%); margin: 0 }
+.sg-help.searching .search { max-width: 800px; width: 100% }
+.sg-help .result { padding: 40px 0 100px; min-height: 55vh }
+.sg-help .result-head { gap: 20px; padding: 0 0 16px; border-bottom: 1px solid var(--line) }
+.sg-help .result h2 { font-size: clamp(29px,3vw,38px) }
+.sg-help .empty p { max-width: 52ch; font-size: 18px; line-height: 1.6; margin: 26px 0 8px }
+.sg-help .after { gap: 28px; flex-wrap: wrap; margin-top: 32px }
+.sg-help dialog { background: white; border: none; border-radius: 28px; max-width: min(660px,calc(100% - 40px)); width: 100%; max-height: min(86dvh,920px); padding: 0; box-shadow: 0 22px 110px #0004; color: var(--base); overflow: auto; overscroll-behavior: contain }
+.sg-help dialog::backdrop { background: #0009; backdrop-filter: blur(6px) }
+html:has(.sg-help dialog[open]) { overflow: hidden }
+.sg-help .sheetbar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 17px 20px 14px 38px; gap: 12px; background: #fffffff5; backdrop-filter: blur(16px); z-index: 1 }
+.sg-help .sheetbar > span { font-weight: 650; font-size: 14px; color: var(--teal) }
+.sg-help .sheetbar .compact { background: #f0f3f5 }
+.sg-help .sheetbar .compact:hover { background: #e3e7ea }
+.sg-help .panel { padding: 5px 38px 40px }
+.sg-help .panel h2 { font-size: clamp(30px,3.8vw,40px); margin-bottom: 26px }
+.sg-help .panel p { font-size: 16px; line-height: 1.7; color: #444e57; white-space: pre-line }
+.sg-help .panel p+p { margin-top: 12px }
+.sg-help .panel .row { gap: 15px; font-size: 16px; padding: 14px 0 }
+.sg-help .panel .bigicon { font-size: 18px; width: 40px; height: 40px; border-radius: 12px }
+.sg-help .panel .btn { margin-top: 22px }
+.sg-help .panel .sub { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 18px; display: flex; gap: 5px; flex-wrap: wrap; justify-content: space-between }
+.sg-help .steps { list-style: none; counter-reset: step }
+.sg-help .steps li { position: relative; padding-left: 44px; margin: 26px 0; counter-increment: step }
+.sg-help .steps li:before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #e4f9fa; color: #005764; font-size: 14px; font-weight: 740 }
+.sg-help .steps h3 { font-size: 17px; line-height: 1.5; margin: 0 0 5px; letter-spacing: -.02em }
+.sg-help .steps p { font-size: 15px }
+.sg-help .steps .note, .sg-help .panel .note { font-size: 14px; padding: 14px 16px; background: #f2f6f7; border-radius: 13px; margin-top: 15px }
+.sg-help .steps img { border: 1px solid var(--line); border-radius: 12px; margin: 16px auto 10px }
+.sg-help .steps figcaption { font-size: 13px; line-height: 1.5; color: var(--muted) }
+
+@media(max-width:1030px) {
+.sg-help .bar nav { left: 54%; gap: 21px }
+.sg-help .fastwrap { gap: 46px }
+.sg-help .bar nav>* { font-size: 13px }
+.sg-help .quick .row { font-size: 17px; gap: 14px }
+.sg-help .assist { padding-inline: 24px }
+.sg-help .roles button { padding-inline: 13px }
+.sg-help .intro { padding: 44px 0 }
+}
+
+@media(max-width:875px) {
+.sg-help .bar nav { display: none }
+.sg-help .menu { display: grid; margin-right: -6px }
+.sg-help .fastwrap { gap: 28px; grid-template-columns: minmax(0,1fr) 277px }
+.sg-help .stage { grid-template-columns: 65% 35%; min-height: 300px }
+.sg-help .page-title { font-size: clamp(45px,6.7vw,58px); margin-bottom: 26px }
+.sg-help .search { height: 56px }
+.sg-help .search input { font-size: 16px }
+.sg-help .suggest button { font-size: 13px; padding: 8px 14px }
+.sg-help .assist { padding: 26px 20px }
+.sg-help .assist .btn, .sg-help .assist .txt { font-size: 13px }
+.sg-help .roles button { font-size: 13px; padding-inline: 12px }
+.sg-help .row { gap: 14px }
+.sg-help .quick .row { font-size: 16px }
+.sg-help .talk-icon { margin-bottom: 20px }
+.sg-help .assist p { font-size: 14px }
+.sg-help .sections { gap: 24px }
+}
+
+@media(max-width:790px) {
+.sg-help .fastwrap { grid-template-columns: 1fr; gap: 33px }
+.sg-help .assist { padding: 28px 30px }
+.sg-help .assist .btn { max-width: 290px }
+.sg-help .assist .txt { margin-left: 0 }
+.sg-help .assist p { max-width: 47ch }
+.sg-help .suggest { gap: 5px }
+.sg-help .suggest button { padding-inline: 12px }
+.sg-help .roles button { padding-inline: 16px }
+}
+
+@media(max-width:720px) {
+.sg-help .art { display: none }
+.sg-help .stage { display: block; min-height: 0 }
+.sg-help .intro { padding: 39px 0 34px; text-align: center }
+.sg-help .page-title { font-size: clamp(38px,11.3vw,58px); margin: 10px 0 25px }
+.sg-help .eyebrow { font-size: 15px }
+.sg-help .suggest { justify-content: center; gap: 6px; margin-top: 14px }
+.sg-help .suggest button { font-size: 13px; min-height: 36px; padding: 7px 12px; line-height: 1.2 }
+.sg-help .search { gap: 1px; padding: 0 8px 0 6px; height: 54px }
+.sg-help .search .go { font-size: 17px; width: 38px }
+.sg-help .search .clear { width: 38px; font-size: 17px }
+.sg-help .search kbd { display: none }
+.sg-help .search input::placeholder { font-size: 15px }
+.sg-help .fastwrap { padding: 38px 0; gap: 29px }
+.sg-help .roles { margin: 21px 0 10px; width: fit-content }
+.sg-help .roles button { font-size: 13px; min-height: 36px; padding: 8px 14px }
+.sg-help .row, .sg-help .liblist .row, .sg-help .quick .row { padding: 16px 0; gap: 13px; font-size: 16px; min-height: 66px }
+.sg-help .bigicon { width: 40px; height: 40px; font-size: 18px; border-radius: 12px }
+.sg-help .row .arrow { font-size: 16px }
+.sg-help .row small { font-size: 13px }
+.sg-help .assist { padding: 27px 24px; margin-top: 0; border-radius: 22px }
+.sg-help .talk-icon { display: none }
+.sg-help .assist h3 { font-size: 29px }
+.sg-help .assist p { margin: 12px 0 20px }
+.sg-help .assist .btn { max-width: none; font-size: 14px }
+.sg-help .assist .txt { font-size: 13px; margin: 6px auto -6px }
+.sg-help .library { padding: 36px 0 70px }
+.sg-help .sections { gap: 22px; margin-top: 12px }
+.sg-help .sections button { font-size: 14px }
+.sg-help.searching .intro { padding: 20px 0 22px }
+.sg-help.searching .eyebrow { display: none }
+.sg-help .result { padding: 25px 0 72px; min-height: 68vh }
+.sg-help .result-head { padding-bottom: 11px; gap: 12px }
+.sg-help .result h2 { font-size: 27px }
+.sg-help .result-head button { font-size: 13px; flex: none }
+.sg-help .after { gap: 10px; display: grid }
+.sg-help .after .btn { width: 100% }
+.sg-help .after .text-link { margin: auto }
+.sg-help .empty p { font-size: 16px }
+.sg-help dialog { max-width: 100%; max-height: 91dvh; margin: auto 0 0; border-radius: 23px 23px 0 0 }
+.sg-help .panel { padding: 4px 23px calc(29px + env(safe-area-inset-bottom)) }
+.sg-help .sheetbar { padding: 15px 15px 13px 23px }
+.sg-help .panel h2 { font-size: 29px; margin-bottom: 22px }
+.sg-help .panel p { font-size: 15px }
+.sg-help .steps p { font-size: 14px }
+.sg-help .steps li { padding-left: 36px; margin-block: 22px }
+.sg-help .steps li:before { width: 26px; height: 26px; font-size: 13px }
+.sg-help .steps h3 { font-size: 16px }
+.sg-help .panel .row { font-size: 15px }
+.sg-help .panel .sub { display: block }
+}
+
+@media(max-width:402px) {
+.sg-help .wrap, .sg-help .bodywrap { width: calc(100% - 38px) }
+.sg-help .suggest button { padding-inline: 10px; font-size: 12.5px }
+.sg-help .roles button { font-size: 12.5px; padding-inline: 12px }
+.sg-help .quick .row { font-size: 15.5px }
+.sg-help .sections { gap: 18px }
+.sg-help .assist { padding-inline: 22px }
+}
+
+@media(max-width:365px) {
+.sg-help .wrap, .sg-help .bodywrap { width: calc(100% - 32px) }
+.sg-help .suggest { gap: 4px }
+.sg-help .suggest button { padding-inline: 8px; font-size: 11.5px }
+.sg-help .roles button { font-size: 11.5px; padding-inline: 9px }
+.sg-help .quick .row { font-size: 15px }
+.sg-help .sections { gap: 13px }
+.sg-help .sections button { font-size: 13px }
+.sg-help .search input::placeholder { font-size: 13px }
+.sg-help .assist .btn { font-size: 13px }
+.sg-help .row .bigicon { width: 35px; height: 35px }
+.sg-help .result-head { flex-wrap: wrap }
+.sg-help .result h2 { font-size: 24px }
+.sg-help .result-head button { font-size: 12px }
+.sg-help .row, .sg-help .liblist .row, .sg-help .quick .row { gap: 10px }
+}
+/* Keep the help view independent of the current cabinet palette. */
+.sg-help { text-align: left; min-width: 0; isolation: isolate; }
+.sg-help .bar { z-index: 2; }
+.sg-help .page-title { color: inherit; }
+.sg-help .role, .sg-help .pill, .sg-help .brand { white-space: nowrap; }
+.sg-help .utility { display: flex; gap: 5px 24px; flex-wrap: wrap; margin-top: 26px; }
+.sg-help .utility a, .sg-help .utility button { font-size: 13px; }
+.sg-help .utility .text-link:last-child { margin-left: auto; }
+.sg-help .hc-dark .search input { margin: 0; min-height: 0; border-radius: 0; box-shadow: none; }
+.sg-help .hc-dark .search input:focus-visible { outline: none; }
+.sg-help .search button { padding: 0; }
+.sg-help .panel .text-link { text-align: left; }
+.sg-help .sheetbar .compact { color: #24292c; }
+.sg-help .library h2 { scroll-margin-block-start: 28px; }
+.sg-help .library h2:focus { outline: none; }
+.sg-help dialog { margin: auto; }
+.sg-help .steps li { list-style-type: none; }
+.sg-help .row > span:nth-last-child(2) { min-width: 0; }
+.sg-help .embedded .intro { padding-top: 28px; }
+.sg-help.embedded .sheetbar { padding-right: 70px; }
+.sg-help.embedded { container-type: inline-size; border-radius: inherit; }
+.sg-help.embedded .page-title { padding-right: 48px; }
+.sg-help.embedded .suggest button:hover { color: #005361; }
+.sg-help .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(100%); overflow: hidden; }
+@media (max-width: 875px) {
+  .sg-help .bar nav.expanded { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; position: absolute; inset: 100% -1px auto; padding: 14px 0 22px; background: #070808; gap: 0; transform: none; border: 1px solid #22272a; border-radius: 0 0 20px 20px; box-shadow: 0 24px 36px #0006; }
+  .sg-help .bar nav.expanded button { padding: 12px 22px; font-size: 16px; }
+}
+@media (max-width: 720px) {
+  .sg-help .utility .text-link:last-child { margin-left: 0; }
+  .sg-help dialog { margin: auto 0 0; }
+}
+@container (max-width: 475px) {
+  .sg-help.embedded .stage, .sg-help.embedded .bodywrap { width: calc(100% - 32px); }
+  .sg-help.embedded .page-title { font-size: 32px; }
+  .sg-help.embedded .roles { flex-wrap: wrap; border-radius: 18px; }
+  .sg-help.embedded .roles button { font-size: 12px; padding: 8px; }
+  .sg-help.embedded .suggest { gap: 6px; flex-wrap: wrap; }
+  .sg-help.embedded .suggest button { padding: 8px 10px; font-size: 12px; }
+  .sg-help.embedded .sections { gap: 8px 16px; flex-wrap: wrap; }
+  .sg-help.embedded .sections button { font-size: 13px; }
+  .sg-help.embedded .assist .btn { width: 100%; }
+  .sg-help.embedded .assist .txt { margin: 4px auto; display: flex; }
+  .sg-help.embedded .row { font-size: 15px; }
+  .sg-help.embedded .utility .text-link:last-child { margin-left: 0; }
+  .sg-help.embedded .panel { padding-inline: 16px; }
+}

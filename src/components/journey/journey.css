@@ -2,7 +2,7 @@
 }
 .sj-home { --c: #52f1fa; --white: #f6f7fa; --line: #282a2d; --grey: #a0a5ae; --ink: #12161a; --teal: #007185; --pale: #f4f6f8 }
 .sj-home * { box-sizing: border-box }
-html:has(.sj-home) { scroll-behavior: smooth; scroll-padding-top: 72px; background: black }
+html:has(.sj-home#home) { scroll-behavior: smooth; scroll-padding-top: 72px; background: black }
 .sj-home { margin: 0; color: var(--white); font: 500 16px/1.5 JourneyManrope,Arial,sans-serif; letter-spacing: -.02em; -webkit-font-smoothing: antialiased }
 .sj-home h1,.sj-home h2,.sj-home h3,.sj-home p,.sj-home figure { margin: 0 }
 .sj-home h1,.sj-home h2,.sj-home h3 { font-weight: 655; text-wrap: balance }
@@ -243,7 +243,7 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home .pricingHead { flex-direction: column; align-items: flex-start }
 }
 @media(max-width:760px) {
-  html:has(.sj-home) { scroll-padding-top: 62px }
+  html:has(.sj-home#home) { scroll-padding-top: 62px }
   .sj-home .wrap { width: 88.6% }
   .sj-home .bar { height: 61px }
   .sj-home .brand { font-size: 15px; gap: 7px }
@@ -508,7 +508,7 @@ html:has(.sj-home dialog[open]) { overflow: hidden }
   .sj-home #toggle { margin-left: 4px }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.sj-home) { scroll-behavior: auto }
+  html:has(.sj-home#home) { scroll-behavior: auto }
 }
 @media (max-width:767px) {
   /* Keep the last digit clear of the support bubble as the list scrolls. */
@@ -527,3 +527,7 @@ body:has(.sj-home) button.support-chat-scope > svg {
 .sj-home .lessonSample details { border-color: #ffffff30 }
 .sj-home .lessonSample p { font-size: clamp(15px,1.12vw,18px); margin: 8px 0 16px; max-width: 40em; color: #d3dae0 }
 .sj-home .lessonSample p strong { color: var(--white); font-weight: 650 }
+
+.sj-page-footer { background: black; color-scheme: dark; margin-top: auto; position: relative; z-index: 1 }
+.sj-page-footer .footer-panel { color-scheme: light }
+@media print { .sj-page-footer { display: none !important } }
