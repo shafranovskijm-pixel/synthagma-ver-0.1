@@ -88,6 +88,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig & {
         clientsClaim: false,
         importScripts: ['sw-private-cache-cleanup.js'],
         navigateFallbackDenylist: [
+          /^\/paid-programs-20260922(?:\/|$)/, // Standalone programme previews and samples must reach their HTML.
           /^\/video-check\.html$/, // Standalone, anonymous connection check; never replace it with the app shell.
           /^\/~oauth/, /^\/downloads\//,
           /\/(?:sb-api|sb-functions|sb-storage|sb-realtime)(?:\/|$)/i,

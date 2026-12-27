@@ -1,6 +1,8 @@
 // Read an actual completed build only. The generated worker runs in a VM with
-// stubbed Workbox registration, no filesystem/network/browser capabilities.
-import { readFileSync, statSync } from 'node:fs';
+// real Workbox NavigationRoute and stubbed cache operations, no live requests.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { buildSync } from 'esbuild';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { strict as assert } from 'node:assert';
@@ -24,6 +26,10 @@ const login = receipt.chunks.filter(chunk => /^assets\/Login-[\w-]+\.js$/.test(c
 assert.equal(login.length, 1, 'Expected exactly one lazy Login entry');
 assert(receipt.chunks.some(chunk => chunk.dynamicImports.includes(login[0].file)), 'The login route must remain lazy');
 roots.add(login[0].file);
+const registration = receipt.chunks.filter(chunk => /^assets\/RegisterOrganization-[\w-]+\.js$/.test(chunk.file));
+assert.equal(registration.length, 1, 'Expected exactly one lazy RegisterOrganization entry');
+assert(receipt.chunks.some(chunk => chunk.dynamicImports.includes(registration[0].file)), 'Registration must remain lazy');
+roots.add(registration[0].file);
 const expectedFiles = new Set(['index.html', 'favicon.ico', 'pwa-192x192.png', 'pwa-512x512.png', 'sw-private-cache-cleanup.js']);
 const queue = [...roots], visited = new Set();
 while (queue.length) {
@@ -49,17 +55,24 @@ class NetworkOnly extends Strategy {}
 class CacheFirst extends Strategy {}
 class ExpirationPlugin extends Strategy {}
 class CacheableResponsePlugin extends Strategy {}
-class NavigationRoute extends Strategy { constructor(handler, options) { super(options); this.handler = handler; } }
+// Use the installed Workbox implementation with the actual worker's options.
+const routing = { exports: {} };
+runInNewContext(buildSync({
+  entryPoints: [createRequire(import.meta.url).resolve('workbox-routing/NavigationRoute.js')],
+  bundle: true, format: 'cjs', platform: 'node', write: false, define: { 'process.env.NODE_ENV': '"production"' },
+}).outputFiles[0].text, { module: routing, exports: routing.exports, self: {} }, { timeout: 2000 });
+const { NavigationRoute } = routing.exports;
 const workbox = {
   NetworkOnly, CacheFirst, ExpirationPlugin, CacheableResponsePlugin, NavigationRoute,
-  setCacheNameDetails() {}, clientsClaim() {}, cleanupOutdatedCaches() {},
+  setCacheNameDetails() {}, clientsClaim() { assert.fail('Unexpected automatic clientsClaim'); }, cleanupOutdatedCaches() {},
   precacheAndRoute(entries) { assert.equal(manifest, undefined); manifest = entries; },
-  createHandlerBoundToURL(url) { return { url }; },
+  createHandlerBoundToURL(url) { assert.match(url, /^\/?index\.html$/); return async () => new Response('shell'); },
   registerRoute(...args) { routes.push(args); },
 };
 class WorkerScope {}
 const origin = 'https://xn--80aaiswd0ak.xn--p1ai';
-const worker = Object.assign(new WorkerScope(), { location: { origin }, skipWaiting() {},
+let activations = 0;
+const worker = Object.assign(new WorkerScope(), { location: { origin }, skipWaiting() { activations++; },
   addEventListener(type, listener) { listeners.set(type, listener); } });
 const networkRequests = [];
 const context = {
@@ -76,6 +89,32 @@ runInNewContext(readFileSync(file('sw.js'), 'utf8'), context, { timeout: 1000 })
 assert.deepEqual(imports, ['sw-private-cache-cleanup.js']);
 assert(Array.isArray(manifest) && manifest.length > 0);
 const actual = new Set(manifest.map(entry => entry.url));
+assert.equal(activations, 0, 'Worker must wait for an explicit update');
+const onMessage = listeners.get('message');
+assert(onMessage, 'Expected the Workbox update message listener');
+onMessage({ data: { type: 'UNRELATED' } });
+assert.equal(activations, 0);
+onMessage({ data: { type: 'SKIP_WAITING' } });
+assert.equal(activations, 1, 'Explicit update must remain available');
+const navigation = routes.filter(([candidate]) => candidate instanceof NavigationRoute);
+assert.equal(navigation.length, 1);
+const usesShell = (path, mode = 'navigate') => navigation[0][0].match({ url: new URL(path, origin), request: { mode } });
+const directory = 'paid-programs-20260922';
+const pages = readdirSync(file(directory + '/programs')).filter(name => name.endsWith('.html')).map(name => 'programs/' + name);
+assert(pages.includes('programs/B01.html') && pages.includes('programs/B01-sample.html'));
+pages.push('index.html');
+for (const page of pages) {
+  const name = directory + '/' + page;
+  assert(statSync(file(name)).size > 0 && !actual.has(name), 'Standalone page should remain outside the shell: ' + name);
+  assert(!usesShell('/' + name) && !usesShell('/' + name + '?from=store'), 'Shell intercepts ' + name);
+}
+for (const path of ['/' + directory, '/' + directory + '/', '/video-check.html', '/login?recovery=1', '/help?chat=support', '/sb-api/rest/v1/profiles']) {
+  assert(!usesShell(path), 'Unexpected app fallback: ' + path);
+}
+for (const path of ['/', '/login', '/register', '/register-organization', '/help', '/programs/B01.html', '/' + directory + '-other/']) {
+  assert(usesShell(path), 'Overbroad fallback exclusion: ' + path);
+}
+assert(!usesShell('/login', 'cors'));
 assert(![...actual].some(url => /\.(?:mp4|webm)$/i.test(url)), 'The film must only load on demand');
 // vite-plugin-pwa adds includeAssets/manifest icons after manifestTransforms.
 // The published baseline also repeats these exact three shell entries. Workbox
@@ -144,6 +183,7 @@ assert.equal(publicIntercepted, false);
 console.log(JSON.stringify({
   status: 'PASS_ACTUAL_BUILD_GRAPH_MANIFEST_AND_WORKER_REGISTRATION',
   homeModule: home[0].file, loginModule: login[0].file, staticMimeGuardPassed: true, recoveryBypassesShell: true,
+  registrationModule: registration[0].file, standaloneHtmlBypassCount: pages.length, explicitUpdateOnly: true,
   precacheEntries: manifest.length, precacheUniqueUrls: actual.size, knownIdenticalShellDuplicates: duplicateShellEntries,
   precacheBytes: [...actual].reduce((sum, name) => sum + statSync(file(name)).size, 0),
   shellJsChunks: includedJs.length, shellJsBytes: includedJs.reduce((sum, chunk) => sum + chunk.bytes, 0),
