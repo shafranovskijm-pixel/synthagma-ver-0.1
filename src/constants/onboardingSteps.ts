@@ -167,7 +167,7 @@ export const organizationHelpTips: Record<string, HelpTip[]> = {
   ],
   default: [
     { title: "Навигация", description: "Используйте боковое меню для переключения между разделами платформы." },
-    { title: "Поддержка", description: "Если возникли вопросы — обратитесь в поддержку через Telegram." },
+    { title: "Поддержка", description: "Если возникли вопросы, откройте чат и нажмите «Написать в поддержку»." },
   ],
 };
 

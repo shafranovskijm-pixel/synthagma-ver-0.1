@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { HeaderBackground } from "@/components/support/HeaderBackground";
 import { VersionFooter } from "@/components/support/VersionFooter";
 import { useChatTheme } from "@/hooks/useChatTheme";
+import { displayedSupportText } from "./privateSupport";
 import type { SupportMessage, SupportStatus } from "@/components/support/utils";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   onBack: () => void;
   messages: SupportMessage[];
   isLoading: boolean;
+  unavailable?: boolean;
   status: SupportStatus;
   input: string;
   setInput: (v: string) => void;
@@ -32,7 +34,7 @@ interface Props {
 }
 
 export function ChatView({
-  onClose, onBack, contextPicker, messages, isLoading, status, input, setInput, handleSend, requestOperator,
+  onClose, onBack, contextPicker, messages, isLoading, unavailable, status, input, setInput, handleSend, requestOperator,
   needsGuestInfo, setNeedsGuestInfo, guestName, setGuestName, guestContact, setGuestContact, endRef,
 }: Props) {
   const { bgId } = useChatTheme();
@@ -86,13 +88,13 @@ export function ChatView({
       {contextPicker}
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/20">
-        {messages.length === 0 && (
+        {messages.length === 0 && !unavailable && !isLoading && (
           <div className="text-center py-6 space-y-2">
             <div className="h-12 w-12 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
               <MessageCircle className="h-6 w-6 text-primary" />
             </div>
             <p className="text-sm text-muted-foreground px-6">
-              Задайте вопрос — ИИ ответит мгновенно. Если не справится, передам оператору.
+              Опишите вопрос. Сначала ответит ИИ-помощник. Затем можно позвать оператора.
             </p>
           </div>
         )}
@@ -121,7 +123,7 @@ export function ChatView({
                 <p className="whitespace-pre-wrap break-words">{msg.content}</p>
               ) : (
                 <div className="prose prose-sm dark:prose-invert max-w-none break-words prose-p:my-1 prose-headings:my-2">
-                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                  <ReactMarkdown>{displayedSupportText(msg)}</ReactMarkdown>
                 </div>
               )}
             </div>
@@ -137,20 +139,20 @@ export function ChatView({
         <div ref={endRef} />
       </div>
 
-      {needsGuestInfo && (
+      {needsGuestInfo && !unavailable && (
         <div className="border-t border-border p-3 space-y-2 bg-muted/30">
           <p className="text-xs font-medium">Чтобы связаться с оператором, оставьте контакты:</p>
           <Input placeholder="Ваше имя" value={guestName} onChange={e => setGuestName(e.target.value)} className="rounded-xl h-9" />
           <Input placeholder="Email или телефон" value={guestContact} onChange={e => setGuestContact(e.target.value)} className="rounded-xl h-9" />
-          <Button size="sm" className="w-full rounded-xl" onClick={() => {
+          <Button size="sm" className="w-full rounded-xl" disabled={isLoading} onClick={() => {
             if (guestName && guestContact) { setNeedsGuestInfo(false); requestOperator(); }
           }}>Продолжить</Button>
         </div>
       )}
 
-      {status === "ai" && messages.length > 0 && !needsGuestInfo && (
+      {status === "ai" && messages.length > 0 && !needsGuestInfo && !unavailable && (
         <div className="px-3 pt-2">
-          <Button variant="outline" size="sm" className="w-full text-xs rounded-xl h-8" onClick={requestOperator}>
+          <Button variant="outline" size="sm" className="w-full text-xs rounded-xl h-8" disabled={isLoading} onClick={requestOperator}>
             <Headset className="h-3 w-3 mr-1" /> Связаться с оператором
           </Button>
         </div>
@@ -163,12 +165,14 @@ export function ChatView({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
           }}
+          aria-label="Сообщение в поддержку"
           placeholder={status === "closed" ? "Диалог закрыт" : "Сообщение..."}
-          disabled={isLoading || status === "closed"}
+          disabled={isLoading || unavailable || status === "closed"}
           className="min-h-[40px] max-h-[100px] resize-none rounded-2xl text-sm"
           rows={1}
         />
         <Button
+          aria-label="Отправить сообщение"
           size="icon"
           className="rounded-full shrink-0 h-10 w-10 text-white shadow-md"
           style={{
@@ -176,7 +180,7 @@ export function ChatView({
             boxShadow: `0 6px 16px -6px hsl(var(--chat-accent) / 0.5)`,
           }}
           onClick={() => handleSend()}
-          disabled={isLoading || !input.trim() || status === "closed"}
+          disabled={isLoading || unavailable || !input.trim() || status === "closed"}
         >
           <Send className="h-4 w-4" />
         </Button>

@@ -2,7 +2,8 @@ import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "
 import { ArrowLeft, MessageCircle, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { CourseSelector, useStudentRecipient } from "./studentCourseChoices";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { isSupportEntry, SUPPORT_CHAT_EVENT } from "./privateSupport";
 import { supabase } from "@/integrations/supabase/client";
 import { supportChatInvocationHeaders } from "./invokeSupportChat";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,9 +24,15 @@ const StudentOrgChat = lazy(() => import("@/components/student/StudentOrgChat")
   .then(({ StudentOrgChat }) => ({ default: StudentOrgChat })));
 
 function SupportChatWidgetInner() {
-  const { user, userRole, authError } = useAuth();
+  const { user, userRole, authError, loading: authLoading } = useAuth();
   const student = userRole === "student" && !authError && !Capacitor.isNativePlatform() ? user?.id : undefined;
   const location = useLocation();
+  const navigate = useNavigate();
+  const consumedEntry = useRef<string>();
+  const [passiveEntry, setPassiveEntry] = useState(false);
+  const sending = useRef(false);
+  const [restore, setRestore] = useState<"loading" | "ready" | "failed">("loading");
+  const [retry, setRetry] = useState(0);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<SupportView | "course">("home");
   const [techCourse, setTechCourse] = useState("");
@@ -49,6 +56,7 @@ function SupportChatWidgetInner() {
 
   const closeChat = useCallback(() => {
     setTechCourse("");
+    setPassiveEntry(false);
     setOpen(false);
     setNeedsGuestInfo(false);
   }, []);
@@ -99,11 +107,35 @@ function SupportChatWidgetInner() {
     setOpen(true);
   }, [student, messages.length]);
 
+  const openPrivate = useCallback(() => {
+    setView("chat");
+    setOpen(true);
+  }, []);
+
   useEffect(() => {
-    const handler = openChat;
-    window.addEventListener("open-support-chat", handler);
-    return () => window.removeEventListener("open-support-chat", handler);
-  }, [openChat]);
+    if (hidden) return;
+    const handler = (event: Event) => {
+      if (!(event instanceof CustomEvent) || event.detail?.privateChat !== true) return openChat();
+      if (authLoading) return;
+      event.preventDefault();
+      openPrivate();
+    };
+    window.addEventListener(SUPPORT_CHAT_EVENT, handler);
+    return () => window.removeEventListener(SUPPORT_CHAT_EVENT, handler);
+  }, [hidden, authLoading, openChat, openPrivate]);
+
+  useEffect(() => {
+    if (authLoading || authError || Capacitor.isNativePlatform() || consumedEntry.current === location.key ||
+        !isSupportEntry(location.pathname, location.search)) return;
+    consumedEntry.current = location.key;
+    setPassiveEntry(true);
+    openPrivate();
+    // Consume only the action. Never accept a recipient, message or conversation ID from a link.
+    const params = new URLSearchParams(location.search);
+    params.delete("chat");
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash },
+      { replace: true, state: location.state });
+  }, [authLoading, authError, location, navigate, openPrivate]);
 
   const loadHistory = useCallback(async (convId: string): Promise<'loaded' | 'denied' | 'unavailable' | 'stale'> => {
     const sequence = ++historySequenceRef.current;
@@ -125,29 +157,34 @@ function SupportChatWidgetInner() {
 
   // A changed Auth identity remounts this inner scope; no guest/other-user pointer or pending reply is inherited.
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
     (async () => {
       if (user) {
-        const { data } = await supabase.from('support_conversations').select('id, status').eq('user_id', user.id).neq('status', 'closed').order('last_message_at', { ascending: false }).limit(1).maybeSingle();
+        const { data, error } = await supabase.from('support_conversations').select('id, status').eq('user_id', user.id).neq('status', 'closed').order('last_message_at', { ascending: false }).limit(1).maybeSingle();
+        if (error) throw error;
         if (!cancelled && activeRef.current && data) {
-          setConversationId(data.id);
-          setStatus(data.status as SupportStatus);
-          await loadHistory(data.id);
+          if (await loadHistory(data.id) !== "loaded") throw new Error("History unavailable");
+          if (!cancelled && activeRef.current) setConversationId(data.id);
         }
       } else {
         const stored = localStorage.getItem(CONVERSATION_ID_KEY);
         if (stored && !cancelled && activeRef.current) {
-          setConversationId(stored);
           const outcome = await loadHistory(stored);
-          if (outcome === 'denied' && !cancelled && activeRef.current) {
-            setConversationId(null);
+          if (cancelled || !activeRef.current) return;
+          if (outcome === 'denied') {
             if (localStorage.getItem(CONVERSATION_ID_KEY) === stored) localStorage.removeItem(CONVERSATION_ID_KEY);
-          }
+          } else if (outcome === 'loaded') setConversationId(stored);
+          else throw new Error("History unavailable");
         }
       }
-    })().catch(() => { /* Temporary transport failure keeps the stored capability for a later retry. */ });
+      if (!cancelled && activeRef.current) setRestore("ready");
+    })().catch(() => {
+      // Do not open a second conversation just because the previous one could not be read.
+      if (!cancelled && activeRef.current) setRestore("failed");
+    });
     return () => { cancelled = true; };
-  }, [user?.id, loadHistory]);
+  }, [user?.id, authLoading, loadHistory, retry]);
 
   // Anonymous Postgres subscriptions have no guest-token authorization. Use the same protected history endpoint while visible.
   useEffect(() => {
@@ -191,7 +228,7 @@ function SupportChatWidgetInner() {
 
   // Reset unread counter when chat is opened
   useEffect(() => {
-    if (open && view === "chat" && conversationId && unread > 0) {
+    if (open && !passiveEntry && view === "chat" && conversationId && unread > 0) {
       setUnread(0);
       if (user) {
         supabase.from("support_conversations")
@@ -199,12 +236,13 @@ function SupportChatWidgetInner() {
           .eq("id", conversationId).then();
       }
     }
-  }, [open, view, conversationId, unread, user]);
+  }, [open, passiveEntry, view, conversationId, unread, user]);
 
   const handleSend = useCallback(async (override?: string) => {
     const text = (override ?? input).trim();
-    if (!text || isLoading) return;
+    if (!text || isLoading || sending.current || authLoading || restore !== "ready" || status === "closed") return;
 
+    sending.current = true;
     setIsLoading(true);
     const optimistic: SupportMessage = {
       id: `tmp_${Date.now()}`,
@@ -247,9 +285,10 @@ function SupportChatWidgetInner() {
         created_at: new Date().toISOString(),
       }]);
     } finally {
+      sending.current = false;
       if (activeRef.current) setIsLoading(false);
     }
-  }, [input, isLoading, conversationId, user, location.pathname, guestName, guestContact, loadHistory, student, techCourseId]);
+  }, [input, isLoading, authLoading, restore, status, conversationId, user, location.pathname, guestName, guestContact, loadHistory, student, techCourseId]);
 
   const requestOperator = useCallback(() => {
     if (!user && (!guestName || !guestContact)) {
@@ -292,11 +331,14 @@ function SupportChatWidgetInner() {
       {/* Chat card */}
       {open && (
         <div
+          onPointerDownCapture={() => setPassiveEntry(false)}
+          onKeyDownCapture={() => setPassiveEntry(false)}
           className={cn(
             "support-chat-scope",
-            "fixed z-[100] flex flex-col overflow-hidden bg-card text-foreground animate-scale-in",
+            "fixed flex flex-col overflow-hidden bg-card text-foreground animate-scale-in",
+            location.pathname === "/help" ? "z-[49]" : "z-[100]",
             "inset-0 sm:inset-auto",
-            "sm:bottom-6 sm:right-6 sm:w-[380px] sm:h-[580px] sm:rounded-3xl sm:shadow-2xl"
+            "sm:bottom-6 sm:right-6 sm:w-[380px] sm:h-[580px] sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl sm:shadow-2xl"
           )}
           style={{
             boxShadow: `0 20px 60px -10px hsl(${theme.accent} / 0.3), 0 8px 24px -8px hsl(0 0% 0% / 0.15)`,
@@ -325,7 +367,7 @@ function SupportChatWidgetInner() {
           ) : view !== "chat" ? (
             <HomeView
               onClose={closeChat}
-              onWrite={() => setView("chat")}
+              onWrite={openPrivate}
               hasHistory={messages.length > 0}
               onQuestion={student ? () => setView("course") : undefined}
               unreadAnswers={answers}
@@ -337,14 +379,33 @@ function SupportChatWidgetInner() {
             <ChatView
               onClose={closeChat}
               onBack={() => setView("home")}
-              contextPicker={recipient && recipient.courses.length > 1 && (
+              contextPicker={restore === "failed" ? (
+                <div role="alert" className="shrink-0 border-b p-3 text-sm">
+                  Не удалось открыть переписку.{" "}
+                  <button type="button" className="underline" onClick={() => {
+                    setRestore("loading");
+                    setRetry(value => value + 1);
+                  }}>Повторить</button>
+                </div>
+              ) : !user && status === "closed" ? (
+                <button type="button" className="shrink-0 border-b p-3 text-sm underline" onClick={() => {
+                  // Leave the closed history intact. A new request exists only after an explicit send.
+                  ++historySequenceRef.current;
+                  setConversationId(null);
+                  setMessages([]);
+                  setStatus("ai");
+                  setUnread(0);
+                  setNeedsGuestInfo(false);
+                }}>Начать новый диалог</button>
+              ) : recipient && recipient.courses.length > 1 && (
                 <div className="shrink-0 border-b px-3 py-2">
                   <CourseSelector courses={recipient.courses} value={techCourseId ?? ""} onChange={setTechCourse}
                     required={false} disabled={isLoading} />
                 </div>
               )}
               messages={messages}
-              isLoading={isLoading}
+              isLoading={isLoading || authLoading || restore === "loading"}
+              unavailable={restore === "failed"}
               status={status}
               input={input}
               setInput={setInput}
