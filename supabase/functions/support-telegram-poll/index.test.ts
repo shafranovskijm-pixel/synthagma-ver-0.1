@@ -5,6 +5,7 @@ import { relay, type Step } from "../_shared/support-relay.ts";
 import { type Gateway, makeGateway } from "../_shared/support-delivery.ts";
 import { receiveMax } from "../_shared/support-max-handler.ts";
 import { receiveTick } from "../_shared/support-poll-handler.ts";
+import { maxTransport } from "../_shared/support-max-transport.ts";
 
 const room = "-500000";
 const incoming = (id: number, type: string, text: string, thread?: number, from = id) => ({
@@ -103,6 +104,22 @@ it("respects Telegram retry_after when creating a topic", async () => {
   const wire = makeGateway({ room, telegram: "fixture" }, async () =>
     Response.json({ parameters: { retry_after: 72 } }, { status: 429 }));
   expect(await wire.topic("test")).toEqual({ status: "retry", delay: 72 });
+});
+it("isolates MAX trust roots to its fixed HTTPS send endpoint and never redirects", async () => {
+  const ca = {} as any;
+  const scoped = vi.fn(() => ca);
+  const send = vi.fn(async () => Response.json({ message: { body: { mid: "sent" } } }));
+  const max = maxTransport(send as typeof fetch, scoped);
+  const tg = vi.fn(async () => Response.json({ ok: true, result: { chat: { id: 321 }, message_id: 1 } }));
+  const gateway = makeGateway({ room, telegram: "fixture", max: "fake" }, tg as typeof fetch, max);
+  await gateway.personal("telegram", "321", "text");
+  expect(scoped).not.toHaveBeenCalled();
+  expect(tg).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/api\.telegram\.org\//), expect.not.objectContaining({ client: ca }));
+  expect((await gateway.personal("max", "321", "text")).status).toBe("done");
+  expect(send).toHaveBeenCalledWith("https://platform-api2.max.ru/messages?user_id=321&disable_link_preview=true",
+    expect.objectContaining({ client: ca, redirect: "error", credentials: "omit" }));
+  expect(() => max("https://external.invalid/messages", { method: "POST" })).toThrow("support_max_destination");
+  expect(send).toHaveBeenCalledTimes(1);
 });
 it("requires a private support start and never treats untrusted groups as clients", () => {
   expect(fromTelegram(incoming(456, "private", "/start sintagma_support"), room)?.record.kind).toBe("start");

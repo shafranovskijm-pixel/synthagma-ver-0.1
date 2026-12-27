@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { makeGateway } from "./support-delivery.ts";
+import { maxTransport } from "./support-max-transport.ts";
 import { connectRelay, relay } from "./support-relay.ts";
+
+const maxRequest = maxTransport();
 
 export function supportRuntime() {
   const deadline = Date.now() + 50_000;
@@ -22,6 +25,6 @@ export function supportRuntime() {
     }
     return supabase.rpc(name, params).abortSignal(AbortSignal.timeout(ms));
   });
-  const gateway = makeGateway({ room, telegram, max: env("MAX_SUPPORT_BOT_TOKEN"), deadline: deadline - 7000 });
+  const gateway = makeGateway({ room, telegram, max: env("MAX_SUPPORT_BOT_TOKEN"), deadline: deadline - 7000 }, fetch, maxRequest);
   return relay(room, step, gateway);
 }

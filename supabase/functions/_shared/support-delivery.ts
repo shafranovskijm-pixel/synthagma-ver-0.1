@@ -23,7 +23,7 @@ function rejected({ code, data }: Result): Receipt {
   ) return { status: "failed" };
   return { status: "uncertain" };
 }
-export function makeGateway(config: Providers, request: typeof fetch = fetch): Gateway {
+export function makeGateway(config: Providers, request: typeof fetch = fetch, maxRequest = request): Gateway {
   if (!config.telegram || !validRoom(config.room)) throw Error("support_config");
   const after = new Map<string, number>();
   const remaining = () => (config.deadline ?? Infinity) - Date.now();
@@ -43,7 +43,7 @@ export function makeGateway(config: Providers, request: typeof fetch = fetch): G
     const allowed = Math.min(timeout, remaining());
     if (allowed < 1) return { code: 429, data: {} }; // No request started.
     try {
-      const response = await request(url, {
+      const response = await (auth ? maxRequest : request)(url, {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(allowed),
