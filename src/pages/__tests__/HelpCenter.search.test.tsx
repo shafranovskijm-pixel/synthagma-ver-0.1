@@ -25,7 +25,7 @@ vi.stubGlobal("IntersectionObserver", IntersectionObserverMock);
 describe("HelpCenter search", () => {
   it("filters tutorials and FAQ from the same search field", () => {
     render(<MemoryRouter><HelpCenter isModal /></MemoryRouter>);
-    const search = screen.getByPlaceholderText("Поиск по вопросам...");
+    const search = screen.getByRole("searchbox", { name: "Поиск по инструкциям и вопросам" });
 
     fireEvent.change(search, { target: { value: "ИНН" } });
     expect(screen.getByRole("button", { name: /Регистрация организации/i })).toBeInTheDocument();
@@ -33,7 +33,10 @@ describe("HelpCenter search", () => {
 
     fireEvent.change(search, { target: { value: "промокоды" } });
     expect(screen.getByRole("button", { name: "Как работают промокоды?" })).toBeInTheDocument();
-    expect(screen.getByTestId("tutorials-empty-state")).toBeInTheDocument();
+    expect(screen.queryByText("Ничего не нашли")).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "несуществующий запрос" } });
+    expect(screen.getAllByText("Ничего не нашли")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Написать в поддержку" })).toBeVisible();
   });
 
   it("does not publish unsupported identification, document or FRDO promises", () => {

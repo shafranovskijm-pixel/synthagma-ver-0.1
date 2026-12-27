@@ -54,18 +54,23 @@ function supportButtons(count: number) {
   return buttons;
 }
 
-function expectNoInvitation() {
+function expectNoInvitation(allowedLinks: string[] = []) {
   const hasInvite = Array.from(document.links).some(link =>
-    /^(?:t\.me|telegram\.me)$/i.test(link.hostname) || link.protocol === "tg:"
+    (/^(?:t\.me|telegram\.me)$/i.test(link.hostname) || link.protocol === "tg:") && !allowedLinks.includes(link.href)
   );
   expect(hasInvite).toBe(false);
+  for (const address of allowedLinks) {
+    const link = Array.from(document.links).find(a => a.href === address);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link?.rel).toContain("noreferrer");
+  }
   expect(/(?:t\.me|telegram\.me)\/(?:\+|joinchat\/)/i.test(document.body.textContent ?? "")).toBe(false);
 }
 
 describe("Вход в личную поддержку", () => {
   it("обе кнопки справки открывают личный чат и остаются на той же странице", () => {
     render(<MemoryRouter initialEntries={["/help"]}><HelpCenter /><RouteProbe /></MemoryRouter>);
-    expectNoInvitation();
+    expectNoInvitation(["https://t.me/ZXCRU24_bot?start=sintagma_support", "https://t.me/sintagma_rf"]);
     expect(chatEvents).toHaveLength(0);
     supportButtons(2).forEach((button, index) => {
       fireEvent.click(button);
@@ -87,7 +92,7 @@ describe("Вход в личную поддержку", () => {
     expect(chatEvents).toHaveLength(1);
     expect((chatEvents[0] as CustomEvent).detail).toEqual({ privateChat: true });
     expect(chatEvents[0].defaultPrevented).toBe(true);
-    expectNoInvitation();
+    expectNoInvitation(["https://t.me/ZXCRU24_bot?start=sintagma_support"]);
   });
 
   it("без активного виджета отправляет на внутреннюю страницу личной поддержки", () => {

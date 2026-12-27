@@ -1,494 +1,289 @@
-import { STUDENT_MONTHLY_QUOTA_DESCRIPTION, STUDENT_RECORDS_STORAGE_DESCRIPTION } from "@/lib/studentQuotaRules";
-import { useState, useRef } from "react";
-import { Search, BookOpen, GraduationCap, CreditCard, HelpCircle, Sparkles, FileText, MessageCircle, Mail, ExternalLink, ArrowLeft, Phone, Zap, Shield, Users, ChevronRight, Star, FolderKanban, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { openPrivateSupport, SUPPORT_CHAT_PATH } from "@/components/support/privateSupport";
-import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FloatingParticles } from "@/components/landing/FloatingParticles";
-import { HelpTutorials } from "@/components/help/HelpTutorials";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowDown, ArrowLeft, ArrowUpRight, BookOpen, Building2, ChevronRight, CircleHelp, FileText,
+  Files, GraduationCap, KeyRound, ListChecks, Mail, Menu, MessageCircle, Newspaper,
+  ReceiptText, Search, Send, Sparkles, UserRoundPlus, UsersRound, Wifi, X,
+} from "lucide-react";
 import { PLATFORM_CONTACTS } from "../../supabase/functions/_shared/platform-support-contacts";
+import { STUDENT_MONTHLY_QUOTA_DESCRIPTION, STUDENT_RECORDS_STORAGE_DESCRIPTION } from "@/lib/studentQuotaRules";
+import { openPrivateSupport, SUPPORT_CHAT_PATH } from "@/components/support/privateSupport";
+import { JourneyPageFooter } from "@/components/journey/JourneyFooter";
+import { HelpReader } from "@/components/help/HelpReader";
+import { indexHelp, normalizeHelp, type HelpItem } from "@/components/help/helpSearch";
+import {
+  documents, guides, newAnswers, quickActions, related, resources, roles, sections,
+  type HelpRole, type HelpSection,
+} from "@/components/help/helpTopics";
+import "@/components/help/center.css";
 
-const categories = [
-  { icon: BookOpen, label: "Начало работы", description: "Первые шаги на платформе", gradient: "from-teal-500 to-cyan-400", anchor: "tutorials" },
-  { icon: GraduationCap, label: "Курсы и обучение", description: "Создание и управление курсами", gradient: "from-emerald-500 to-teal-400", anchor: "tutorials" },
-  { icon: FolderKanban, label: "Документы группы", description: "Цикл от курса до выпуска", gradient: "from-cyan-500 to-blue-500", anchor: "group-docs" },
-  { icon: CreditCard, label: "Тарифы и оплата", description: "Подписки и платежи", gradient: "from-amber-500 to-orange-400", anchor: "faq" },
-  { icon: HelpCircle, label: "Частые вопросы", description: "Ответы на популярные вопросы", gradient: "from-blue-500 to-indigo-400", anchor: "faq" },
-  { icon: Sparkles, label: "Что нового", description: "Последние обновления", gradient: "from-purple-500 to-pink-400", href: "/whats-new" },
-  { icon: FileText, label: "Документы", description: "Юридическая информация", gradient: "from-rose-500 to-red-400", anchor: "docs" },
+const faqs: { id: string; q: string; a: string }[] = [
+  { id: "limits", q: "Как считается лимит учеников в месяц?", a: STUDENT_MONTHLY_QUOTA_DESCRIPTION },
+  { id: "storage", q: "Ограничено ли количество учеников и личных дел в базе?", a: STUDENT_RECORDS_STORAGE_DESCRIPTION },
+  { id: "faq-package", q: "Как сформировать пакет документов учебной группы?", a: "Проверьте программу, часы, даты, преподавателя и слушателей. Затем откройте группу → «Документы группы» и выберите доступный вашей организации маршрут: пакет компании создаёт один договор с приложением, а пакет физического лица — отдельные договоры слушателей. После успешного сохранения договора Синтагма запускает формирование документов группы." },
+  { id: "faq-contract", q: "Что делать, если договор сохранился, а документы группы не обновились?", a: "Не создавайте договор повторно. Если в карточке группы появилось предупреждение с действием повторного формирования, используйте его: оно повторно запускает только пакет группы. Если такого действия нет, сохраните текст ошибки и обратитесь к администратору." },
+  { id: "faq-draft", q: "Почему документ остался черновиком?", a: "Итоговый статус доступен только при достаточных исходных данных. Например, расписанию нужны структурированные занятия, а ведомостям — результаты обучения. Откройте блок «Источники и готовность данных», заполните недостающие сведения и повторите формирование." },
+  { id: "faq-beta", q: "Что означает Beta в документах группы?", a: "Beta обозначает функцию, которая продолжает проходить проверку. Ориентируйтесь на статус и предупреждения у конкретного документа: доступный формат и состав файлов зависят от шаблонов вашей организации и готовности исходных данных." },
+  { id: "faq-course", q: "Как создать курс?", a: "Перейдите в раздел «Курсы» → нажмите «Создать курс». Новый курс создаётся как черновик. Добавьте уроки и материалы, сохраните изменения, проверьте предпросмотр и затем нажмите «Опубликовать курс»." },
+  { id: "faq-enroll", q: "Как зачислить ученика на курс?", a: "Откройте нужный курс → вкладка «Ученики» → «Зачислить ученика». Отметьте существующих учеников и нажмите «Зачислить (N)». Для саморегистрации используется отдельный раздел «Ссылки»." },
+  { id: "faq-verification", q: "Как работает видеоидентификация?", a: "Слушатель делает и подтверждает фото, после чего запись сохраняется в журнале идентификации. Организация может просмотреть статус и историю проверки. Платформа не заявляет автоматическое биометрическое сравнение фото." },
+  { id: "issued", q: "Где работать с документами об обучении?", a: "Откройте общий раздел «Документы» и нужный журнал, создайте запись и проверьте доступные действия печати или экспорта. Вкладка «Документы» в карточке ученика предназначена для загрузки исходных документов: паспорта, СНИЛС и документа об образовании." },
+  { id: "frdo", q: "Как подготовить данные для ФИС ФРДО?", a: "Заполните обязательные ФРДО-поля, затем используйте экспорт ДПО или ПО. Платформа формирует XLSX-файл для последующей загрузки в ФИС ФРДО; прямую отправку в реестр этот раздел не заявляет." },
+  { id: "faq-cost", q: "Сколько стоит платформа?", a: "Платформа работает по подписке. Актуальные тарифы можно узнать в разделе «Тарифы» или уточнить в чате поддержки." },
+  { id: "faq-brand", q: "Как настроить брендирование?", a: "Откройте меню профиля организации → «Профиль» → вкладку «Брендирование» или «Бренд. страницы входа». Загрузите логотип и настройте доступные параметры оформления." },
+  { id: "faq-excel", q: "Можно ли импортировать учеников из Excel?", a: "Да. В разделе «Ученики» выберите действие «Импорт учеников» и загрузите подготовленный файл Excel или CSV. Перед подтверждением проверьте сопоставление данных в мастере импорта." },
+  { id: "course-access", q: "Как ученик получает доступ к курсу?", a: "Если при создании нового аккаунта указаны email, логин и пароль, платформа пытается отправить учётные данные и показывает результат отправки. Доступ также можно передать через отдельную пригласительную ссылку либо контролируемым способом сообщить логин и пароль." },
+  { id: "support", q: "Как связаться с поддержкой?", a: `Нажмите «Написать в поддержку» или напишите на ${PLATFORM_CONTACTS.supportEmail}. Срок и объём поддержки зависят от тарифа или заказа.` },
+  { id: "faq-store", q: "Что такое магазин курсов?", a: "В магазине учебный центр выбирает готовые курсы. Собственные курсы СИНТАГМЫ можно получить бесплатно в пределах тарифа. Для курсов других авторов действуют условия карточки." },
+  { id: "faq-promo", q: "Как работают промокоды?", a: "Откройте карточку курса → «Страница курса» → «Промокоды». Там можно создать и настроить доступные для страницы курса промокоды." },
 ];
 
-const faqs: { q: string; a: string }[] = [
-  { q: "Как считается лимит учеников в месяц?", a: STUDENT_MONTHLY_QUOTA_DESCRIPTION },
-  { q: "Ограничено ли количество учеников и личных дел в базе?", a: STUDENT_RECORDS_STORAGE_DESCRIPTION },
-  { q: "Как сформировать пакет документов учебной группы?", a: "Проверьте программу, часы, даты, преподавателя и слушателей. Затем откройте группу → «Документы группы» и выберите доступный вашей организации маршрут: пакет компании создаёт один договор с приложением, а пакет физического лица — отдельные договоры слушателей. После успешного сохранения договора Синтагма запускает формирование документов группы." },
-  { q: "Что делать, если договор сохранился, а документы группы не обновились?", a: "Не создавайте договор повторно. Если в карточке группы появилось предупреждение с действием повторного формирования, используйте его: оно повторно запускает только пакет группы. Если такого действия нет, сохраните текст ошибки и обратитесь к администратору." },
-  { q: "Почему документ остался черновиком?", a: "Итоговый статус доступен только при достаточных исходных данных. Например, расписанию нужны структурированные занятия, а ведомостям — результаты обучения. Откройте блок «Источники и готовность данных», заполните недостающие сведения и повторите формирование." },
-  { q: "Что означает Beta в документах группы?", a: "Beta обозначает функцию, которая продолжает проходить проверку. Ориентируйтесь на статус и предупреждения у конкретного документа: доступный формат и состав файлов зависят от шаблонов вашей организации и готовности исходных данных." },
-  { q: "Как создать курс?", a: "Перейдите в раздел «Курсы» → нажмите «Создать курс». Новый курс создаётся как черновик. Добавьте уроки и материалы, сохраните изменения, проверьте предпросмотр и затем нажмите «Опубликовать курс»." },
-  { q: "Как зачислить ученика на курс?", a: "Откройте нужный курс → вкладка «Ученики» → «Зачислить ученика». Отметьте существующих учеников и нажмите «Зачислить (N)». Для саморегистрации используется отдельный раздел «Ссылки»." },
-  { q: "Как работает видеоидентификация?", a: "Слушатель делает и подтверждает фото, после чего запись сохраняется в журнале идентификации. Организация может просмотреть статус и историю проверки. Платформа не заявляет автоматическое биометрическое сравнение фото." },
-  { q: "Где работать с документами об обучении?", a: "Откройте общий раздел «Документы» и нужный журнал, создайте запись и проверьте доступные действия печати или экспорта. Вкладка «Документы» в карточке ученика предназначена для загрузки исходных документов: паспорта, СНИЛС и документа об образовании." },
-  { q: "Как подготовить данные для ФИС ФРДО?", a: "Заполните обязательные ФРДО-поля, затем используйте экспорт ДПО или ПО. Платформа формирует XLSX-файл для последующей загрузки в ФИС ФРДО; прямую отправку в реестр этот раздел не заявляет." },
-  { q: "Сколько стоит платформа?", a: "Платформа работает по подписке. Актуальные тарифы можно узнать в разделе «Тарифы» или уточнить в чате поддержки." },
-  { q: "Как настроить брендирование?", a: "Откройте меню профиля организации → «Профиль» → вкладку «Брендирование» или «Бренд. страницы входа». Загрузите логотип и настройте доступные параметры оформления." },
-  { q: "Можно ли импортировать учеников из Excel?", a: "Да. В разделе «Ученики» выберите действие «Импорт учеников» и загрузите подготовленный файл Excel или CSV. Перед подтверждением проверьте сопоставление данных в мастере импорта." },
-  { q: "Как ученик получает доступ к курсу?", a: "Если при создании нового аккаунта указаны email, логин и пароль, платформа пытается отправить учётные данные и показывает результат отправки. Доступ также можно передать через отдельную пригласительную ссылку либо контролируемым способом сообщить логин и пароль." },
-  { q: "Как связаться с поддержкой?", a: `Нажмите «Написать в поддержку» или напишите на ${PLATFORM_CONTACTS.supportEmail}. Срок и объём поддержки зависят от тарифа или заказа.` },
-  { q: "Что такое магазин курсов?", a: "Магазин курсов — это маркетплейс, где организации могут покупать готовые курсы у других авторов и использовать их на своей платформе." },
-  { q: "Как работают промокоды?", a: "Откройте карточку курса → «Страница курса» → «Промокоды». Там можно создать и настроить доступные для страницы курса промокоды." },
+const questions: HelpItem[] = [
+  ...newAnswers,
+  ...faqs.map(({ id, q, a }) => ({
+    id, kind: "Ответ" as const, title: q, answer: a,
+    action: id === "faq-cost" ? { label: "Посмотреть тарифы", href: "/#pricing" }
+      : id === "faq-store" ? { label: "Открыть магазин", href: "/rostechnadzor-courses#catalog" }
+      : undefined,
+  })),
 ];
-
-const stats = [
-  { icon: Users, label: "Шагов цикла", value: "6" },
-  { icon: GraduationCap, label: "Документов группы", value: "9" },
-  { icon: Zap, label: "Сценария договора", value: "2" },
-  { icon: Shield, label: "Блока готовности", value: "4" },
-];
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.2 },
-  },
+const content = { guides, faq: questions, docs: documents };
+const items = [...guides, ...questions, ...documents, ...resources];
+const searchHelp = indexHelp(items);
+const byId = Object.fromEntries(items.map(item => [item.id, item]));
+const icons: Record<string, typeof BookOpen> = {
+  "register-organization": Building2, "create-course": BookOpen, "student-enrollment": UserRoundPlus,
+  "create-group": UsersRound, "document-exchange": ReceiptText, "group-document-package": Files,
+  "student-personal-file": GraduationCap, access: KeyRound, invite: Mail, missing: BookOpen,
+  ai: Sparkles, cycle: ListChecks, check: Wifi, news: Newspaper, price: ReceiptText,
+  store: BookOpen, support: MessageCircle,
 };
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { type: "spring" as const, damping: 20, stiffness: 200 } },
-};
+const sectionKeys = Object.keys(sections) as HelpSection[];
+const roleKeys = Object.keys(roles) as HelpRole[];
 
 interface HelpCenterProps {
   isModal?: boolean;
   onOpenSupport?: () => void;
+  embeddedFor?: HelpRole;
 }
 
-export default function HelpCenter({ isModal = false, onOpenSupport }: HelpCenterProps) {
-  const [search, setSearch] = useState("");
+export default function HelpCenter({ isModal = false, onOpenSupport, embeddedFor }: HelpCenterProps) {
+  const embedded = isModal || !!embeddedFor;
+  const [query, setQuery] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [section, setSection] = useState<HelpSection>("guides");
+  const [role, setRole] = useState<HelpRole>(embeddedFor ?? (isModal ? "center" : "all"));
+  const [stack, setStack] = useState<HelpItem[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  const firstHit = useRef<HTMLDivElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  const materials = useRef<HTMLHeadingElement>(null);
+  const launcher = useRef<HTMLElement | null>(null);
+  const active = stack[stack.length - 1];
   const navigate = useNavigate();
+  const matches = useMemo(() => searchHelp(query), [query]);
+  const searching = Boolean(query.trim());
   const openSupport = () => {
+    setStack([]);
+    setMenu(false);
     onOpenSupport?.();
     if (!openPrivateSupport()) navigate(SUPPORT_CHAT_PATH);
   };
-  const faqRef = useRef<HTMLDivElement>(null);
-  const tutorialsRef = useRef<HTMLDivElement>(null);
-  const groupDocsRef = useRef<HTMLDivElement>(null);
-  const docsRef = useRef<HTMLDivElement>(null);
-
-  const filteredFaqs = search.trim()
-    ? faqs.filter(f => f.q.toLowerCase().includes(search.toLowerCase()) || f.a.toLowerCase().includes(search.toLowerCase()))
-    : faqs;
-
-  const scrollTo = (anchor: string) => {
-    const ref = anchor === "faq"
-      ? faqRef
-      : anchor === "tutorials"
-        ? tutorialsRef
-        : anchor === "group-docs"
-          ? groupDocsRef
-          : docsRef;
-    ref.current?.scrollIntoView({ behavior: "smooth" });
+  const show = (item: HelpItem) => {
+    if (!active) launcher.current = document.activeElement as HTMLElement | null;
+    setStack(history => {
+      const earlier = history.findIndex(other => other.id === item.id);
+      return earlier < 0 ? [...history, item] : history.slice(0, earlier + 1);
+    });
+  };
+  const closeReader = () => {
+    setStack([]);
+    requestAnimationFrame(() => launcher.current?.focus({ preventScroll: !embedded }));
+  };
+  const clear = () => {
+    setQuery("");
+    input.current?.focus();
+  };
+  const browse = (key: HelpSection) => {
+    setMenu(false);
+    setQuery("");
+    setSection(key);
+    requestAnimationFrame(() => {
+      materials.current?.focus({ preventScroll: true });
+      materials.current?.scrollIntoView?.({ block: "start" });
+    });
   };
 
+  useEffect(() => {
+    if (embedded || active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Escape" && menu) {
+        setMenu(false);
+        menuToggle.current?.focus();
+      }
+      if (event.key !== "/" || document.querySelector("dialog[open], [role=dialog][data-state=open]")) return;
+      if (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest("input,textarea,select,[role=textbox]"))) return;
+      event.preventDefault();
+      input.current?.focus();
+      input.current?.select();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [active, embedded, menu]);
+
+  function row(item: HelpItem, short?: string, result = false) {
+    const Icon = icons[item.id] ?? (item.kind === "Документ" ? FileText : CircleHelp);
+    const label = short || item.title;
+    const children = (
+      <>
+        {(result || !!short || item.kind !== "Ответ") && <span className="bigicon"><Icon aria-hidden /></span>}
+        <span>
+          {result && <span className="cap">{item.kind}</span>}
+          {label}
+          {!short && item.summary && <small>{item.summary}</small>}
+        </span>
+        <span className="arrow">{item.href ? <ArrowUpRight aria-hidden /> : <ChevronRight aria-hidden />}</span>
+      </>
+    );
+    return item.href ? (
+      <a key={item.id} className="row" href={item.href} target={embedded ? "_blank" : undefined} rel="noreferrer">{children}</a>
+    ) : (
+      <button key={item.id} className="row" type="button" aria-label={label}
+        aria-haspopup={embedded ? undefined : "dialog"} onClick={() => show(item)}>{children}</button>
+    );
+  }
+
   return (
-    <div className={isModal ? "" : "min-h-screen bg-background"}>
-      {/* ═══ HERO ═══ */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-teal-900 via-teal-800 to-cyan-900">
-        {/* Floating particles */}
-        <FloatingParticles />
-        
-        {/* Decorative glows */}
-        <div className="absolute top-[-100px] right-[-80px] w-[350px] h-[350px] rounded-full bg-teal-400/10 blur-3xl" />
-        <div className="absolute bottom-[-80px] left-[-60px] w-[280px] h-[280px] rounded-full bg-cyan-400/10 blur-3xl" />
-        <div className="absolute top-[40%] left-[60%] w-[200px] h-[200px] rounded-full bg-teal-300/5 blur-2xl" />
-        
-        {/* Grid pattern */}
-        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)", backgroundSize: "40px 40px" }} />
-        
-        {/* Dot pattern */}
-        <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.3) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
-
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center">
-          {!isModal && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.1 }}
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                className="absolute top-4 left-4 text-white/70 hover:text-white hover:bg-white/10 rounded-xl backdrop-blur-sm"
-                onClick={() => navigate(-1)}
-              >
-                <ArrowLeft className="w-4 h-4 mr-1" /> Назад
-              </Button>
-            </motion.div>
-          )}
-
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, type: "spring", damping: 20 }}
-            className="mb-6"
-          >
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-teal-400/20 to-cyan-400/20 backdrop-blur-sm border border-teal-300/20 mb-6 shadow-2xl shadow-teal-500/20">
-              <HelpCircle className="w-10 h-10 text-teal-200" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
-          >
-            <Badge className="bg-teal-400/15 text-teal-200 border-teal-400/30 mb-5 px-4 py-1.5 text-sm font-medium backdrop-blur-sm">
-              <Star className="w-3.5 h-3.5 mr-1.5" /> Справка по платформе
-            </Badge>
-          </motion.div>
-
-          <motion.h1
-            className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-4 tracking-tight"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, type: "spring", damping: 20 }}
-          >
-            Справочный центр
-          </motion.h1>
-
-          <motion.p
-            className="text-teal-100/70 text-lg sm:text-xl max-w-xl mx-auto mb-10 leading-relaxed"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-          >
-            Найдите ответы на вопросы или свяжитесь с нашей командой поддержки
-          </motion.p>
-
-          <motion.div
-            className="max-w-lg mx-auto relative group"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-          >
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-teal-400/20 via-cyan-400/20 to-teal-400/20 blur-lg opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground transition-colors group-focus-within:text-teal-500" />
-              <Input
-                placeholder="Поиск по вопросам..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="pl-12 h-14 rounded-2xl bg-white/95 text-foreground border-0 shadow-2xl shadow-black/10 text-base focus-visible:ring-2 focus-visible:ring-teal-400/50 backdrop-blur-sm"
-              />
-            </div>
-          </motion.div>
-
-          {/* Stats */}
-          {!isModal && (
-            <motion.div
-              className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-12"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {stats.map(s => (
-                <motion.div
-                  key={s.label}
-                  variants={itemVariants}
-                  className="bg-white/[0.07] backdrop-blur-md rounded-2xl px-4 py-5 border border-white/10 hover:bg-white/[0.12] hover:border-teal-400/20 transition-all duration-300 group"
-                >
-                  <s.icon className="w-6 h-6 mx-auto mb-2 text-teal-300 group-hover:text-teal-200 transition-colors" />
-                  <div className="text-2xl font-bold text-white">{s.value}</div>
-                  <div className="text-xs text-teal-200/60">{s.label}</div>
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-        </div>
-
-        {/* Bottom wave */}
-        <div className="absolute bottom-0 left-0 right-0">
-          <svg viewBox="0 0 1440 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-auto">
-            <path d="M0 60V20C240 40 480 0 720 20C960 40 1200 0 1440 20V60H0Z" className="fill-background" />
-          </svg>
-        </div>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-16">
-        {/* ═══ CATEGORIES ═══ */}
-        {!search && (
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-          >
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5">
-              {categories.map(c => {
-                const Icon = c.icon;
-                return (
-                  <motion.div key={c.label} variants={itemVariants}>
-                    <Card
-                      className="cursor-pointer group rounded-2xl border-border/50 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-teal-500/5 transition-all duration-300 bg-card/80 backdrop-blur-sm overflow-hidden relative"
-                      onClick={() => c.href ? navigate(c.href) : c.anchor && scrollTo(c.anchor)}
-                    >
-                      {/* Subtle top gradient bar */}
-                      <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${c.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
-                      <CardContent className="p-6 flex flex-col items-center text-center gap-4">
-                        <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${c.gradient} flex items-center justify-center group-hover:scale-110 group-hover:shadow-lg transition-all duration-300`}>
-                          <Icon className="w-8 h-8 text-white" />
-                        </div>
-                        <div>
-                          <span className="font-semibold text-sm sm:text-base block">{c.label}</span>
-                          <span className="text-xs text-muted-foreground mt-1 block">{c.description}</span>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-teal-500 group-hover:translate-x-1 transition-all duration-300" />
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-
-        {/* ═══ TRAINING GUIDES ═══ */}
-        <motion.section
-          ref={tutorialsRef}
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ type: "spring", damping: 20 }}
-        >
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-teal-500/20">
-              <BookOpen className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold">Обучающие инструкции</h2>
-              <p className="text-sm text-muted-foreground">Пошаговые сценарии от регистрации до выпуска группы</p>
-            </div>
-          </div>
-          <HelpTutorials query={search} />
-        </motion.section>
-
-        {/* ═══ GROUP DOCUMENT FLOW ═══ */}
-        {!search && (
-          <motion.section
-            ref={groupDocsRef}
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ type: "spring", damping: 20 }}
-          >
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                <FolderKanban className="w-6 h-6 text-white" />
+    <>
+      <div className={["sg-help", embedded && "embedded", searching && "searching"].filter(Boolean).join(" ")}>
+        <div hidden={embedded && !!active}>
+          {!embedded && (
+            <header className="hc-dark">
+              <div className="bar wrap">
+                <Link className="brand" to="/" aria-label="СИНТАГМА, на главную"><span className="mark" aria-hidden>Σ</span>СИНТАГМА</Link>
+                <nav aria-label="Разделы справки" id="help-sections" className={menu ? "expanded" : ""}>
+                  {sectionKeys.map(key => <button key={key} type="button" onClick={() => browse(key)}>{sections[key]}</button>)}
+                  <button type="button" onClick={openSupport}>Поддержка</button>
+                </nav>
+                <aside>
+                  <Link to="/login" className="pill">Войти <ArrowUpRight aria-hidden /></Link>
+                  <button type="button" ref={menuToggle} className="compact menu" aria-controls="help-sections"
+                    aria-label={menu ? "Закрыть меню" : "Открыть меню"} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                    {menu ? <X aria-hidden /> : <Menu aria-hidden />}
+                  </button>
+                </aside>
               </div>
-              <div>
-                <h2 className="text-2xl font-bold">Цикл документооборота группы</h2>
-                <p className="text-sm text-muted-foreground">Курс → слушатель → группа → договор → 9 документов → выпуск</p>
+            </header>
+          )}
+          <section aria-label="Справочный центр" className="hc-dark hero">
+            <div className="wrap stage">
+              <div className="intro">
+                <p className="eyebrow">
+                  {!embedded && window.history.state?.idx > 0 && (
+                    <button className="return-link" type="button" onClick={() => navigate(-1)}>
+                      <ArrowLeft aria-hidden /> Назад
+                    </button>
+                  )}
+                  Справочный центр
+                </p>
+                {embedded
+                  ? <h2 className="page-title">Чем <span className="accent">помочь?</span></h2>
+                  : <h1 className="page-title">Чем <span className="accent">помочь?</span></h1>}
+                <form role="search" className="search" onSubmit={event => {
+                  event.preventDefault();
+                  if (searching) firstHit.current?.querySelector<HTMLElement>("button,a,h2")?.focus();
+                  else input.current?.focus();
+                }}>
+                  <button type="submit" className="go" aria-label="Найти"><Search aria-hidden /></button>
+                  <input ref={input} type="search" autoComplete="off" autoCapitalize="off" enterKeyHint="search" maxLength={160}
+                    aria-label="Поиск по инструкциям и вопросам" placeholder="Например, как создать курс"
+                    value={query} onChange={event => setQuery(event.target.value)}
+                    onKeyDown={event => {
+                      if (event.key === "Escape" && query) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        clear();
+                      }
+                    }} />
+                  {!query && !embedded && <kbd aria-hidden>/</kbd>}
+                  {query && <button className="clear" type="button" aria-label="Очистить поиск" onClick={clear}><X aria-hidden /></button>}
+                </form>
+                <div className="suggest" role="group" aria-label="Быстрый поиск">
+                  {["Вход", "Курсы", "Документы", "Тарифы"].map(text => (
+                    <button key={text} type="button" aria-pressed={normalizeHelp(query) === normalizeHelp(text)}
+                      onClick={() => setQuery(text)}>{text}</button>
+                  ))}
+                </div>
               </div>
+              {!embedded && !searching && <div className="art"><img src="/journey/sigma.png" width={1254} height={1254} alt="" /></div>}
             </div>
-
-            <div className="grid sm:grid-cols-2 gap-3">
-              {[
-                ["Создайте курс", "Укажите программу, часы и форму обучения. До публикации курс можно оставить черновиком."],
-                ["Зарегистрируйте слушателя", "Заполните ФИО и данные, зачислите на курс и убедитесь, что карточка сохранилась после обновления страницы."],
-                ["Создайте учебную группу", "Привяжите курс, участников, даты и преподавателя. В карточке группы проверьте четыре блока готовности."],
-                ["Выберите маршрут договора", "Пакет компании создаёт один договор с приложением; пакет физического лица — отдельный договор на каждого выбранного слушателя."],
-                ["Сформируйте пакет", "Выберите рабочий бланк или данные Синтагмы. Проверьте источники, охват и предупреждения до сохранения."],
-                ["Проверьте выпуск", "Откройте версии документов, статус обучения и готовность данных для ФИС ФРДО."],
-              ].map(([title, text], index) => (
-                <Card key={title} className="rounded-2xl border-border/50 bg-card/70">
-                  <CardContent className="p-5 flex items-start gap-3">
-                    <span className="flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 text-white text-xs font-bold shrink-0">{index + 1}</span>
-                    <div>
-                      <h3 className="font-semibold text-sm">{title}</h3>
-                      <p className="text-xs leading-relaxed text-muted-foreground mt-1">{text}</p>
+          </section>
+          <div className="bodywrap">
+            <p className="sr-only" role="status">{searching ? "Найдено материалов " + matches.length : ""}</p>
+            {searching ? (
+              <section className="result" aria-label="Результаты поиска">
+                <div className="center between result-head">
+                  <h2>{matches.length ? "Найдено · " + matches.length : "Ничего не нашли"}</h2>
+                  <button type="button" className="text-link" onClick={clear}>Сбросить <X aria-hidden /></button>
+                </div>
+                <div ref={firstHit} className="rows">
+                  {matches.length ? matches.map(item => row(item, undefined, true)) : (
+                    <div className="empty" data-testid="help-empty">
+                      <p>Попробуйте «вход», «курс» или «документы». Если вопрос срочный, напишите в поддержку.</p>
+                      <button type="button" className="text-link" onClick={openSupport}>Задать вопрос в личном чате <ChevronRight aria-hidden /></button>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-3 mt-4">
-              <Card className="rounded-2xl border-emerald-500/25 bg-emerald-500/5">
-                <CardContent className="p-5 flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-semibold text-sm">Перед формированием</h3>
-                    <p className="text-xs leading-relaxed text-muted-foreground mt-1">Проверьте курс, участников, готовность группы, маршрут договора и источники данных.</p>
+                  )}
+                </div>
+                <div className="center after">
+                  <button type="button" className="btn" onClick={openSupport}><MessageCircle aria-hidden /> Написать в поддержку</button>
+                  <button type="button" className="text-link" onClick={() => browse("guides")}>Ко всем материалам <ArrowDown aria-hidden /></button>
+                </div>
+              </section>
+            ) : (
+              <>
+                <section className="fastwrap">
+                  <div className="quick">
+                    <h2>Частые задачи</h2>
+                    <div className="roles" role="group" aria-label="Кому нужна помощь">
+                      {roleKeys.map(key => <button key={key} type="button" aria-pressed={role === key} onClick={() => setRole(key)}>{roles[key]}</button>)}
+                    </div>
+                    <div className="rows">{quickActions[role].map(([id, title]) => row(byId[id], title))}</div>
                   </div>
-                </CardContent>
-              </Card>
-              <Card className="rounded-2xl border-amber-500/30 bg-amber-500/10">
-                <CardContent className="p-5 flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-semibold text-sm">После формирования</h3>
-                    <p className="text-xs leading-relaxed text-muted-foreground mt-1">Откройте каждый результат и учитывайте его текущий статус, формат и предупреждения интерфейса.</p>
+                  <aside className="assist">
+                    <div className="talk-icon"><MessageCircle aria-hidden /></div>
+                    <h3 className="display">Нужна помощь?</h3>
+                    <p>Напишите, на каком шаге возник вопрос. Поддержка ответит в том же чате.</p>
+                    <button type="button" className="btn cyan" onClick={openSupport}>Написать в поддержку <ChevronRight aria-hidden /></button>
+                    <a className="txt" href="https://t.me/ZXCRU24_bot?start=sintagma_support" target="_blank" rel="noopener noreferrer">
+                      <Send aria-hidden /> В личный чат Telegram <ArrowUpRight aria-hidden />
+                    </a>
+                  </aside>
+                </section>
+                <section className="library">
+                  <h2 tabIndex={-1} ref={materials}>Все материалы</h2>
+                  <div className="sections" role="group" aria-label="Вид материалов">
+                    {sectionKeys.map(key => <button key={key} type="button" aria-pressed={section === key}
+                      onClick={() => setSection(key)}>{sections[key]}</button>)}
                   </div>
-                </CardContent>
-              </Card>
-            </div>
-          </motion.section>
-        )}
-
-        {/* ═══ FAQ ═══ */}
-        <motion.section
-          ref={faqRef}
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ type: "spring", damping: 20 }}
-        >
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
-              <HelpCircle className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold">Часто задаваемые вопросы</h2>
-              <p className="text-sm text-muted-foreground">{filteredFaqs.length} {filteredFaqs.length === 1 ? "вопрос" : "вопросов"}</p>
-            </div>
+                  <div className="liblist">{content[section].map(item => row(item))}</div>
+                  <div className="utility">
+                    <Link to="/whats-new" target={embedded ? "_blank" : undefined} rel="noreferrer" className="text-link">Что нового <ArrowUpRight aria-hidden /></Link>
+                    <Link to="/connection-check" target={embedded ? "_blank" : undefined} rel="noreferrer" className="text-link">Проверить подключение <Wifi aria-hidden /></Link>
+                    <a className="text-link" href={"mailto:" + PLATFORM_CONTACTS.supportEmail}>{PLATFORM_CONTACTS.supportEmail}</a>
+                    {!embedded && <button type="button" className="text-link" onClick={openSupport}>Написать в поддержку <MessageCircle aria-hidden /></button>}
+                  </div>
+                </section>
+              </>
+            )}
           </div>
-          {filteredFaqs.length === 0 ? (
-            <Card className="rounded-2xl border-dashed border-2">
-              <CardContent className="p-10 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mx-auto mb-4">
-                  <Search className="w-8 h-8 text-muted-foreground/30" />
-                </div>
-                <p className="text-muted-foreground">Ничего не найдено. Попробуйте изменить запрос или свяжитесь с поддержкой.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Accordion type="multiple" className="space-y-2.5">
-              {filteredFaqs.map((f, i) => (
-                <AccordionItem key={i} value={`faq-${i}`} className="border rounded-2xl px-5 bg-card/50 hover:bg-card transition-all duration-200 data-[state=open]:shadow-lg data-[state=open]:shadow-teal-500/5 data-[state=open]:border-teal-500/20 data-[state=open]:bg-gradient-to-r data-[state=open]:from-teal-500/[0.02] data-[state=open]:to-cyan-500/[0.02]">
-                  <AccordionTrigger className="text-sm font-medium text-left hover:no-underline py-5">{f.q}</AccordionTrigger>
-                  <AccordionContent className="text-sm text-muted-foreground leading-relaxed pb-5">{f.a}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          )}
-        </motion.section>
-
-        {/* ═══ CONTACTS ═══ */}
-        <motion.section
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ type: "spring", damping: 20 }}
-        >
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-              <Phone className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold">Связаться с нами</h2>
-              <p className="text-sm text-muted-foreground">Мы на связи в рабочее время</p>
-            </div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-5">
-            <Card className="rounded-2xl group hover:shadow-xl hover:shadow-blue-500/5 hover:-translate-y-1 transition-all duration-300 border-border/50 hover:border-blue-500/30 overflow-hidden relative">
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <CardContent className="p-6 flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-blue-500/20 transition-all duration-300">
-                  <MessageCircle className="w-7 h-7 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Личный чат</h3>
-                  <p className="text-muted-foreground text-sm mb-4">Опишите вопрос в чате СИНТАГМЫ. Ответ появится здесь.</p>
-                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 transition-all" onClick={openSupport}>
-                    <MessageCircle className="w-3.5 h-3.5" /> Написать в поддержку
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="rounded-2xl group hover:shadow-xl hover:shadow-teal-500/5 hover:-translate-y-1 transition-all duration-300 border-border/50 hover:border-teal-500/30 overflow-hidden relative">
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-500 to-cyan-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <CardContent className="p-6 flex items-start gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-teal-500/20 transition-all duration-300">
-                  <Mail className="w-7 h-7 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Email</h3>
-                  <p className="text-muted-foreground text-sm mb-4">{PLATFORM_CONTACTS.supportEmail} — срок и объём поддержки зависят от тарифа или заказа.</p>
-                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white shadow-md shadow-teal-500/20 hover:shadow-lg hover:shadow-teal-500/30 transition-all" onClick={() => window.open(`mailto:${PLATFORM_CONTACTS.supportEmail}`)}>
-                    <ExternalLink className="w-3.5 h-3.5" /> Написать на почту
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </motion.section>
-
-        {/* ═══ LEGAL DOCS ═══ */}
-        <motion.section
-          ref={docsRef}
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ type: "spring", damping: 20 }}
-        >
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-red-400 flex items-center justify-center shadow-lg shadow-rose-500/20">
-              <FileText className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold">Документы</h2>
-              <p className="text-sm text-muted-foreground">Юридическая информация и соглашения</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {[
-              { label: "Публичная оферта", href: "/public-offer" },
-              { label: "Политика конфиденциальности", href: "/privacy" },
-              { label: "Пользовательское соглашение", href: "/student-agreement" },
-              { label: "Политика обработки персональных данных", href: "/personal-data" },
-            ].map(d => (
-              <Button key={d.href} variant="outline" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2 text-center rounded-xl gap-2 hover:bg-gradient-to-r hover:from-teal-500/10 hover:to-cyan-500/10 hover:text-teal-600 hover:border-teal-500/30 transition-all duration-300" onClick={() => navigate(d.href)}>
-                <FileText className="w-3.5 h-3.5" /> {d.label}
-              </Button>
-            ))}
-          </div>
-        </motion.section>
-
-        {/* ═══ CTA ═══ */}
-        {!isModal && (
-          <motion.section
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ type: "spring", damping: 20 }}
-          >
-            <Card className="rounded-3xl overflow-hidden relative border-0 shadow-2xl shadow-teal-500/10">
-              <div className="absolute inset-0 bg-gradient-to-br from-teal-900 via-teal-800 to-cyan-900" />
-              <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.3) 1px, transparent 1px)", backgroundSize: "20px 20px" }} />
-              <div className="absolute top-[-50px] right-[-50px] w-[200px] h-[200px] rounded-full bg-teal-400/10 blur-3xl" />
-              <div className="absolute bottom-[-30px] left-[-30px] w-[150px] h-[150px] rounded-full bg-cyan-400/10 blur-3xl" />
-              <CardContent className="relative p-8 sm:p-12 text-center">
-                <h3 className="text-2xl sm:text-3xl font-bold text-white mb-3">Не нашли ответ?</h3>
-                <p className="text-teal-100/70 mb-6 max-w-md mx-auto">Напишите в личный чат или по email. Срок и объём поддержки зависят от тарифа или заказа.</p>
-                <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                  <Button className="rounded-xl gap-2 bg-white text-teal-900 hover:bg-teal-50 shadow-lg" onClick={openSupport}>
-                    <MessageCircle className="w-4 h-4" /> Написать в поддержку
-                  </Button>
-                  <Button variant="outline" className="rounded-xl gap-2 border-white/20 text-white hover:bg-white/10 backdrop-blur-sm" onClick={() => window.open(`mailto:${PLATFORM_CONTACTS.supportEmail}`)}>
-                    <Mail className="w-4 h-4" /> Email
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.section>
-        )}
+        </div>
+        {active && <HelpReader item={active} next={byId[related[active.id]]} embedded={embedded}
+          canReturn={stack.length > 1} onBack={() => setStack(s => s.slice(0, -1))} onClose={closeReader}
+          onOpen={show} onSupport={openSupport} />}
       </div>
-    </div>
+      {!embedded && <JourneyPageFooter />}
+    </>
   );
 }
