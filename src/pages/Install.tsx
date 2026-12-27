@@ -1,10 +1,11 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
+import { Footer } from "@/components/landing/Footer";
 import { useEffect, useState } from "react";
 import { getBaseUrl } from "@/utils/getBaseUrl";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Link } from "react-router-dom";
-import { ArrowLeft, Download, Smartphone, RefreshCw, Copy, Globe } from "lucide-react";
+import { Download, Smartphone, RefreshCw, Copy, Globe } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { getBrowserName, getOS, getBrowserInstallInfo, type BrowserName } from "@/utils/browserDetect";
@@ -63,7 +64,7 @@ export default function Install() {
   const androidInfo = getBrowserInstallInfo('chrome', 'android');
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <Helmet>
         <title>Установка веб-приложения — СИНТАГМА СДО</title>
         <meta name="description" content="Добавьте веб-приложение СИНТАГМА на главный экран телефона или компьютера для быстрого доступа к платформе." />
@@ -74,14 +75,7 @@ export default function Install() {
         <meta property="og:url" content="https://xn--80aaiswd0ak.xn--p1ai/install" />
         <meta property="og:image" content="https://xn--80aaiswd0ak.xn--p1ai/og-registration-organization.jpg" />
       </Helmet>
-      <header className="border-b border-border/50 bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-6 py-4">
-          <Link to="/" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="w-4 h-4" />
-            <span className="text-sm">Назад на главную</span>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="container mx-auto px-6 py-16">
         <div className="max-w-2xl mx-auto text-center">
@@ -205,6 +199,7 @@ export default function Install() {
           </motion.div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

@@ -11,7 +11,6 @@ import { Helmet } from "react-helmet-async";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { FloatingParticles } from "@/components/landing/FloatingParticles";
-import { StarfieldCanvas } from "@/components/landing/StarfieldCanvas";
 
 import { usePartnerLanding } from "@/hooks/usePartnerLanding";
 import { ReferralBanner } from "@/components/partner/ReferralBanner";
@@ -58,20 +57,11 @@ const PartnerLanding = () => {
         <meta name="description" content="Многоуровневая партнёрская программа СИНТАГМА. До 43% комиссии с 3 уровней сети. Бонусы за оборот и лидерский рейтинг." />
       </Helmet>
 
-      <div className="min-h-screen bg-background overflow-hidden">
+      <div className="sj-public min-h-screen bg-background">
         <LandingHeader />
 
         {/* Hero */}
-        <section className="relative py-28 lg:py-40 overflow-hidden bg-[#0a0e1a]">
-          <StarfieldCanvas />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(20,184,166,0.15),transparent_60%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_80%,rgba(6,182,212,0.1),transparent_60%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(20,184,166,0.05),transparent_70%)]" />
-          <motion.div className="absolute left-[15%] top-0 w-px h-full bg-gradient-to-b from-transparent via-teal-400/20 to-transparent" initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 1.5 }} />
-          <motion.div className="absolute right-[15%] top-0 w-px h-full bg-gradient-to-b from-transparent via-teal-400/15 to-transparent" initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 1.5, delay: 0.3 }} />
-          <motion.div className="absolute top-8 left-8 w-20 h-20 border-t-2 border-l-2 border-teal-400/20 rounded-tl-3xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1, duration: 0.8 }} />
-          <motion.div className="absolute bottom-8 right-8 w-20 h-20 border-b-2 border-r-2 border-teal-400/20 rounded-br-3xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2, duration: 0.8 }} />
-          <FloatingParticles count={18} mode="mixed" />
+        <section className="sj-page-hero relative overflow-hidden">
           <div className="container mx-auto px-6 section-padding relative z-10">
             <div className="max-w-3xl mx-auto text-center">
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
@@ -88,7 +78,7 @@ const PartnerLanding = () => {
                   ))}
                 </span>
               </motion.h1>
-              <motion.p className="text-xl text-white/60 mb-4 max-w-2xl mx-auto leading-relaxed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5, duration: 0.8 }}>
+              <motion.p className="text-xl text-white/75 mb-4 max-w-2xl mx-auto leading-relaxed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5, duration: 0.8 }}>
                 3 уровня комиссии • Бонус за оборот +5% • Лидерский бонус +3% • Выплаты 2 года
               </motion.p>
               <p className="text-sm text-white/40 mb-10 max-w-2xl mx-auto leading-relaxed">
@@ -102,7 +92,7 @@ const PartnerLanding = () => {
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.8, duration: 0.6 }}>
                 {isPartner && partnerCode ? (
                   <div className="flex flex-col items-center gap-4">
-                    <p className="text-sm text-white/50">Ваша реферальная ссылка:</p>
+                    <p className="text-sm text-white/75">Ваша реферальная ссылка:</p>
                     <div className="flex items-center gap-2 bg-white/5 rounded-xl px-5 py-3 border border-teal-500/20 backdrop-blur-sm">
                       <code className="text-sm font-mono text-teal-300">{refLink}</code>
                       <Button size="icon" variant="ghost" className="text-teal-400 hover:bg-white/10" onClick={() => copyText(refLink)}><Copy className="w-4 h-4" /></Button>
@@ -115,7 +105,7 @@ const PartnerLanding = () => {
                   <div className="flex flex-col items-center gap-4">
                     <div className="flex items-center gap-2">
                       <Checkbox id="hero-agree" checked={agreedToTerms} onCheckedChange={(v) => setAgreedToTerms(v === true)} className="border-teal-500/50 data-[state=checked]:bg-teal-500 data-[state=checked]:border-teal-500" />
-                      <label htmlFor="hero-agree" className="text-sm text-white/50 cursor-pointer">
+                      <label htmlFor="hero-agree" className="text-sm text-white/75 cursor-pointer">
                         Я согласен с{" "}<Link to="/partner/offer" className="text-teal-400 underline underline-offset-2 hover:text-teal-300">условиями партнёрской программы</Link>
                       </label>
                     </div>

@@ -1,12 +1,10 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import { Footer } from "@/components/landing/Footer";
-import { Sparkles, ArrowLeft } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
 import whatsNewBanner from "@/assets/whats-new-banner.jpg";
 
 interface PlatformUpdate {
@@ -39,20 +37,9 @@ const WhatsNew = () => {
         <title>Что нового — СИНТАГМА</title>
         <meta name="description" content="Последние обновления и улучшения платформы СИНТАГМА." />
       </Helmet>
-      <div className="min-h-screen bg-background">
+      <div className="sj-public sj-light min-h-screen bg-background">
         {/* Simple header */}
-        <header className="sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border">
-          <div className="container mx-auto px-6 h-14 flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2">
-              <SigmaLogo size="md" showText />
-            </Link>
-            <Link to="/">
-              <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
-                <ArrowLeft className="w-4 h-4" /> На главную
-              </Button>
-            </Link>
-          </div>
-        </header>
+        <PublicHeader />
 
         {/* Hero banner — centered */}
         <div className="w-full flex justify-center px-6 pt-10 pb-6">

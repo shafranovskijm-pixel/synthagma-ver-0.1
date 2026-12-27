@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import ReactMarkdown from "react-markdown";
@@ -25,20 +24,14 @@ export default function DocumentPage() {
 
   const doc = getDocumentBySlug(slug);
 
-  // Strip YAML frontmatter (--- ... ---) that ships in the source markdown.
-  const body = useMemo(() => {
-    if (!doc) return "";
-    return doc.content.replace(/^---[\s\S]*?---\s*/m, "").trimStart();
-  }, [doc]);
-
   if (!doc) {
     return (
-      <div className="min-h-screen flex flex-col bg-background">
+      <div className="sj-public sj-light min-h-screen flex flex-col bg-background">
         <Helmet>
           <title>Документ не найден — СИНТАГМА</title>
           <meta name="robots" content="noindex, follow" />
         </Helmet>
-        <LandingHeader showStars={false} />
+        <LandingHeader />
         <main className="flex-1 container mx-auto px-6 py-20 max-w-2xl text-center">
           <h1 className="font-display text-3xl font-medium mb-3">
             Документ не найден
@@ -58,12 +51,14 @@ export default function DocumentPage() {
     );
   }
 
+  // Strip YAML frontmatter from the displayed document only.
+  const body = doc.content.replace(/^---[\s\S]*?---\s*/m, "").trimStart();
   const shortDesc = doc.summary.slice(0, 155);
   const [updatedDay, updatedMonth, updatedYear] = doc.updatedAt.split(".");
   const dateModified = `${updatedYear}-${updatedMonth}-${updatedDay}`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="sj-public sj-light min-h-screen flex flex-col bg-background">
       <Helmet>
         <title>{doc.title} — СИНТАГМА</title>
         <meta name="description" content={shortDesc} />
@@ -103,9 +98,7 @@ export default function DocumentPage() {
         `}</style>
       </Helmet>
 
-      <div className="doc-print-hide">
-        <LandingHeader showStars={false} />
-      </div>
+      <LandingHeader />
 
       <main className="flex-1">
         <div className="container mx-auto px-6 py-10 max-w-3xl">
@@ -173,6 +166,16 @@ export default function DocumentPage() {
               remarkPlugins={[remarkGfm]}
               skipHtml
               components={{
+                table: ({ node: _node, ...props }) => (
+                  <div
+                    role="region"
+                    aria-label="Таблица документа. Прокрутка по горизонтали"
+                    tabIndex={0}
+                    className="max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
+                  >
+                    <table {...props} />
+                  </div>
+                ),
                 a: ({ href, children, node, ...props }) =>
                   href === "mailto:support@sintagma.com.ru"
                     ? <>{children}</>

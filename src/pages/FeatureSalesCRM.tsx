@@ -1,11 +1,11 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
 import {
-  ArrowLeft, TrendingUp, Sparkles, Kanban, FileSignature,
+  TrendingUp, Sparkles, Kanban, FileSignature,
   Receipt, Trophy, History, FileText, Check, X,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -96,7 +96,7 @@ const planOrder: SubscriptionPlan[] = ['free', 'start', 'standard', 'professiona
 
 const FeatureSalesCRM = () => {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <Helmet>
         <title>CRM и Продажи — Синтагма</title>
         <meta name="description" content="Канбан сделок, КП с PDF, договоры и ПЭП, счета и автонапоминания об оплате, лидерборд менеджеров и тайм-лайн «Сделки 360°»." />
@@ -108,23 +108,10 @@ const FeatureSalesCRM = () => {
         <meta name="twitter:description" content="Канбан сделок, КП с PDF, договоры и ПЭП, счета и автонапоминания об оплате, лидерборд менеджеров и тайм-лайн «Сделки 360°»." />
       </Helmet>
 
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <SigmaLogo size="sm" />
-          </Link>
-          <Link to="/#pricing">
-            <Button variant="ghost" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              К тарифам
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader feature />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5" />
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-4xl mx-auto text-center">
             <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
@@ -138,17 +125,13 @@ const FeatureSalesCRM = () => {
               Канбан сделок, КП с PDF и публичной ссылкой, договоры с ПЭП, счета с автонапоминаниями, план месяца и лидерборд — всё в одной системе.
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8 gap-2">
+              <Button asChild size="lg" className="btn-accent px-8 gap-2"><Link to="/register-organization">
                   <Sparkles className="w-4 h-4" />
                   Попробовать бесплатно
-                </Button>
-              </Link>
-              <Link to="/#pricing">
-                <Button size="lg" variant="outline" className="px-8">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="px-8"><Link to="/#pricing">
                   Сравнить тарифы
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>
@@ -309,9 +292,7 @@ const FeatureSalesCRM = () => {
               </div>
             </motion.div>
             <motion.div variants={fadeUp} className="text-center mt-6">
-              <Link to="/#pricing">
-                <Button variant="outline">Посмотреть полный прайс</Button>
-              </Link>
+              <Button asChild variant="outline"><Link to="/#pricing">Посмотреть полный прайс</Link></Button>
             </motion.div>
           </motion.div>
         </div>
@@ -349,17 +330,13 @@ const FeatureSalesCRM = () => {
               Канбан, КП, договоры, счета, ПЭП и контроль менеджеров — за 30 минут
             </motion.p>
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8 gap-2">
+              <Button asChild size="lg" className="btn-accent px-8 gap-2"><Link to="/register-organization">
                   <Sparkles className="w-4 h-4" />
                   Попробовать бесплатно
-                </Button>
-              </Link>
-              <Link to="/#pricing">
-                <Button size="lg" variant="outline" className="px-8">
+                </Link></Button>
+              <Button asChild size="lg" variant="outline" className="px-8"><Link to="/#pricing">
                   Сравнить тарифы
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

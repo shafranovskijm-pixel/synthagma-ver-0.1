@@ -1,0 +1,60 @@
+.sj-access {
+  --primary: 183 96% 67%; --primary-foreground: 210 16% 9%;
+  --accent: 194 20% 17%; --accent-foreground: 0 0% 100%;
+  --foreground: 210 10% 97%; --background: 210 11% 7%;
+  --card: 210 9% 9%; --card-foreground: 210 10% 97%;
+  --secondary: 205 12% 13%; --secondary-foreground: 0 0% 100%;
+  --muted: 202 9% 13%; --muted-foreground: 209 10% 72%;
+  --input: 210 7% 25%; --border: 210 7% 21%; --ring: 183 96% 67%;
+  --destructive: 5 97% 73%;
+}
+.sj-access-main {
+  flex: 1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.05fr);
+  gap: 7%; align-items: start; padding: 48px 0 64px;
+}
+.sj-access-reset .sj-access-main { align-items: center }
+.sj-access-art { position: sticky; top: max(42px,calc(50vh - 256px)); display: grid; place-items: center }
+.sj-access-reset .sj-access-art { position: static }
+.sj-access-fields { width: min(100%, 500px); min-width: 0; justify-self: center }
+.sj-access-fields div, .sj-access-fields span { min-width: 0 }
+.sj-access-fields h1 { font-size: clamp(2.28rem,3.8vw,3.45rem); overflow-wrap: anywhere; color: #f9fbfc }
+.sj-access-fields h1 span { color: var(--login-accent) }
+.sj-access-fields label { font-size: 14px; line-height: 1.4; font-weight: 600 }
+.sj-access-fields input:not([type=checkbox]) { min-width: 0; font: 520 16px/1.35 LoginManrope, Arial, sans-serif; background: #111315; color: #fff; caret-color: var(--login-accent) }
+.sj-access-fields input[type=checkbox] { accent-color: var(--login-accent); flex-shrink: 0 }
+.sj-access-fields :is(a,button):focus-visible { outline: 2px solid var(--login-accent); outline-offset: 3px }
+.sj-access-fields button { min-height: 44px; font-size: 14px; border-radius: 12px }
+.sj-access-fields .sj-access-plan { border: 1px solid #29383a; border-radius: 20px; background: #0c1517; padding: 20px; margin-bottom: 25px }
+.sj-access-plan > div { gap: 8px; flex-wrap: wrap }
+.sj-access-fields .sj-access-inn { background: #0c1315; border: 1px solid #30484e; border-radius: 18px; padding: 18px }
+.sj-access .sj-access-fields .sj-login-submit {
+  display: flex; width: 100%; max-width: 100%; white-space: normal; text-align: center;
+  font-size: 16px; height: auto; line-height: 1.3; min-height: 52px; border-radius: 999px;
+  padding: 13px 18px; font-weight: 700; color: #041518; background: var(--login-accent); overflow-wrap: anywhere;
+}
+.sj-access .sj-access-fields .sj-login-submit:hover { background: #aeffff }
+.sj-access-fields .sj-access-subhead { font-size: 15px; color: #b6bdc2; margin-bottom: 26px; line-height: 1.55 }
+.sj-access-reset .sj-access-fields { max-width: 424px }
+.sj-access-fields .sj-access-expired { margin-top: 26px; padding: 18px; background: #111315; border: 1px solid #3e4246; border-radius: 18px }
+@media (max-width: 930px) {
+  .sj-access-main { grid-template-columns: 1fr; gap: 0; padding: 40px 0 50px }
+  .sj-access-art { display: none }
+}
+@media (max-width: 520px) {
+  .sj-access-main { padding: 32px 0 42px }
+  .sj-access .sj-login-wrap { width: calc(100% - 38px) }
+  .sj-access-fields h1 { font-size: clamp(2.1rem,9.1vw,2.7rem) }
+  .sj-access-fields .sj-access-plan, .sj-access-fields .sj-access-inn { padding: 14px }
+  .sj-access-fields .sj-access-inn svg { flex-shrink: 0 }
+  .sj-access-fields .sj-access-inn > div:first-child > div:first-child { display: none }
+  .sj-access-fields .sj-access-inn button { padding-inline: 12px }
+  .sj-access-fields .sj-access-inn input { padding-inline: 11px }
+  .sj-access-fields .sj-access-plan .font-display { font-family: LoginManrope, Arial, sans-serif }
+}
+@media (max-width: 418px) {
+  .sj-access-inn > div:last-child, .sj-access-plan > div:last-child { display: grid; grid-template-columns: minmax(0,1fr) }
+  .sj-access-fields .sj-access-plan input { height: 46px }
+  .sj-access-fields .sj-access-inn button { width: 100% }
+  .sj-access-fields .sj-access-small-grid { grid-template-columns: minmax(0,1fr) }
+  .sj-access .sj-access-fields .sj-login-submit { font-size: 15px }
+}

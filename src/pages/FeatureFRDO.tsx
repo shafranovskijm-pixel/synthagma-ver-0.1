@@ -1,10 +1,10 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
-import { ArrowLeft, Database, AlertTriangle, Clock, FileCheck, Upload, Shield, CheckCircle2, Scale, Sparkles, ShieldCheck, FileSpreadsheet, Wrench, Lock } from "lucide-react";
+import { Database, AlertTriangle, Clock, FileCheck, Upload, Shield, CheckCircle2, Scale, Sparkles, ShieldCheck, FileSpreadsheet, Wrench, Lock } from "lucide-react";
 import { motion } from "framer-motion";
 import { Footer } from "@/components/landing/Footer";
 import { FrdoFileSanitizerDialog } from "@/components/organization/FrdoFileSanitizerDialog";
@@ -21,7 +21,7 @@ const stagger = {
 const FeatureFRDO = () => {
   const [sanitizerOpen, setSanitizerOpen] = useState(false);
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <Helmet>
         <title>Подготовка данных для ФИС ФРДО — СИНТАГМА</title>
         <meta name="description" content="Подготовка XLSX-файлов для ФИС ФРДО: реестр документов, проверка поддерживаемых полей и ручной контроль результата перед загрузкой оператором." />
@@ -34,23 +34,10 @@ const FeatureFRDO = () => {
         <meta property="og:image" content="https://xn--80aaiswd0ak.xn--p1ai/og-registration-organization.jpg" />
       </Helmet>
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <SigmaLogo size="sm" />
-          </Link>
-          <Link to="/#pricing">
-            <Button variant="ghost" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              К тарифам
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader feature />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-primary/5" />
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <motion.div
             initial="hidden"
@@ -167,11 +154,9 @@ const FeatureFRDO = () => {
               </div>
 
               <div className="mt-8">
-                <Link to="/register-organization">
-                  <Button size="lg" className="btn-accent px-7">
+                <Button asChild size="lg" className="btn-accent px-7"><Link to="/register-organization">
                     Попробовать бесплатно
-                  </Button>
-                </Link>
+                  </Link></Button>
               </div>
             </motion.div>
 
@@ -366,11 +351,9 @@ const FeatureFRDO = () => {
               Доступность функций и лимиты зависят от выбранного тарифа и отображаются в кабинете организации.
             </motion.p>
             <motion.div variants={fadeUp}>
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8">
+              <Button asChild size="lg" className="btn-accent px-8"><Link to="/register-organization">
                   Зарегистрировать организацию
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

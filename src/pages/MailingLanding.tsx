@@ -126,7 +126,7 @@ const FAQ = [
 
 export default function MailingLanding() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public sj-light min-h-screen bg-background">
       <Helmet>
         <title>Email-рассылки СИНТАГМА — почта вашей организации</title>
         <meta
@@ -143,7 +143,7 @@ export default function MailingLanding() {
         <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
 
-      <LandingHeader showStars={false} />
+      <LandingHeader />
 
       <main>
         {/* Hero */}

@@ -1,9 +1,9 @@
+import { PublicHeader } from "@/components/journey/PublicHeader";
 import { Link } from "react-router-dom";
 import { PublicPageMetadata } from "@/components/PublicPageMetadata";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
-import { ArrowLeft, ClipboardCheck, Upload, Bell, ShieldCheck, FileSearch, FolderOpen, CheckCircle2, AlertTriangle } from "lucide-react";
+import { ClipboardCheck, Upload, Bell, ShieldCheck, FileSearch, FolderOpen, CheckCircle2, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
 import { Footer } from "@/components/landing/Footer";
 
@@ -18,29 +18,16 @@ const stagger = {
 
 const FeatureDocumentChecklist = () => {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="sj-public min-h-screen bg-background">
       <PublicPageMetadata
         title="Чек-лист документов слушателей — СИНТАГМА"
         description="Чек-лист документов слушателей в СИНТАГМЕ: настройка списка, загрузка через личный кабинет, статусы комплектности, хранение и просмотр файлов."
         path="/feature/document-checklist"
       />
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <SigmaLogo size="sm" />
-          </Link>
-          <Link to="/#pricing">
-            <Button variant="ghost" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              К тарифам
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <PublicHeader feature />
 
       {/* Hero */}
-      <section className="relative py-20 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-primary/5" />
+      <section className="sj-page-hero relative overflow-hidden">
         <div className="container mx-auto px-6 relative z-10">
           <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-4xl mx-auto text-center">
             <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10 border border-accent/20 mb-6">
@@ -159,11 +146,9 @@ const FeatureDocumentChecklist = () => {
               Доступно с тарифа «Стандарт» — начните собирать документы уже сегодня
             </motion.p>
             <motion.div variants={fadeUp}>
-              <Link to="/register-organization">
-                <Button size="lg" className="btn-accent px-8">
+              <Button asChild size="lg" className="btn-accent px-8"><Link to="/register-organization">
                   Попробовать бесплатно
-                </Button>
-              </Link>
+                </Link></Button>
             </motion.div>
           </motion.div>
         </div>

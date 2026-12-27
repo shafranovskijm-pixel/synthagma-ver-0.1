@@ -125,7 +125,7 @@ export default function DemonstrationPage() {
   };
 
   return (
-    <>
+    <div className="sj-public sj-light bg-background">
       <Helmet>
         <title>Демонстрация возможностей СИНТАГМА — СДО для учебных центров</title>
         <meta name="description" content="Живая демонстрация СИНТАГМА: конструктор курсов, подготовка данных для ФИС ФРДО, документы, ученики и CRM." />
@@ -154,18 +154,14 @@ export default function DemonstrationPage() {
                 и разберём подходящие рабочие сценарии.
               </p>
               <div className="flex flex-col sm:flex-row gap-3">
-                <a href="#form">
-                  <Button size="lg" className="btn-gradient rounded-xl px-8 h-14 text-base gap-2 group shadow-lg shadow-accent/20 w-full sm:w-auto">
+                <Button asChild size="lg" className="btn-gradient rounded-xl px-8 h-14 text-base gap-2 group shadow-lg shadow-accent/20 w-full sm:w-auto"><a href="#form">
                     Записаться на демо
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </Button>
-                </a>
-                <a href="#features">
-                  <Button size="lg" variant="outline" className="rounded-xl px-8 h-14 text-base gap-2 w-full sm:w-auto">
+                  </a></Button>
+                <Button asChild size="lg" variant="outline" className="rounded-xl px-8 h-14 text-base gap-2 w-full sm:w-auto"><a href="#features">
                     <Video className="w-4 h-4" />
                     Что покажем
-                  </Button>
-                </a>
+                  </a></Button>
               </div>
               <div className="mt-4">
                 <ProposalDownloadButton
@@ -467,6 +463,6 @@ export default function DemonstrationPage() {
 
       <Footer />
       <ScrollToTop />
-    </>
+    </div>
   );
 }

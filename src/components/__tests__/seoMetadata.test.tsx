@@ -10,6 +10,11 @@ import NotFound from "@/pages/NotFound";
 import Index from "@/pages/Index";
 import DemonstrationPage from "@/pages/DemonstrationPage";
 
+// Metadata tests render routes in isolation, without the application's query client.
+vi.mock("@/hooks/usePublicCourseCatalog", () => ({
+  usePublicCourseCatalog: () => ({ data: undefined, isLoading: true, isError: false, failureCount: 0 }),
+}));
+
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null, userRole: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 vi.mock("@/components/landing/Hero", () => ({ Hero: () => null }));

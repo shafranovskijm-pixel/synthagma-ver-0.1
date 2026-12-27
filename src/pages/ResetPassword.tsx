@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { SigmaLogo } from "@/components/ui/SigmaLogo";
+import { AccessLayout } from "@/components/journey/AccessLayout";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Lock, CheckCircle } from "lucide-react";
+import { Lock, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SigmaSpinner } from "@/components/ui/SigmaSpinner";
@@ -16,6 +16,7 @@ const ResetPassword = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [linkExpired, setLinkExpired] = useState(false);
+  const [showRecoveryHelp, setShowRecoveryHelp] = useState(false);
 
   const navigate = useNavigate();
   useEffect(() => {
@@ -25,7 +26,7 @@ const ResetPassword = () => {
     if (!accessToken) {
       const queryParams = new URLSearchParams(window.location.search);
       if (!queryParams.get('code')) {
-        toast.error("Ошибка", { description: "Недействительная ссылка для сброса пароля" });
+        setShowRecoveryHelp(true);
       }
     }
   }, []);
@@ -83,107 +84,89 @@ const ResetPassword = () => {
 
   if (isSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="max-w-md w-full text-center">
-          <div className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-6">
-            <CheckCircle className="w-10 h-10 text-green-500" />
-          </div>
-          <h1 className="font-display text-2xl font-bold mb-2">Пароль изменён!</h1>
-          <p className="text-muted-foreground mb-6">
-            Сейчас вы будете перенаправлены на страницу входа
-          </p>
-          <Link to="/login">
-            <Button className="btn-gradient">
-              Перейти ко входу
-            </Button>
-          </Link>
-        </div>
-      </div>
+      <AccessLayout kind="reset">
+        <CheckCircle className="mb-6 size-11 text-primary" aria-hidden />
+        <h1>Пароль изменён</h1>
+        <p className="sj-access-subhead" role="status">Через несколько секунд откроется страница входа.</p>
+        <Link to="/login" className="sj-login-submit">Перейти ко входу</Link>
+      </AccessLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="max-w-md w-full">
-        <Link to="/login" className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-8">
-          <ArrowLeft className="w-4 h-4" />
-          Назад ко входу
-        </Link>
-        
-        <SigmaLogo size="lg" className="mb-8" />
-        
-        <h1 className="font-display text-3xl font-bold mb-2">Новый пароль</h1>
-        <p className="text-muted-foreground mb-6">
-          Введите новый пароль для вашего аккаунта
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="password">Новый пароль</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-              <Input 
-                id="password" 
-                type="password" 
-                placeholder="••••••••" 
-                className="pl-10 h-12 rounded-xl"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                autoComplete="new-password"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Минимум 8 символов. Не должен совпадать со старым паролем.
-            </p>
+    <AccessLayout kind="reset">
+      <h1>Новый <span>пароль</span></h1>
+      <p className="sj-access-subhead">Укажите новый пароль для входа в СИНТАГМУ.</p>
+      {showRecoveryHelp && !linkExpired && (
+        <div className="sj-access-expired mb-6 text-sm" role="status">
+          <p>Если вы открыли эту страницу без письма для восстановления, запросите ссылку и перейдите по ней из почты.</p>
+          <Link to="/login?recovery=1" className="mt-3 inline-flex text-primary hover:underline">Запросить ссылку для восстановления</Link>
+        </div>
+      )}
+      <form method="post" onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="password">Новый пароль</Label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              className="pl-10 h-12 rounded-xl"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoading}
+              autoComplete="new-password"
+            />
           </div>
+          <p className="text-xs text-muted-foreground">
+            Минимум 8 символов. Не должен совпадать со старым паролем.
+          </p>
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Подтвердите пароль</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-              <Input 
-                id="confirmPassword" 
-                type="password" 
-                placeholder="••••••••" 
-                className="pl-10 h-12 rounded-xl"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={isLoading}
-                autoComplete="new-password"
-              />
-            </div>
+        <div className="space-y-2">
+          <Label htmlFor="confirmPassword">Подтвердите пароль</Label>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              id="confirmPassword"
+              type="password"
+              placeholder="••••••••"
+              className="pl-10 h-12 rounded-xl"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={isLoading}
+              autoComplete="new-password"
+            />
           </div>
+        </div>
 
-          {linkExpired && (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2">
-              <p className="text-destructive font-medium">Ссылка для сброса устарела</p>
-              <p className="text-muted-foreground">Запросите новую ссылку для восстановления пароля.</p>
-              <Link to="/login?recovery=1" className="inline-flex text-primary hover:underline">
-                Запросить новую ссылку
-              </Link>
-            </div>
+        {linkExpired && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2">
+            <p className="text-destructive font-medium">Ссылка для сброса устарела</p>
+            <p className="text-muted-foreground">Запросите новую ссылку для восстановления пароля.</p>
+            <Link to="/login?recovery=1" className="inline-flex text-primary hover:underline">
+              Запросить новую ссылку
+            </Link>
+          </div>
+        )}
+
+        <Button
+          type="submit"
+          className="sj-login-submit"
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <>
+              <SigmaSpinner className="mr-2" />
+              Сохранение...
+            </>
+          ) : (
+            "Сохранить пароль"
           )}
-
-
-
-          <Button 
-            type="submit" 
-            className="w-full btn-gradient h-12 rounded-xl text-lg"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <SigmaSpinner className="mr-2" />
-                Сохранение...
-              </>
-            ) : (
-              "Сохранить пароль"
-            )}
-          </Button>
-        </form>
-      </div>
-    </div>
+        </Button>
+      </form>
+    </AccessLayout>
   );
 };
 
