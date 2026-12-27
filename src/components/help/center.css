@@ -81,8 +81,8 @@
 @media(forced-colors:active) {
 .sg-help .accent { color: CanvasText }
 }
-.sg-help .menu { display: none }
 .sg-help .compact { width: 42px; height: 42px; display: grid; place-items: center; flex: none; border-radius: 50%; font-size: 19px }
+.sg-help .menu { display: none }
 .sg-help.embedded { background: white }
 .sg-help.embedded main { max-width: 880px; margin: auto }
 .sg-help.embedded main { background: white; border-radius: 24px; padding-bottom: 10px }
