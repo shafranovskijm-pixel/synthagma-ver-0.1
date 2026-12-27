@@ -1,10 +1,15 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Phone, Plus } from "lucide-react";
+import { MessageCircle, Phone, Plus, Send } from "lucide-react";
 import { PLATFORM_CONTACTS } from "../../../supabase/functions/_shared/platform-support-contacts";
 import { Icon } from "./Icons";
 
 const { primaryPhone, supportEmail, ownerEmail } = PLATFORM_CONTACTS;
+const newsChannels = [
+  { name: "Telegram", href: "https://t.me/sintagma_rf", icon: Send },
+  { name: "MAX", href: "https://max.ru/channel_sintagma_rf", icon: MessageCircle },
+] as const;
+
 const moreLinks = [
   ["/proposal/platform", "Коммерческое предложение"],
   ["/register-organization", "Регистрация организации"],
@@ -64,6 +69,15 @@ export function JourneyFooter() {
     <footer className="wrap">
       <nav className="footer" aria-label="Ссылки в подвале">
         <a className="brand font-display" href="#home"><span className="mark" aria-hidden="true">Σ</span>СИНТАГМА</a>
+        <div className="news-links" role="group" aria-label="Новости СИНТАГМЫ">
+          <span aria-hidden="true">Новости</span>
+          {newsChannels.map(({ name, href, icon: ChannelIcon }) => (
+            <a key={name} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Новости СИНТАГМЫ в ${name}`}>
+              <ChannelIcon size={16} aria-hidden="true" />
+              {name}
+            </a>
+          ))}
+        </div>
         <Link to="/rostechnadzor-courses#catalog">Магазин курсов</Link>
         <a href="#pricing">Тарифы</a>
         <FooterPanel title="Помощь">
