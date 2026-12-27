@@ -46,6 +46,24 @@ describe("public journey", () => {
     ]) expect(within(footer).getByRole("link", { name })).toHaveAttribute("href", href);
   });
 
+  it("links to both public news channels in one footer group, separate from support", () => {
+    home();
+    const footer = within(screen.getByRole("contentinfo"));
+    const news = within(footer.getByRole("group", { name: "Новости СИНТАГМЫ" }));
+    expect(news.getByText("Новости")).toBeVisible();
+    expect(news.getAllByRole("link")).toHaveLength(2);
+    for (const [channel, href] of [
+      ["Telegram", "https://t.me/sintagma_rf"],
+      ["MAX", "https://max.ru/channel_sintagma_rf"],
+    ]) {
+      const link = news.getByRole("link", { name: `Новости СИНТАГМЫ в ${channel}` });
+      expect(link).toHaveTextContent(channel);
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+
   it("keeps all secondary routes within one panel and provides help and diagnostics", () => {
     home();
     const footer = within(screen.getByRole("contentinfo"));
