@@ -2,12 +2,13 @@ import { Navigate, Route } from "react-router-dom";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { PaymentResult, protectedRoute } from "./helpers";
 import { HomeLoadRecovery } from "./HomeLoadRecovery";
+import { RegistrationLoadRecovery } from "./RegistrationLoadRecovery";
 
 const Index = lazyWithRetry(() => import("@/pages/Index"), HomeLoadRecovery);
 const Login = lazyWithRetry(() => import("@/pages/Login"));
 const BrandedLogin = lazyWithRetry(() => import("@/pages/BrandedLogin"));
 const ResetPassword = lazyWithRetry(() => import("@/pages/ResetPassword"));
-const RegisterOrganization = lazyWithRetry(() => import("@/pages/RegisterOrganization"));
+const RegisterOrganization = lazyWithRetry(() => import("@/pages/RegisterOrganization"), RegistrationLoadRecovery);
 const Features = lazyWithRetry(() => import("@/pages/Features"));
 const About = lazyWithRetry(() => import("@/pages/About"));
 const Blog = lazyWithRetry(() => import("@/pages/Blog"));

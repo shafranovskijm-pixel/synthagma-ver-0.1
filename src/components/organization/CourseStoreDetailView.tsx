@@ -90,7 +90,8 @@ export function CourseStoreDetailView({ course, userRole, userId, onBack, onOrde
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
         {paidProgram ? (
           <Button asChild variant="outline" className="flex-1 rounded-xl gap-2">
-            <a href={paidProgram.landingPath}><Eye className="w-4 h-4" />Просмотр</a>
+            {/* Older app workers skip their SPA fallback for URLs with a query. */}
+            <a href={paidProgram.landingPath + "?preview=1"}><Eye className="w-4 h-4" />Просмотр</a>
           </Button>
         ) : (
           <Button variant="outline" className="flex-1 rounded-xl gap-2" onClick={() => { onBack(); navigate(`/course-preview/${course.course_id}?from=store`); }}>

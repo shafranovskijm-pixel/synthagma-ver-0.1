@@ -40,7 +40,7 @@ describe("paid UMK marketplace presentation", () => {
 
   it("links the paid preview to its static B2B landing and removes certificate/urgency claims", () => {
     render(<Detail />);
-    expect(screen.getByRole("link", { name: "Просмотр" })).toHaveAttribute("href", program.landingPath);
+    expect(screen.getByRole("link", { name: "Просмотр" })).toHaveAttribute("href", program.landingPath + "?preview=1");
     expect(screen.getByText("Комплект для учебного центра")).toBeInTheDocument();
     expect(screen.queryByText("Удостоверение по завершении")).not.toBeInTheDocument();
     expect(screen.queryByText("Ограниченное предложение")).not.toBeInTheDocument();

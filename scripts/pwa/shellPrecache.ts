@@ -13,15 +13,18 @@ export function selectShellGraph(bundle: OutputBundle) {
   const entries = chunks.filter(chunk => chunk.isEntry);
   if (!entries.length) throw new Error('PWA shell requires an emitted application entry');
   // main.tsx dynamically loads App, React DOM, the cache check and SW registration.
-  // Keep the public home -> sign-in path on the same release. Only the two
-  // route modules and their static dependencies, never login URLs or data.
+  // Keep the public home, login and registration code on the same release.
+  // Only these modules and their static dependencies, never URLs with form data.
   const home = chunks.filter(chunk => /(?:^|\/)src\/pages\/Index\.tsx$/.test(chunk.facadeModuleId?.replace(/\\/g, '/') ?? ''));
   if (home.length !== 1) throw new Error('PWA shell requires exactly one home page chunk');
   const login = chunks.filter(chunk => /(?:^|\/)src\/pages\/Login\.tsx$/.test(chunk.facadeModuleId?.replace(/\\/g, '/') ?? ''));
   if (login.length !== 1) throw new Error('PWA shell requires exactly one login page chunk');
+  const registration = chunks.filter(chunk => /(?:^|\/)src\/pages\/RegisterOrganization\.tsx$/.test(chunk.facadeModuleId?.replace(/\\/g, '/') ?? ''));
+  if (registration.length !== 1) throw new Error('PWA shell requires exactly one organization registration page chunk');
   const roots = new Set(entries.flatMap(chunk => [chunk.fileName, ...chunk.dynamicImports]));
   roots.add(home[0].fileName);
   roots.add(login[0].fileName);
+  roots.add(registration[0].fileName);
   const required = new Set(shellFiles);
   const selected = new Set<string>();
   const visit = (file: string) => {
@@ -77,7 +80,7 @@ export function createShellPrecache(options: { receiptPath?: string } = {}) {
       const manifest = filterShellManifest(entries, graph);
       // Optional local evidence only: no diagnostic file is emitted into dist.
       if (options.receiptPath) writeFileSync(options.receiptPath, JSON.stringify({
-        schemaVersion: 1, scope: 'Public entry, direct bootstrap dynamic edges, home and login routes and their static dependencies.',
+        schemaVersion: 1, scope: 'Public entry, direct bootstrap dynamic edges, home, login and organization registration routes and their static dependencies.',
         ...graph, selectedManifest: manifest,
         omittedManifestEntries: entries.filter(entry => !graph!.requiredFiles.includes(entry.url)),
         limits: ['On-demand static cache is bounded; no across-version offline guarantee. Public lesson cache and actor-scoped IndexedDB are unchanged.'],

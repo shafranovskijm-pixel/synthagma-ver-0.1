@@ -41,6 +41,14 @@ function boot(href: string, referrer = "", historyFails = false) {
 
 describe("credential privacy before analytics", () => {
   beforeEach(() => { delete (window as any).__consumeLegacyLoginPrefill; });
+  it.each(["/register", "/register-organization"])("removes the registration recovery marker before tracking on %s", path => {
+    const expected = "https://example.test" + path + "?plan=standard&module=driving-school#form";
+    const { page, url } = boot("https://example.test" + path + "?plan=standard&module=driving-school&__sintagma_register=1#form");
+    expect(url.href).toBe(expected);
+    expect(page.__sintagmaTrackingUrl).toBe(expected);
+    expect(page.history.replaceState).toHaveBeenCalledTimes(1);
+    expect(boot("https://example.test/login?__sintagma_register=1").url.search).toBe("?__sintagma_register=1");
+  });
   it("runs before external resources and the counter, leaving next and UTM intact", () => {
     expect(html.indexOf('id="sintagma-privacy-bootstrap"')).toBeLessThan(html.indexOf('<link'));
     const { page, url, inserted } = boot("https://example.test/login?u=synthetic-user&p=synthetic-secret&next=%2Fstudent&utm_source=ya#section");

@@ -43,6 +43,10 @@
         // Remove only our own marker before analytics and router initialization.
         var changed = original.pathname === '/' && original.search === '?__sintagma_home=1';
         if (changed) original.search = '';
+        if (/^\/register(?:-organization)?\/?$/.test(original.pathname) && original.searchParams.get('__sintagma_register') === '1') {
+          original.searchParams.delete('__sintagma_register');
+          changed = true;
+        }
         Array.from(original.searchParams.keys()).forEach(function (key) {
           if (/^(u|p|password|passwd)$/i.test(key)) { original.searchParams.delete(key); changed = true; }
         });
