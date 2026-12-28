@@ -1,0 +1,47 @@
+name: B1.1 printed two-answer review guard
+on:
+  pull_request:
+    paths:
+      - .github/workflows/rtn-b11-printed-two.yml
+      - scripts/test-b11-printed-two-standalone.mjs
+      - supabase/tests/rtn-b11-printed-two/**
+permissions:
+  contents: read
+jobs:
+  printed-two-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres@sha256:66aafa11cf15800a3c94763f7e11d1e7b2e37e5e84bc4ce027cb6e1e4bfaf4df
+        env:
+          POSTGRES_DB: rtn_b11_printed_two_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: codex_b11_printed_two_fixture_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d rtn_b11_printed_two_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      RTN_B11_PRINTED_TWO_SYNTHETIC_ONLY: '1'
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: rtn_b11_printed_two_ci
+      PGPASSWORD: codex_b11_printed_two_fixture_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.21.1'
+      - name: One NEW B1.1 guard case with exact prior policy bodies
+        run: node scripts/test-b11-printed-two-standalone.mjs supabase/tests/rtn-b11-printed-two/forward-candidate.sql supabase/tests/rtn-b11-printed-two/standalone-template.sql
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: b11-printed-two-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: outputs/b11-printed-two-sql/
+          if-no-files-found: error
+          retention-days: 14
