@@ -1,0 +1,1 @@
+CHECK ((((official_date_kind = ANY (ARRAY['approved_on'::text, 'effective_from'::text, 'edition_on'::text])) AND (official_edition_on IS NOT NULL)) OR ((official_date_kind = 'unknown_date'::text) AND (official_edition_on IS NULL))))
